@@ -186,3 +186,5 @@ function edel(B: Bouwer, v: boolean) { // Rijke burgers en hof: lange mantels me
   if (B.niv < 2) { mantel(B, K, als(3, 0, 4), v ? .1 : .3); if (!v) staf(B, als(2, 0, 2), 1.2); }
 }
 const O_ = { bereik: .55, mens: true }; M('man', man, O_); M('vrouw', vrouw, O_); M('monnik', monnik, O_); M('soldaat', soldaat, O_); M('kind', kind, O_); M('edelman', B => edel(B, false), O_); M('edelvrouw', B => edel(B, true), O_);
+export { kl, als, r, S, huid, buis, vlak, hoofd, haar, baard, snor, been, arm, rok, lijf, riem, ringen, mantel, kap, TORSO, HOOFD, RUG, monnik };
+export type { Ring, Prof };

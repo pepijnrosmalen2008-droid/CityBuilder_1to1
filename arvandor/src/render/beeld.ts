@@ -21,8 +21,10 @@ export class Beeld {
   }
   /** Laadt texturen en modellen (los van de wereld). */
   async laad(voortgang: (f: number) => void) { this.tex = new Texturen(this.r, this.basis); this.k = new Kern(this.r, this.q, this.tex.ruis); if (this.q.hdr) this.hdr = new Effect(this.k); const [b] = await Promise.all([Bieb.laad(this.basis), this.tex.laad('laag', voortgang)]); this.bieb = b; }
+  /** Soldaten, tuig en schepen; pas opgehaald bij de eerste slag. */
+  oorlog: Bieb | null = null; async laadOorlog() { return this.oorlog ??= await Bieb.laad(this.basis, 'oorlog'); }
   /** Geeft het geheugen van de vorige wereld terug. */
-  private ruim() { const mats = new Set<THREE.Material>(); for (const s of [this.k.scene, ...this.k.sch]) { s.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; this.bieb.los(m.geometry); for (const q of Array.isArray(m.material) ? m.material : [m.material]) mats.add(q); }); s.clear(); } for (const m of mats) { for (const u of Object.values((m as THREE.RawShaderMaterial).uniforms ?? {})) if ((u.value as THREE.DataTexture)?.isDataTexture) (u.value as THREE.DataTexture).dispose(); m.dispose(); } }
+  private ruim() { const mats = new Set<THREE.Material>(); for (const s of [this.k.scene, ...this.k.sch]) { s.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; this.bieb.los(m.geometry); this.oorlog?.los(m.geometry); for (const q of Array.isArray(m.material) ? m.material : [m.material]) mats.add(q); }); s.clear(); } for (const m of mats) { for (const u of Object.values((m as THREE.RawShaderMaterial).uniforms ?? {})) if ((u.value as THREE.DataTexture)?.isDataTexture) (u.value as THREE.DataTexture).dispose(); m.dispose(); } }
   /** Bouwt de scène voor een wereld. */
   begin(w: Wereld) {
     this.wereld = w; const k = this.k; this.ruim(); k.schVuil = [true, true]; this.extra = []; this.schaduwExtra = []; this.terrein = new Terrein(k, this.tex, w.kaart); this.lucht = new Lucht(k, this.tex); this.water = new Water(k, this.terrein.u.uInfo, this.lucht.u); this.stad = new Stad(k, this.bieb, w, this.terrein); this.terrein.alles(); w.kaart.haalVuil(); this.bomen = new Bomen(k, this.tex, this.bieb, w); this.bomen.kaal = (x, z) => this.terrein.kaal(x, z); this.dek = new Deklaag(k, this.tex, this.terrein.u.uInfo, w); this.mats = bouwMaterialen(k, this.tex, this.bieb);

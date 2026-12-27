@@ -4,6 +4,7 @@ import { naarWereld } from '../core/kavels';
 import { clamp, dist2, lerp, puntInPolygoon, smoothstep } from '../core/math';
 import { hash01, hash32 } from '../core/rng';
 import { WEGEN } from '../core/wegen';
+import { muurModules } from '../simulatie/muurwerk';
 import type { Wereld } from '../simulatie/wereld';
 import { Bieb, Verzameling } from './bieb';
 import { Kern } from './kern';
@@ -38,8 +39,10 @@ export class Stad {
   private hek(id: number, q: { x: number; z: number; rot: number; b: number; d: number }) { const W = this.w; for (let kant = 0; kant < 4; kant++) { const L = kant % 2 ? q.d : q.b, n = Math.floor(L / 3); for (let i = 0; i < n; i++) { if (hash01(id, kant, i) < .16 || (kant === 0 && Math.abs(i - n / 2) < 1.5)) continue; const t = (i + .5) / n - .5, lx = kant % 2 ? (kant === 1 ? .5 : -.5) * q.b : t * q.b, lz = kant % 2 ? t * q.d : (kant === 0 ? .5 : -.5) * q.d, p = naarWereld(q, lx * 1.03, lz * 1.03); if (W.net.wegBij(p, 3.6) || W.gebouwOp(p)) continue; this.zet(id, 'hek', p.x, W.kaart.hoogte(p.x, p.z), p.z, q.rot + (kant % 2 ? Math.PI / 2 : 0)); } } }
   private muren() {
     const w = this.w, K = w.kaart; for (const [x, z, id] of this.muurPos) this.vast.haal(id, x, z); this.muurPos = []; const zet = (id: number, n: string, x: number, z: number, rot: number, y = K.hoogte(x, z), s = 1) => { this.zet(id, n, x, Math.max(y, 1), z, rot, s); this.muurPos.push([x, z, id]); };
-    for (const m of w.muren) { const D = w.muurDelen(m), id = -m.id; for (const s of D.stukken) { const L = dist2(s.a, s.b), n = Math.max(1, Math.ceil(L / 7.9)), rot = Math.atan2(-(s.b.z - s.a.z), s.b.x - s.a.x), om = w.muurBuiten(m, s.a, s.b); for (let i = 0; i < n; i++) { const t = (i + .5) / n; zet(id, 'muur', lerp(s.a.x, s.b.x, t), lerp(s.a.z, s.b.z, t), rot + om); } } D.torens.forEach((p, i) => zet(id, i % 3 ? 'muurtoren1' : 'muurtoren2', p.x, p.z, 0)); for (const p of D.poorten) zet(id, 'stadspoort', p.x, p.z, p.rot); }
+    for (const m of w.muren) for (const q of muurModules(w, m)) if (!this.puin.has(q.sleutel)) zet(-m.id, q.model, q.x, q.z, q.rot);
   }
+  /** Muurdelen die in een slag zijn neergehaald. */
+  readonly puin = new Set<string>(); breek(sleutel: string) { if (this.puin.has(sleutel)) return; this.puin.add(sleutel); this.mv = -1; }
   private muurPos: [number, number, number][] = []; private straatPos: [number, number, number][] = [];
   /** Bruggen, fakkels en kleine spullen langs de straat. */
   private straat() {

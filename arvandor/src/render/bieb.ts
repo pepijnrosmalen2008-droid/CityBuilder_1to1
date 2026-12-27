@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { DEEL, LAGEN, ModelInfo, Bibliotheek, STOF, laagNr } from './lagen';
+import { DEEL, LAGEN, ModelInfo, Bibliotheek, STOF, ZADEL, laagNr } from './lagen';
+import { STRIJD_FS, STRIJD_KL, STRIJD_VS } from './strijd';
 import { Kern } from './kern';
 import { LAGEN_GLSL, LICHT_GLSL, PREC, SHADE_GLSL, UNIFORMS_GLSL } from './shaders';
 import type { Texturen } from './texturen';
@@ -20,7 +21,7 @@ export class Bieb {
   /** Ruimt een geometrie op zonder de gedeelde buffers van de bibliotheek te wissen. */
   los(g: THREE.BufferGeometry) { for (const k in this.at) if (g.getAttribute(k) === this.at[k]) g.deleteAttribute(k); if (g.index === this.ix) g.setIndex(null); g.dispose(); }
   geo(m: number, niv: number): THREE.InstancedBufferGeometry { const g = new THREE.InstancedBufferGeometry(), I = this.info[m].niv[Math.min(niv, this.info[m].niv.length - 1)]; for (const k in this.at) g.setAttribute(k, this.at[k]); g.setIndex(this.ix); g.setDrawRange(I.is, I.ic); return g; }
-  static async laad(basis: string): Promise<Bieb> { const [j, b] = await Promise.all([fetch(basis + 'bak/modellen.json').then(r => r.json()), fetch(basis + 'bak/modellen.bin').then(r => r.arrayBuffer())]); return new Bieb(j, b); }
+  static async laad(basis: string, naam = 'modellen'): Promise<Bieb> { const [j, b] = await Promise.all([fetch(`${basis}bak/${naam}.json`).then(r => r.json()), fetch(`${basis}bak/${naam}.bin`).then(r => r.arrayBuffer())]); return new Bieb(j, b); }
 }
 
 /** Verzamelt per model en detailniveau de zichtbare instanties en tekent ze. */
@@ -61,6 +62,14 @@ export const LOD0 = 62, LOD1 = 230;
 const num = (n: number) => n.toFixed(1), L = (l: typeof LAGEN[number]) => num(laagNr(l));
 /** Gemeenschappelijk: plaatsing en beweging van een instantie. */
 export const INST_VS = /* glsl */`
+#ifndef STRIJD
+#define STRIJD 0
+#endif
+#if STRIJD == 1 && MENS == 0
+#define MAATVAN 1.
+#else
+#define MAATVAN iB.x
+#endif
 in vec4 p; in vec4 n; in vec2 u; in vec4 e; in vec4 iA; in vec4 iB; uniform mat4 viewMatrix, projectionMatrix;
 mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 #if MENS == 1
@@ -81,6 +90,9 @@ const float GREEP[4] = float[4](1013.7, 757.3, 1291.1, 457.9);
 /** Draagt deze persoon dit onderdeel? Code = groep (2 bits), eerste plek (3), aantal plekken min één (3). */
 bool draagt(float code) { int c = int(code + .5); if (c == 0) return true; int lo = (c >> 3) & 7, k = int(fract(iB.y * GREEP[c >> 6]) * 8.); return k >= lo && k <= lo + (c & 7); }
 #endif
+#if STRIJD == 1
+${STRIJD_VS(ZADEL)}
+#else
 void beweeg(inout vec3 q, inout vec3 nn, float deel, float w) {
   float t = uTijd.x, s = iB.y * 6.2832;
 #if MENS == 1
@@ -92,17 +104,22 @@ void beweeg(inout vec3 q, inout vec3 nn, float deel, float w) {
 #endif
   if (deel > 1.5 && deel < 2.5) { float f = sin(t * 2.6 + q.x * 1.7 + q.y * 1.1 + s) + .5 * sin(t * 4.3 + q.x * 3.1 + s * 2.); q.z += f * w * .16; q.x += f * w * .03; nn.x += f * w * .12; }
 }
+#endif
 `;
 const BOUW_VS = PREC + UNIFORMS_GLSL + INST_VS + /* glsl */`
 out vec3 vW; out vec3 vN; out vec2 vU; out vec3 vL; flat out vec4 vE; flat out vec4 vI; out float vAo;
 #if MENS == 1
 flat out vec4 vK; // kleur en soort: 0 stof, 1 huid, 2 metaal, 3 haar, 4 dier
+#if STRIJD == 1
+float kans(float a) { return fract(fract(iB.y) * a); }
+#else
 float kans(float a) { return fract(iB.y * a); }
+#endif
 vec3 verf(float s) { float k = floor(s * 9.); return k < 1. ? vec3(.27, .062, .045) : k < 2. ? vec3(.07, .1, .175) : k < 3. ? vec3(.33, .245, .13) : k < 4. ? vec3(.105, .135, .062) : k < 5. ? vec3(.17, .11, .07) : k < 6. ? vec3(.42, .37, .29) : k < 7. ? vec3(.19, .085, .12) : k < 8. ? vec3(.075, .135, .14) : vec3(.28, .145, .065); }
 /** Verfstof, haar en huid uit het zaad; codes gelijk aan C in bak/mensen.ts. */
 vec4 kleurMens(float c, float deel) {
   float licht = .82 + .36 * kans(311.7);
-  if (deel < 8.5) { float k = kans(97.3); vec3 d = k < .3 ? vec3(.62, .42, .27) : k < .55 ? vec3(.34, .22, .15) : k < .72 ? vec3(.17, .14, .13) : k < .88 ? vec3(1.25, 1.12, .95) : vec3(.85, .6, .38); return vec4(c > 60. ? d : vec3(1.), 4.); }
+${STRIJD_KL}  if (deel < 8.5) { float k = kans(97.3); vec3 d = k < .3 ? vec3(.62, .42, .27) : k < .55 ? vec3(.34, .22, .15) : k < .72 ? vec3(.17, .14, .13) : k < .88 ? vec3(1.25, 1.12, .95) : vec3(.85, .6, .38); return vec4(c > 60. ? d : vec3(1.), 4.); }
   if (c < 15.) return vec4(1., 1., 1., 0.);
   if (c < 47.) return vec4(mix(vec3(1.08, 1.02, .98), vec3(.44, .33, .27), pow(kans(523.1), 2.6)) * mix(1., .93, kans(77.)), 1.);
   if (c < 83.) { float h = kans(613.9); return vec4(h < .3 ? vec3(.075, .045, .028) : h < .5 ? vec3(.03, .022, .02) : h < .68 ? vec3(.17, .095, .045) : h < .8 ? vec3(.42, .28, .12) : h < .87 ? vec3(.3, .1, .035) : vec3(.42, .4, .38), 3.); }
@@ -114,11 +131,21 @@ vec4 kleurMens(float c, float deel) {
   vec3 k = verf(kans(7.13)); return vec4(mix(k, vec3(dot(k, vec3(.33))) * vec3(1.15, 1., .8), .35 * kans(389.)) * licht, 0.);
 }
 #endif
+#if STRIJD == 1 && MENS == 0
+flat out vec3 vH;
+#endif
 void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
+#if STRIJD == 1 && MENS == 0
+  vH = e.z > 230. ? huisKleur(0) : e.z > 140. ? huisKleur(1) : vec3(1.);
+#endif
 #if MENS == 1
   vK = kleurMens(e.z, e.y); if (!draagt(e.w)) q = vec3(0., .9, 0.); else
 #endif
-  beweeg(q, nn, e.y, p.w * 4.); vL = q; q *= iB.x; float c = cos(iA.w), s = sin(iA.w); mat3 R = mat3(c, 0., -s, 0., 1., 0., s, 0., c); vW = R * q + iA.xyz; vN = R * nn; vU = u; vE = vec4(e.x, e.y, e.z / 255., e.w / 255.); vI = iB; vAo = n.w * .5 + .5; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
+  beweeg(q, nn, e.y, p.w * 4.); vL = q; q *= MAATVAN; float c = cos(iA.w), s = sin(iA.w); mat3 R = mat3(c, 0., -s, 0., 1., 0., s, 0., c); vW = R * q + iA.xyz; vN = R * nn; vU = u;
+#if STRIJD == 1 && MENS == 0
+  if (e.y > 3.5 && e.y < 4.5) { float a = iB.w / max(p.w * 4., .2) * sign(n.x), ca = cos(a), sa = sin(a); vU = vec2(.625, .875) + mat2(ca, sa, -sa, ca) * (u - vec2(.625, .875)); } // wielen rollen in de textuur
+#endif
+  vE = vec4(e.x, e.y, e.z / 255., e.w / 255.); vI = iB; vAo = n.w * .5 + .5; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const BOUW_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + /* glsl */`
 in vec3 vW; in vec3 vN; in vec2 vU; in vec3 vL; flat in vec4 vE; flat in vec4 vI; in float vAo; out vec4 uit;
 uniform vec3 uTop;
@@ -126,12 +153,21 @@ vec3 palet(float s) { return s < .2 ? vec3(1.04, .99, .9) : s < .4 ? vec3(1.02, 
 #if MENS == 1
 flat in vec4 vK;
 #endif
+#if STRIJD == 1 && MENS == 0
+flat in vec3 vH;
+#endif
 void main() {
-#if MENS == 0
+#if STRIJD == 1 && MENS == 0
+  ${STRIJD_FS}
+#elif MENS == 0
   // In aanbouw: het gebouw groeit van onder naar boven uit de steigers.
   if (vL.y > vI.w || inDeWeg(vW)) discard;
 #endif
-  float lg = vE.x; vec4 t = texture(uKl, vec3(vU, lg)); vec3 alb = t.rgb * t.rgb, ng = normalize(gl_FrontFacing ? vN : -vN), nn = ng; float glas = 0., ao = vAo, ruw = .82; vec3 em = vec3(0.);
+  float lg = vE.x; vec4 t = texture(uKl, vec3(vU, lg)); vec3 alb = t.rgb * t.rgb;
+#if STRIJD == 1 && MENS == 0
+  alb *= vH * roet;
+#endif
+  vec3 ng = normalize(gl_FrontFacing ? vN : -vN), nn = ng; float glas = 0., ao = vAo, ruw = .82; vec3 em = vec3(0.);
 #if NORMAAL == 1
   vec3 tn = leesN(texture(uNo, vec3(vU, lg))); vec3 T = abs(ng.y) > .97 ? vec3(1., 0., 0.) : normalize(vec3(ng.z, 0., -ng.x)); nn = normalize(T * tn.x * 1.25 + cross(ng, T) * tn.y * 1.25 + ng * tn.z);
 #endif
@@ -146,12 +182,18 @@ void main() {
     float nh = dot(reflect(-kijk, nn), vec3(0., 1., 0.)); em = alb * mix(uGrond * .9, uHemel * 1.15 + uNevel * .25, smoothstep(-.3, .75, nh)) * (.3 + .7 * vAo) * mix(1., .7, mal); alb *= .5; ruw = mix(.26, .5, mal); }
   else if (vK.w < 3.5) { float st = texture(uRuis, vec2(atan(vL.x, vL.z) * 2.4 + vI.y, vL.y * .5)).r; alb *= mix(.62, 1.4, st); ruw = .62; }
 #else
+#if STRIJD == 1
+  float s = fract(vI.y), vlek = texture(uRuis, vL.xz / 9. + vL.y / 7.).g; alb *= mix(.84, 1.12, vlek);
+#else
   float s = vI.y, vlek = texture(uRuis, vW.xz / 37. + vW.y / 23.).g; alb *= mix(vec3(1.), palet(fract(s * 5.3)) * (.84 + .3 * fract(s * 17.7)), vE.z) * mix(.84, 1.12, vlek);
   // Opspattend vuil onderaan, mos en strepen naar beneden.
   float muur = 1. - abs(ng.y); alb *= mix(vec3(1.), vec3(.66, .61, .53), muur * (1. - smoothstep(.0, 1.5, vL.y)) * .75); float regen = texture(uRuis, vec2(dot(vW.xz, vec2(.71, .7)) / 5., vW.y / 60.)).a; alb *= mix(1., .8, muur * smoothstep(.5, .85, regen)); if (ng.y > .3) alb = mix(alb, alb * vec3(.72, .86, .5), smoothstep(.6, .85, vlek) * .55);
+#endif
   if (lg == ${L('ramen')} || lg == ${L('ver')}) { glas = smoothstep(.02, .05, t.b - t.r); if (glas > 0.) { vec3 v = normalize(vW - uOog), r = reflect(v, normalize(mix(ng, nn, .25))); float fr = .06 + .94 * pow(1. - max(dot(-v, ng), 0.), 4.); vec3 hem = mix(uNevel, uTop * 1.6, smoothstep(0., .5, r.y)) + uGloed * pow(max(dot(r, uZon), 0.), 60.) * 3.; alb = mix(alb, alb * .3, glas); em = hem * glas * (fr * .85 + .07); vec2 vak = floor(vU * 4.); float aan = step(fract(s * 91.7 + vak.x * .37 + vak.y * .61 + floor(vL.y / 2.6) * .43 + floor(dot(vL.xz, vec2(.31, .27))) * .29), .62) * vI.z; em += vec3(1.5, .62, .15) * (.55 + .45 * smoothstep(.02, .3, t.g)) * glas * aan * uTijd.z * .95; ruw = mix(ruw, .3, glas); } }
   if (vE.w > .5) { float f = .75 + .25 * sin(uTijd.x * 9. + s * 40.) * sin(uTijd.x * 5.3); em += alb * vec3(3.2, 1.7, .7) * f * (.6 + 1.6 * uTijd.z); }
+#if STRIJD == 0
   if (vI.z < -.01) { alb *= .35; em += vec3(1.8, .55, .08) * smoothstep(.45, .8, texture(uRuis, vW.xz / 9. + vec2(0., -uTijd.x * .12)).b) * -vI.z; } // brand
+#endif
   if (uSeizoen.x > .01) { float sn = smoothstep(.42, .72, ng.y + (vlek - .5) * .5) * uSeizoen.x; alb = mix(alb, vec3(.74, .79, .87), sn * .95); ruw = mix(ruw, .7, sn); nn = normalize(mix(nn, ng, sn * .6)); }
 #endif
   gStad = mix(1., .22, smoothstep(2.5, 10., vL.y)) * (1. - .7 * max(ng.y, 0.));
@@ -162,11 +204,16 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
 #if MENS == 1
   if (!draagt(e.w)) q = vec3(0., .9, 0.); else
 #endif
-  beweeg(q, nn, e.y, p.w * 4.); q *= iB.x; float c = cos(iA.w), s = sin(iA.w); vec3 w = mat3(c, 0., -s, 0., 1., 0., s, 0., c) * q + iA.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`;
+  beweeg(q, nn, e.y, p.w * 4.); q *= MAATVAN; float c = cos(iA.w), s = sin(iA.w); vec3 w = mat3(c, 0., -s, 0., 1., 0., s, 0., c) * q + iA.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`;
 export const LEEG_FS = PREC + `out vec4 uit; void main() { uit = vec4(1.); }`;
 export function bouwMaterialen(k: Kern, t: Texturen, b: Bieb) {
-  const u = { uKl: { value: t.kleur }, uNo: { value: t.norm } }, def = { SCHAAL: b.schaal.toFixed(1) as never };
+  const u = { uKl: { value: t.kleur }, uNo: { value: t.norm } }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 0 };
   const uTint = { value: new THREE.Vector4(.6, 1, .5, .8) }; const SPOOK_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + `in vec3 vN; in vec2 vU; flat in vec4 vE; in float vAo; out vec4 uit; uniform vec4 uTint; void main() { vec3 t = texture(uKl, vec3(vU, vE.x)).rgb, n = normalize(vN); vec3 k = t * t * (uZonKl * max(dot(n, uZon), 0.) + hemel(n) * vAo); uit = uitvoer(mix(k, uTint.rgb * (dot(k, vec3(.33)) * 1.6 + .12), .62)); uit.a = uTint.a; }`;
   return { uTint, spook: k.mat({ vs: BOUW_VS, fs: SPOOK_FS, u: { ...u, uTint }, def: { ...def, MENS: 0 }, blend: true, diepte: true }), bouw: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), plaat: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0, HDR: 0 } }), mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 }, kant: THREE.DoubleSide }), diepte: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 0 }, kant: THREE.DoubleSide }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 1 }, kant: THREE.DoubleSide }), u };
+}
+/** Materialen voor soldaten, tuig en schepen; dezelfde belichting, eigen bewegingen en huiskleuren. */
+export function strijdMaterialen(k: Kern, t: Texturen, b: Bieb, uHuis: THREE.IUniform) {
+  const u = { uKl: { value: t.kleur }, uNo: { value: t.norm }, uHuis }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 1 }, D = THREE.DoubleSide;
+  return { mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 }, kant: D }), tuig: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, u: { uHuis }, def: { ...def, MENS: 1 }, kant: D }), diepteTuig: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, u: { uHuis }, def: { ...def, MENS: 0 }, kant: D }) };
 }
 export { DEEL, STOF };

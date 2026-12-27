@@ -17,6 +17,8 @@ export class StadCamera {
   eenVingerPannen: () => boolean = () => true;
   /** Toetsen die het gereedschap nu zelf gebruikt (Move It: pijltjes, Q/E). */
   negeer: (toets: string) => boolean = () => false;
+  /** Op het slagveld is de rechterknop voor bevelen; draaien gaat dan met Alt, Q/E of twee vingers. */
+  rechtsVrij = false;
   private vingers = new Map<number, { x: number; y: number }>();
   /** Bovenkant van een obstakel op deze plek (gebouw, muur). */
   hinder: (x: number, z: number) => number = () => -1e3; private op = 0; /** Volgt een bewegend doel. */ volg: (() => { x: number; z: number } | null) | null = null; private vlucht: { x: number; z: number; a: number; t: number; x0: number; z0: number; a0: number } | null = null;
@@ -32,9 +34,9 @@ export class StadCamera {
     addEventListener('blur', () => this.toetsen.clear());
     dom.addEventListener('pointerdown', e => {
       if (e.pointerType === 'touch') { this.vingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); dom.setPointerCapture(e.pointerId); return; }
-      if (e.button === 0 && this.eenVingerPannen()) { this.sleep = { knop: 0, x: e.clientX, y: e.clientY }; return; } if (e.button === 1 || e.button === 2) { this.sleep = { knop: e.button, x: e.clientX, y: e.clientY }; dom.setPointerCapture(e.pointerId); }
+      if (e.button === 0 && this.eenVingerPannen()) { this.sleep = { knop: 0, x: e.clientX, y: e.clientY }; return; } if (this.rechtsVrij && e.button === 2 && !e.altKey) return; if (e.button === 1 || e.button === 2) { this.sleep = { knop: e.altKey ? 2 : e.button, x: e.clientX, y: e.clientY }; dom.setPointerCapture(e.pointerId); }
     });
-    const los = (e: PointerEvent) => { if (e.pointerType === 'touch') { this.vingers.delete(e.pointerId); if (this.vingers.size < 2) this.gebaar = null; return; } if (this.sleep && e.button === this.sleep.knop) this.sleep = null; };
+    const los = (e: PointerEvent) => { if (e.pointerType === 'touch') { this.vingers.delete(e.pointerId); if (this.vingers.size < 2) this.gebaar = null; return; } if (this.sleep && (e.button === this.sleep.knop || this.rechtsVrij)) this.sleep = null; };
     dom.addEventListener('pointerup', los);
     dom.addEventListener('pointercancel', los);
     dom.addEventListener('pointermove', e => {

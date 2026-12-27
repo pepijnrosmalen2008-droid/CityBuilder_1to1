@@ -16,6 +16,9 @@ export const WATER = 0;
 export interface Heuvel { x: number; z: number; h: number; r: number; plat: number }
 export interface Rand { x0: number; z0: number; x1: number; z1: number }
 
+/** Landschap van een slagveld buiten de eigen stad. De aanvaller komt altijd uit het zuiden (+z). */
+export type VeldSoort = 'vlakte' | 'woud' | 'gebergte' | 'kust' | 'zee' | 'beleg' | 'kustbeleg';
+
 export class Kaart {
   readonly h = new Float32Array(N * N);
   /** Dichtheid van het bos (0-255) per vak van 12 m, na kap en aanplant. */
@@ -31,10 +34,10 @@ export class Kaart {
   /** Het onbewerkte land, om bij opslaan alleen de verschillen te bewaren. */
   readonly begin: Float32Array;
 
-  constructor(readonly seed: number) {
+  constructor(readonly seed: number, readonly veld: VeldSoort | null = null) {
     // De burchtheuvel ligt in de bocht van de rivier, op de noordoever.
     const bx = 150 + (hash01(seed, 1) - .5) * 160; const zr = this.rivierZ(bx);
-    this.burcht = { x: bx, z: zr - 330, h: 45 + hash01(seed, 2) * 8, r: 300, plat: 66 };
+    this.burcht = !veld ? { x: bx, z: zr - 330, h: 45 + hash01(seed, 2) * 8, r: 300, plat: 66 } : veld === 'beleg' ? { x: 0, z: -205, h: 27 + hash01(seed, 2) * 5, r: 250, plat: 74 } : { x: 0, z: -205, h: 0, r: 1, plat: 0 };
     // De brede ruis (duur) op een raster van 16 m, daarna vloeiend uitgelezen; rivier en burcht precies.
     const G = 16, W = MAAT / G + 4, gl = new Float32Array(W * W), rg = new Float32Array(W * W); for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = (i - 1) * G - HALF, z = (j - 1) * G - HALF, k = j * W + i; gl[k] = this.breed(x, z); rg[k] = this.ruig(x, z); }
     const cub = (t: number) => { const a = t * t, b = a * t; return [-.5 * t + a - .5 * b, 1 - 2.5 * a + 1.5 * b, .5 * t + 2 * a - 1.5 * b, -.5 * a + .5 * b]; }, rijG = new Float32Array(W), rijR = new Float32Array(W);
@@ -52,13 +55,26 @@ export class Kaart {
 
   // ─── Landschapsfunctie ───
   /** Midden van de rivier: z als functie van x. */
-  rivierZ(x: number) { const s = this.seed; return 250 + 150 * Math.sin(x / 430 + hash01(s, 3) * 1.2) + 62 * Math.sin(x / 171 + hash01(s, 4) * 6) + 340 * smoothstep(900, 2600, x) - 260 * smoothstep(-900, -2800, x); }
+  rivierZ(x: number) { const s = this.seed; if (this.veld) return this.veld === 'zee' || this.veld === 'kust' ? -9000 : -760 + 120 * Math.sin(x / 430 + hash01(s, 3) * 6) + 46 * Math.sin(x / 171 + hash01(s, 4) * 6); return 250 + 150 * Math.sin(x / 430 + hash01(s, 3) * 1.2) + 62 * Math.sin(x / 171 + hash01(s, 4) * 6) + 340 * smoothstep(900, 2600, x) - 260 * smoothstep(-900, -2800, x); }
   /** Afstand tot de rivieras (loodrecht benaderd). */
   rivierD(x: number, z: number) { const d = (this.rivierZ(x + 8) - this.rivierZ(x - 8)) / 16; return Math.abs(z - this.rivierZ(x)) / Math.sqrt(1 + d * d); }
   rivierBreedte(x: number) { return 40 + 11 * Math.sin(x / 260 + this.seed) + 14 * smoothstep(200, 1500, x); }
 
   /** Vallei, heuvels en bergen zonder rivierbedding: alleen brede golven. */
+  /** Kustlijn van een zeeveld: ten zuiden hiervan (grotere z) is het water. */
+  kustZ(x: number) { const s = this.seed; return 34 + 34 * Math.sin(x / 210 + hash01(s, 5) * 6) + 15 * Math.sin(x / 78 + hash01(s, 6) * 6) + 260 * smoothstep(620, 1500, Math.abs(x)); }
+  /** Eilanden in een zeeslag. */
+  private eiland(x: number, z: number) { let m = 0; for (let i = 0; i < 9; i++) { const w = 40 + 80 * hash01(this.seed, i, 9), ex = (i % 2 ? 1 : -1) * (190 + w + 380 * hash01(this.seed, i, 7)), ez = (i / 8 - .5) * 1300 + 90 * hash01(this.seed, i, 8), d = Math.hypot(x - ex, (z - ez) * (1 + .5 * hash01(this.seed, i, 10))) + perlin(x / 38, z / 38, 0, this.seed + 14) * 22; m = Math.max(m, 1 - smoothstep(w * .35, w * 1.25, d)); } return m; }
+  /** Slagvelden: het midden is goed begaanbaar, naar de randen toe rijzen heuvels en bergen op. */
+  private breedVeld(x: number, z: number): number {
+    const s = this.seed, r = Math.hypot(x, z), rand = smoothstep(430, 1500, r), berg = smoothstep(1900, 5600, r), rug = berg > 0 ? 1 - Math.abs(fbm(x / 2600, z / 2600, 1, 5, s + 41, .52, false) * 2 - 1) : 0, hoog = berg * (90 + 780 * Math.pow(rug, 2.2)), glooi = fbm(x / 330, z / 330, 1, 4, s, .5, false) - .5, klein = perlin(x / 95, z / 95, 0, s + 5);
+    if (this.veld === 'zee') { const e = this.eiland(x, z), land = berg * (z < 0 ? 1 : .55); return -14 + e * (24 + 16 * glooi) + (land > 0 ? smoothstep(.12, .5, land) * 26 + hoog * .8 * smoothstep(.3, .8, land) : 0) + klein * .8; }
+    const ruw = this.veld === 'gebergte' ? 46 : this.veld === 'woud' ? 24 : 15; let h = 7 + glooi * ruw * (1 + rand * 2) + klein * (this.veld === 'gebergte' ? 2.6 : 1.3) + rand * 30 * fbm(x / 520, z / 520, 1, 3, s + 21, .55, false) + hoog; if (this.veld === 'gebergte') h += 40 * smoothstep(.56, .8, fbm(x / 240 + 4, z / 240, 1, 3, s + 71, .5, false)) * smoothstep(90, 240, Math.hypot(x, z * .55)); h = Math.max(h, 2.4);
+    if (this.veld === 'kust') { const d = this.kustZ(x) - z; h = d > 0 ? lerp(.1, h, smoothstep(0, 95, d)) + Math.min(d, 30) * .055 : Math.max(-15, d * .16 - .1); }
+    return h;
+  }
   private breed(x: number, z: number): number {
+    if (this.veld) return this.breedVeld(x, z);
     const s = this.seed, d = this.rivierD(x, z), r = Math.hypot(x, z), ver = smoothstep(700, 1700, d), glooi = (fbm(x / 900, z / 900, 1, 4, s, .5, false) - .5);
     let h = 3.2 + smoothstep(0, 620, d) * 9 + glooi * lerp(9, 60, ver); if (ver > 0) h += ver * 34 * fbm(x / 520, z / 520, 1, 3, s + 21, .55, false);
     const rand = smoothstep(1050, 1900, Math.abs(z)); if (rand > 0) h += rand * 58 * (.35 + .9 * fbm(x / 760, z / 760, 1, 4, s + 31, .5, false));
@@ -70,14 +86,15 @@ export class Kaart {
   private vorm(x: number, z: number, h: number, ruig: number): number {
     const d = this.rivierD(x, z), hb = this.rivierBreedte(x);
     // Burchtheuvel.
-    const b = this.burcht; if (b) { const q = Math.hypot(x - b.x, (z - b.z) * 1.12) + ruig; const t = 1 - smoothstep(b.plat, b.r, q); h = lerp(h, Math.max(h, b.h), t); if (q < b.plat + 14) h = lerp(h, b.h, 1 - smoothstep(b.plat - 6, b.plat + 14, q)); }
+    const b = this.burcht; if (b && b.h) { const q = Math.hypot(x - b.x, (z - b.z) * 1.12) + ruig; const t = 1 - smoothstep(b.plat, b.r, q); h = lerp(h, Math.max(h, b.h), t); if (q < b.plat + 14) h = lerp(h, b.h, 1 - smoothstep(b.plat - 6, b.plat + 14, q)); }
+    if (this.veld === 'zee' || this.veld === 'kust') return h;
     // Rivierbedding met zandige oever.
     const over = d - hb; h = lerp(-5.5, h, smoothstep(-hb * .8, 34, over)); if (over < 60 && over > -4) h = Math.min(h, lerp(.35, 7, smoothstep(-2, 60, over)) + (h > 12 ? (h - 12) * smoothstep(18, 60, over) : 0));
     return h;
   }
   /** Natuurlijke kans op bos, ook buiten het speelveld. */
   bosKans(x: number, z: number, y: number) {
-    const s = this.seed, d = this.rivierD(x, z), b = this.burcht, stad = Math.hypot(x - b.x, z - b.z);
+    const s = this.seed, d = this.rivierD(x, z), b = this.burcht, stad = Math.hypot(x - b.x, z - b.z); if (this.veld) { const r = Math.hypot(x, z), dicht = this.veld === 'woud' ? .5 : this.veld === 'gebergte' ? .57 : .62; let k = smoothstep(dicht, dicht + .1, fbm(x / 150, z / 150, 1, 4, s + 51, .55, false) + .1 * smoothstep(300, 700, r)); if (this.veld === 'beleg') k *= smoothstep(250, 380, stad); k *= smoothstep(12, 60, Math.abs(x) * .35 + Math.abs(z - (this.veld === 'beleg' ? 200 : 0)) * .3); const open = (zz: number) => { const m = this.veld === 'woud' ? .72 : 1; k *= smoothstep(.72, 1.12, Math.hypot(x / (135 * m), (z - zz) / (66 * m))); }; /* op de verzamelplaatsen is gekapt */ if (this.veld === 'beleg') open(176); else if (this.veld === 'kust') open(-105); else { open(148); open(-148); } if (y < 2.2) k = 0; return clamp(k * (1 - smoothstep(150, 320, y)), 0, 1); }
     let k = smoothstep(.47, .6, fbm(x / 420, z / 420, 1, 4, s + 51, .55, false) + .14 * smoothstep(500, 1500, d) + .06 * smoothstep(20, 60, y));
     k *= smoothstep(330, 620, stad); k = Math.max(k, .5 * smoothstep(.6, .7, fbm(x / 90, z / 90, 1, 2, s + 52, .5, false)) * smoothstep(260, 520, stad));
     if (y < 1.6) k = 0; return clamp(k * (1 - smoothstep(170, 330, y)), 0, 1);

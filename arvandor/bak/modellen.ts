@@ -152,7 +152,7 @@ M('boerderij', B => {
   B.in([11, 0, -3], Math.PI / 2, () => { huis(B, { b: 13, d: 8, hl: [3.2], nok: 'x', dak: 'riet', dakh: 5.4, wand: ['plank'], ramen: 0, wolf: .4, over: .7, schoorsteen: null, ver: 3 }); if (B.niv < 2) { B.raam([0, 0, 4], 0, 3.2, 3, 'poort', { diep: .05 }); B.raam([0, 0, -4], Math.PI, 3.2, 3, 'poort', { diep: .05 }); } });
   if (B.niv < 2) { hooiberg(B, -8, -4, 2.1, 3.4); vat(B, 5.6, 0, 3.8); }
 }, { bereik: 5 });
-function hooiberg(B: Bouwer, x: number, z: number, r: number, h: number) { B.draaibank(x, z, [[r * .92, 0], [r, h * .3], [r * .85, h * .6], [r * .4, h * .9], [0, h]], [12, 8, 5][B.niv], 'riet', { tint: 1 }); }
+export function hooiberg(B: Bouwer, x: number, z: number, r: number, h: number) { B.draaibank(x, z, [[r * .92, 0], [r, h * .3], [r * .85, h * .6], [r * .4, h * .9], [0, h]], [12, 8, 5][B.niv], 'riet', { tint: 1 }); }
 M('hooiberg', B => hooiberg(B, 0, 0, 1.6, 2.8));
 M('graanschuur', B => { huis(B, { b: 12, d: 8, hl: [3.6], nok: 'x', dak: 'leien', dakh: 4.8, wand: ['plank'], ramen: 0, ver: 3, schoorsteen: null }); if (B.niv < 2) B.raam([0, 0, 4], 0, 3, 3, 'poort', { diep: .05 }); }, { bereik: 5 });
 M('molen', B => {

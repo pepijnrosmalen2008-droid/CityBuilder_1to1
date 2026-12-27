@@ -68,7 +68,7 @@ export const GROTE_DOELEN: Doel[] = [
 ];
 
 const NAMEN = ['Steenpoort', 'Goudveste', 'Ravenmoer', 'Zilverdal', 'Eikenrode', 'Wolfsheide', 'Hoogmark', 'Kraaienbos', 'Zoutmonde', 'IJzerberg', 'Lindehof', 'Vossendaal', 'Grauwburg', 'Roodenstein', 'Meerwijk', 'Doornveld', 'Adelaar', 'Koudemere', 'Zonnedal', 'Broekland', 'Hertenkamp', 'Winterveen', 'Strandhoek', 'Molenrade'];
-const HUIZEN: Omit<Huis, 'id' | 'relatie' | 'band' | 'huwelijk' | 'bestandTot' | 'oorlogsstand' | 'hoofd'>[] = [
+export const HUIZEN: Omit<Huis, 'id' | 'relatie' | 'band' | 'huwelijk' | 'bestandTot' | 'oorlogsstand' | 'hoofd'>[] = [
   { naam: 'Arvandor', vorst: 'Reinoud', titel: 'Koning', kleur: '#2f5596', teken: 'leeuw', aard: 'eigen' },
   { naam: 'Valmeren', vorst: 'Isabeau', titel: 'Hertogin', kleur: '#8f2f2b', teken: 'draak', aard: 'krijgshaftig' },
   { naam: 'Lysoord', vorst: 'Matteo', titel: 'Doge', kleur: '#2f8478', teken: 'schip', aard: 'handelsgeest' },

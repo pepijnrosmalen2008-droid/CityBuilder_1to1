@@ -24,7 +24,11 @@ export const STOF = {
 /** Bewegende onderdelen in de shader. */
 export const DEEL = { vast: 0, wiek: 1, doek: 2, beenL: 3, beenR: 4, armL: 5, armR: 6,
   // Vanaf hier mensen: knieën en ellebogen buigen, het lijf draait mee, de rok volgt de benen (zie `beweeg` in bieb.ts).
-  lijf: 9, beenLm: 10, beenRm: 11, armLm: 12, armRm: 13, handL: 14, handR: 15, hoofd: 16, rok: 17, mantel: 18 } as const;
+  nek: 7, dek: 8, lijf: 9, beenLm: 10, beenRm: 11, armLm: 12, armRm: 13, handL: 14, handR: 15, hoofd: 16, rok: 17, mantel: 18, /* Wapen en schild in de hand; een ruiter gebruikt al deze nummers plus RUITER. */ dingR: 19, dingL: 20 } as const;
+
+/** Onderdelen van tuig en schepen (zie `tuigBeweeg`): slingerarm, wiel, riemen, stormbalk. */
+export const TUIG = { doek: 2, arm: 3, wiel: 4, riem: 5, balk: 6 } as const;
+export const RUITER = 20, ZADEL = .56;
 
 export interface NivInfo { is: number; ic: number }
 export interface ModelInfo { niv: NivInfo[]; r: number; h: number; b: number; d: number; y0: number }

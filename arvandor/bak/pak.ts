@@ -4,6 +4,7 @@ import { Bouwer, occlusie } from './bouwer';
 import { MODELLEN } from './modellen';
 import './modellen2';
 import './mensen';
+import './oorlog';
 import type { Bibliotheek, ModelInfo } from '../src/render/lagen';
 
 const f16 = (v: number) => { const s = v < 0 ? 0x8000 : 0; v = Math.abs(v); if (v < 6.1e-5) return s | Math.round(v / 5.96e-8); if (v > 65504) return s | 0x7bff; const e = Math.floor(Math.log2(v)); const m = Math.round((v / 2 ** e - 1) * 1024); return m === 1024 ? s | ((e + 16) << 10) : s | ((e + 15) << 10) | m; };
@@ -13,7 +14,10 @@ const f16 = (v: number) => { const s = v < 0 ? 0x8000 : 0; v = Math.abs(v); if (
  */
 /** Occlusie rekenen is het trage deel; ongewijzigde modellen komen uit de tussenopslag. */
 function bewaard(map: string, wat: unknown[], reken: () => Float32Array): Float32Array { const f = `${map}/${createHash('sha1').update(JSON.stringify(wat)).digest('hex')}.ao`; if (existsSync(f)) { const b = readFileSync(f); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); } const a = reken(); writeFileSync(f, new Uint8Array(a.buffer)); return a; }
-export async function pak(werk: string, uit: string) {
+/** Wat alleen op het slagveld nodig is, staat in een eigen pakket dat pas bij de eerste slag wordt geladen. */
+const strijd = (n: string) => /^[stv]-|^(pijl|kei|puin)$/.test(n);
+export async function pak(werk: string, uit: string) { await pakDeel(werk, uit, 'modellen', n => !strijd(n), true); await pakDeel(werk, uit, 'oorlog', strijd, false); }
+async function pakDeel(werk: string, uit: string, bestand: string, mee: (n: string) => boolean, metBomen: boolean) {
   const SCHAAL = 80, P: number[] = [], N: number[] = [], U: number[] = [], E: number[] = [], I: number[] = [], info: Record<string, ModelInfo> = {}; const t0 = Date.now(); const rap: string[] = [];
   const voeg = (naam: string, nivs: { p: number[]; n: number[]; uv: number[]; ex: number[]; w: number[]; ao: ArrayLike<number>; idx: number[]; flip: boolean }[]) => {
     let r = 0, h = 0, b = 0, d = 0, y0 = 0; const niv = nivs.map((m, k) => {
@@ -30,13 +34,13 @@ export async function pak(werk: string, uit: string) {
   };
   let zaad = 1; const opslag = new URL('./ao', import.meta.url).pathname; mkdirSync(opslag, { recursive: true });
   for (const [naam, m] of Object.entries(MODELLEN)) {
-    zaad++; const B = [0, 1, 2].map(n => { const b = new Bouwer(n, zaad); m.f(b); return b; });
+    zaad++; if (!mee(naam)) continue; const B = [0, 1, 2].map(n => { const b = new Bouwer(n, zaad); m.f(b); return b; });
     // Mensen: wisselende spullen werpen geen ingebakken schaduw, want ze zijn er niet altijd.
     const vast = (b: Bouwer) => ({ p: b.p, idx: b.idx.filter((_, i, a) => b.ex[a[i - i % 3] * 4 + 3] === 0) });
     voeg(naam, B.map(b => { const bron = m.mens ? vast(b) : B[0]; return { p: b.p, n: b.n, uv: b.uv, ex: b.ex, w: b.w, ao: bewaard(opslag, ['v1', b.p, b.n, b.aoVast, bron.p, bron.idx, m.bereik, m.grond, m.mens], () => occlusie(b, bron, m.bereik ?? 3, m.grond !== false, m.mens ? .012 : .05, m.mens ? 160 : 40)), idx: b.idx, flip: true }; }));
   }
   const bomen: Record<string, unknown> = {};
-  for (const naam of ['eik', 'linde', 'wilg', 'spar', 'den']) {
+  if (metBomen) for (const naam of ['eik', 'linde', 'wilg', 'spar', 'den']) {
     const f = `${werk}/bomen-uit/${naam}.json`; if (!existsSync(f)) { console.log('ontbreekt', naam); continue; } const t = JSON.parse(readFileSync(f, 'utf8'));
     voeg(naam, t.niv.map((m: { pos: number[]; nor: number[]; uv: number[]; ex: number[]; idx: number[] }) => { const n = m.pos.length / 3, ex: number[] = [], w: number[] = [], ao: number[] = []; for (let i = 0; i < n; i++) { ex.push(m.ex[i * 3 + 1], 0, 0, 0); ao.push(Math.max(.08, m.ex[i * 3])); w.push(m.ex[i * 3 + 2]); } return { p: m.pos, n: m.nor, uv: m.uv, ex, w, ao, idx: m.idx, flip: false }; }));
     bomen[naam] = { R: t.R, cen: t.cen, hoogte: t.hoogte, breed: t.breed };
@@ -44,6 +48,6 @@ export async function pak(werk: string, uit: string) {
   const vc = P.length / 4, ic = I.length, buf = new ArrayBuffer(vc * 20 + ic * 4); let o = 0;
   new Int16Array(buf, o, vc * 4).set(P); o += vc * 8; new Int8Array(buf, o, vc * 4).set(N); o += vc * 4; new Uint16Array(buf, o, vc * 2).set(U); o += vc * 4; new Uint8Array(buf, o, vc * 4).set(E); o += vc * 4; new Uint32Array(buf, o, ic).set(I);
   const bib: Bibliotheek & { bomen: unknown } = { schaal: SCHAAL, vc, ic, modellen: info, bomen };
-  writeFileSync(uit + 'modellen.json', JSON.stringify(bib)); writeFileSync(uit + 'modellen.bin', new Uint8Array(buf));
+  writeFileSync(uit + bestand + '.json', JSON.stringify(bib)); writeFileSync(uit + bestand + '.bin', new Uint8Array(buf));
   console.log(rap.join(' | ')); console.log(`${Object.keys(info).length} modellen, ${vc} hoekpunten, ${ic / 3} driehoeken, ${(buf.byteLength / 1e6).toFixed(1)} MB, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }

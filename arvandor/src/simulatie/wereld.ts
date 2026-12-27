@@ -1,7 +1,7 @@
 import { Burgers } from '../core/burgers';
 import { AMBACHTEN, Bestemming, DEKKINGEN, DEK_LIJST, Dekking, Gebouw, GebouwType, STANDEN, TYPEN, heeftDek, info } from '../core/gebouwen';
 import { Bundel, ETEN, GOEDEREN, GOED_LIJST, Goed } from '../core/goederen';
-import { Kaart } from '../core/kaart';
+import { Kaart, VeldSoort } from '../core/kaart';
 import { Blok, DIEP, Kavel, Kavels, naarWereld, overlap } from '../core/kavels';
 import { V2, clamp, dist2, lerp, puntInPolygoon, puntTotLijnstuk, smoothstep, snijLijnstukken } from '../core/math';
 import { straatnaam } from '../core/namen';
@@ -49,7 +49,7 @@ export class Wereld {
   vrijOntgrendeld = false;
   private afst = new Map<number, { v: number; d: Map<number, number> }>(); private bCel = new Map<number, Set<number>>(); private vacatures: number[] = []; private lijst: Gebouw[] = []; private lijstV = -1; private dekI = 0; private straatN = 0;
 
-  constructor(readonly seed: number) { this.kaart = new Kaart(seed); this.net = new Wegennet(this.kaart); this.kavels = new Kavels(this.kaart, this.net); this.rng = new Rng(seed ^ 0x5bd1); this.kavels.mag = b => !this.botst(b, 0, .6) && !this.muurRaakt(b, 3.4); }
+  constructor(readonly seed: number, veld: VeldSoort | null = null) { this.kaart = new Kaart(seed, veld); this.net = new Wegennet(this.kaart); this.kavels = new Kavels(this.kaart, this.net); this.rng = new Rng(seed ^ 0x5bd1); this.kavels.mag = b => !this.botst(b, 0, .6) && !this.muurRaakt(b, 3.4); }
 
   // ─── Tijd ───
   get maandNr() { return Math.floor(this.tel / MAAND) + 3; }
