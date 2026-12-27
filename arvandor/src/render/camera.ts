@@ -26,7 +26,7 @@ export class StadCamera {
   /** Aantal vingers op het scherm (voor het gereedschap). */
   get aantalVingers() { return this.vingers.size; }
 
-  constructor(private cam: THREE.PerspectiveCamera, dom: HTMLElement, private t: Kaart) {
+  constructor(private cam: THREE.PerspectiveCamera, dom: HTMLElement, public t: Kaart) {
     addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!(e.target instanceof HTMLInputElement) && !e.ctrlKey && !e.metaKey && !this.negeer(k)) this.toetsen.add(k); });
     addEventListener('keyup', e => this.toetsen.delete(e.key.toLowerCase()));
     addEventListener('blur', () => this.toetsen.clear());

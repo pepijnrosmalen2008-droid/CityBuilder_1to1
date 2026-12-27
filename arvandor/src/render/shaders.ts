@@ -15,7 +15,8 @@ uniform mat4 uSch0, uSch1; uniform vec4 uSchP; // texel0, texel1, sterkte, bias
 uniform vec4 uSchM; // straal dichtbij, midden x, midden z, breedte van de verre kaart (0 = uit)
 uniform highp sampler2D uRuis; uniform mediump sampler2D uLicht; uniform float uKaart;
 // Warm schijnsel van ramen en fakkels bij nacht, per plek op de kaart.
-vec3 stadslicht(vec3 w) { return uTijd.z < .02 ? vec3(0.) : vec3(1., .5, .17) * texture(uLicht, w.xz / uKaart + .5).r * uTijd.z * 1.5; }
+float gStad = 1.; // deel van de straatverlichting dat dit punt haalt (daken krijgen weinig)
+vec3 stadslicht(vec3 w) { return uTijd.z < .02 ? vec3(0.) : vec3(1., .5, .17) * texture(uLicht, w.xz / uKaart + .5).r * uTijd.z * 1.5 * gStad; }
 `;
 
 export const LICHT_GLSL = /* glsl */`

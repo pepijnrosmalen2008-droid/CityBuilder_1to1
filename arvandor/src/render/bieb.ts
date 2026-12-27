@@ -17,6 +17,8 @@ export class Bieb {
     const v = j.vc; let o = 0; const p = new Int16Array(buf, o, v * 4); o += v * 8; const n = new Int8Array(buf, o, v * 4); o += v * 4; const u = new Uint16Array(buf, o, v * 2); o += v * 4; const e = new Uint8Array(buf, o, v * 4); o += v * 4; const ix = new Uint32Array(buf, o, j.ic); this.schaal = j.schaal; this.bomen = j.bomen;
     this.at = { p: new THREE.BufferAttribute(p, 4, true), n: new THREE.BufferAttribute(n, 4, true), u: new THREE.Float16BufferAttribute(u, 2), e: new THREE.BufferAttribute(e, 4, false) }; this.ix = new THREE.BufferAttribute(ix, 1); this.namen = Object.keys(j.modellen); this.namen.forEach((k, i) => { this.nr.set(k, i); this.info.push(j.modellen[k]); });
   }
+  /** Ruimt een geometrie op zonder de gedeelde buffers van de bibliotheek te wissen. */
+  los(g: THREE.BufferGeometry) { for (const k in this.at) if (g.getAttribute(k) === this.at[k]) g.deleteAttribute(k); if (g.index === this.ix) g.setIndex(null); g.dispose(); }
   geo(m: number, niv: number): THREE.InstancedBufferGeometry { const g = new THREE.InstancedBufferGeometry(), I = this.info[m].niv[Math.min(niv, this.info[m].niv.length - 1)]; for (const k in this.at) g.setAttribute(k, this.at[k]); g.setIndex(this.ix); g.setDrawRange(I.is, I.ic); return g; }
   static async laad(basis: string): Promise<Bieb> { const [j, b] = await Promise.all([fetch(basis + 'bak/modellen.json').then(r => r.json()), fetch(basis + 'bak/modellen.bin').then(r => r.arrayBuffer())]); return new Bieb(j, b); }
 }
@@ -100,6 +102,7 @@ void main() {
   if (vI.z < -.01) { alb *= .35; em += vec3(1.8, .55, .08) * smoothstep(.45, .8, texture(uRuis, vW.xz / 9. + vec2(0., -uTijd.x * .12)).b) * -vI.z; } // brand
   if (uSeizoen.x > .01) { float sn = smoothstep(.42, .72, ng.y + (vlek - .5) * .5) * uSeizoen.x; alb = mix(alb, vec3(.74, .79, .87), sn * .95); ruw = mix(ruw, .7, sn); nn = normalize(mix(nn, ng, sn * .6)); }
 #endif
+  gStad = mix(1., .22, smoothstep(2.5, 10., vL.y)) * (1. - .7 * max(ng.y, 0.));
   float sch = max(dot(ng, uZon), 0.) > 0. ? schaduw(vW, ng) * wolkSch(vW) : 0.; vec3 k = belicht(alb, nn, ng, ao, sch, ruw, vW) + em; uit = uitvoer(nevel(k, vW));
 }`;
 const DIEPTE_VS = PREC + UNIFORMS_GLSL + INST_VS + /* glsl */`
@@ -108,6 +111,6 @@ export const LEEG_FS = PREC + `out vec4 uit; void main() { uit = vec4(1.); }`;
 export function bouwMaterialen(k: Kern, t: Texturen, b: Bieb) {
   const u = { uKl: { value: t.kleur }, uNo: { value: t.norm } }, def = { SCHAAL: b.schaal.toFixed(1) as never };
   const uTint = { value: new THREE.Vector4(.6, 1, .5, .8) }; const SPOOK_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + `in vec3 vN; in vec2 vU; flat in vec4 vE; in float vAo; out vec4 uit; uniform vec4 uTint; void main() { vec3 t = texture(uKl, vec3(vU, vE.x)).rgb, n = normalize(vN); vec3 k = t * t * (uZonKl * max(dot(n, uZon), 0.) + hemel(n) * vAo); uit = uitvoer(mix(k, uTint.rgb * (dot(k, vec3(.33)) * 1.6 + .12), .62)); uit.a = uTint.a; }`;
-  return { uTint, spook: k.mat({ vs: BOUW_VS, fs: SPOOK_FS, u: { ...u, uTint }, def: { ...def, MENS: 0 }, blend: true, diepte: true }), bouw: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 } }), diepte: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 0 }, kant: THREE.DoubleSide }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 1 }, kant: THREE.DoubleSide }), u };
+  return { uTint, spook: k.mat({ vs: BOUW_VS, fs: SPOOK_FS, u: { ...u, uTint }, def: { ...def, MENS: 0 }, blend: true, diepte: true }), bouw: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), plaat: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0, HDR: 0 } }), mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 } }), diepte: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 0 }, kant: THREE.DoubleSide }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 1 }, kant: THREE.DoubleSide }), u };
 }
 export { DEEL, STOF };

@@ -35,12 +35,12 @@ export const TECHNIEKEN: Techniek[] = [
   { id: 'scholastiek', naam: 'Scholastiek', tijdperk: 1, kosten: 280, eist: ['rentmeester'], tekst: 'Opent de universiteit, kennis +20%', icoon: 'boek', doe: m => { m.kennis += .2; } },
   { id: 'hanze', naam: 'Hanzeverbond', tijdperk: 1, kosten: 300, eist: ['gilden'], tekst: 'Handel +35%', icoon: 'schip', doe: m => { m.handel += .35; } },
   { id: 'kruisboog', naam: 'Kruisboog', tijdperk: 1, kosten: 300, eist: ['malien'], tekst: 'Leger +20%, muren sterker', icoon: 'boog', doe: (_, r) => { r.legerMult += .2; r.muurMult += .25; } },
-  { id: 'geneeskunst', naam: 'Geneeskunst', tijdperk: 1, kosten: 1050, eist: ['scholastiek'], tekst: 'Gezondheid +12%, pest minder dodelijk', icoon: 'zorg', doe: m => { m.gezondheid += .12; } },
-  { id: 'wissel', naam: 'Wisselbrieven', tijdperk: 1, kosten: 1250, eist: ['hanze'], tekst: 'Belasting +10%, handel +15%', icoon: 'brief', doe: m => { m.belasting += .1; m.handel += .15; } },
+  { id: 'geneeskunst', naam: 'Geneeskunst', tijdperk: 1, kosten: 380, eist: ['scholastiek'], tekst: 'Gezondheid +12%, pest minder dodelijk', icoon: 'zorg', doe: m => { m.gezondheid += .12; } },
+  { id: 'wissel', naam: 'Wisselbrieven', tijdperk: 1, kosten: 420, eist: ['hanze'], tekst: 'Belasting +10%, handel +15%', icoon: 'brief', doe: m => { m.belasting += .1; m.handel += .15; } },
   { id: 'boekdruk', naam: 'Boekdrukkunst', tijdperk: 2, kosten: 900, eist: ['scholastiek'], tekst: 'Kennis +40%', icoon: 'boek', doe: m => { m.kennis += .4; } },
-  { id: 'buskruit', naam: 'Buskruit', tijdperk: 2, kosten: 380, eist: ['kruisboog'], tekst: 'Leger +40%', icoon: 'kanon', doe: (_, r) => { r.legerMult += .4; } },
+  { id: 'buskruit', naam: 'Buskruit', tijdperk: 2, kosten: 1050, eist: ['kruisboog'], tekst: 'Leger +40%', icoon: 'kanon', doe: (_, r) => { r.legerMult += .4; } },
   { id: 'karveel', naam: 'Karveel', tijdperk: 2, kosten: 1000, eist: ['wissel'], tekst: 'Handel +40%', icoon: 'schip', doe: m => { m.handel += .4; } },
-  { id: 'kunst', naam: 'Schone kunsten', tijdperk: 2, kosten: 420, eist: ['boekdruk'], tekst: 'Tevredenheid +6%, aanzien +25', icoon: 'kunst', doe: m => { m.tevreden += .06; } },
+  { id: 'kunst', naam: 'Schone kunsten', tijdperk: 2, kosten: 1250, eist: ['boekdruk'], tekst: 'Tevredenheid +6%, aanzien +25', icoon: 'kunst', doe: m => { m.tevreden += .06; } },
 ];
 export interface Doel { id: string; titel: string; uitleg: string; meet: (w: Wereld, r: Rijk) => [number, number]; beloning: { goud?: number; aanzien?: number; hout?: number; steen?: number } }
 const tel = (w: Wereld, t: string, klaar = true) => { let n = 0; for (const g of w.gebouwen.values()) if (g.type === t && (!klaar || g.staat === 'klaar')) n++; return n; };

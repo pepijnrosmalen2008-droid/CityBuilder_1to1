@@ -11,7 +11,7 @@ export interface Kwaliteit { stand: Stand; dpr: number; aa: boolean; sch0: numbe
 export const STANDEN_K: Record<Stand, Kwaliteit> = {
   laag: { stand: 'laag', dpr: 1, aa: false, sch0: 1024, sch1: 0, zacht: 0, lod: .6, boomNabij: .5, mensen: 60, gras: 0, hdr: false, tex: 'laag', norm: 0, rook: .5, buitenbomen: 0 },
   midden: { stand: 'midden', dpr: 1.25, aa: true, sch0: 1024, sch1: 1024, zacht: 0, lod: 1, boomNabij: .8, mensen: 170, gras: .5, hdr: false, tex: 'laag', norm: 1, rook: 1, buitenbomen: .5 },
-  hoog: { stand: 'hoog', dpr: 2, aa: true, sch0: 2048, sch1: 2048, zacht: 1, lod: 1.9, boomNabij: 1.5, mensen: 420, gras: 1, hdr: true, tex: 'hoog', norm: 1, rook: 1, buitenbomen: 1 },
+  hoog: { stand: 'hoog', dpr: 2, aa: true, sch0: 2048, sch1: 2048, zacht: 1, lod: 1.9, boomNabij: 1.5, mensen: 420, gras: 1, hdr: false, tex: 'hoog', norm: 1, rook: 1, buitenbomen: 1 },
 };
 const kl = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 interface Licht { zon: THREE.Color; hemel: THREE.Color; grond: THREE.Color; nevel: THREE.Color; gloed: THREE.Color; top: THREE.Color; dicht: number; bel: number }
@@ -38,7 +38,7 @@ export class Kern {
   mat(o: { vs: string; fs: string; def?: Record<string, number>; u?: Record<string, THREE.IUniform>; kant?: THREE.Side; blend?: boolean; diepte?: boolean; offset?: number }): THREE.RawShaderMaterial {
     const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, defines: { SCHADUW_ZACHT: this.q.zacht, HDR: this.q.hdr ? 1 : 0, NORMAAL: this.q.norm, ...o.def }, uniforms: { ...this.U, ...o.u }, vertexShader: o.vs, fragmentShader: o.fs, side: o.kant ?? THREE.FrontSide, transparent: !!o.blend, depthWrite: o.diepte ?? !o.blend }); if (o.offset) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = o.offset; } return m;
   }
-  maakSchaduw() { this.rt.forEach(t => { t?.depthTexture?.dispose(); t?.dispose(); }); this.rt = [this.q.sch0, this.q.sch1].map(n => { const m = Math.max(n, 4), d = new THREE.DepthTexture(m, m, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; const t = new THREE.WebGLRenderTarget(m, m, { depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); return t; }); this.U.uDiepte0.value = this.rt[0]!.depthTexture; this.U.uDiepte1.value = this.rt[1]!.depthTexture; this.schVuil = [true, true]; }
+  maakSchaduw() { this.rt.forEach(t => { t?.depthTexture?.dispose(); t?.dispose(); }); this.rt = [this.q.sch0, this.q.sch1].map(n => { const m = Math.max(n, 4), d = new THREE.DepthTexture(m, m, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; const t = new THREE.WebGLRenderTarget(m, m, { depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); return t; }); const o = this.r.getRenderTarget(); for (const t of this.rt) { this.r.setRenderTarget(t); this.r.clear(); } this.r.setRenderTarget(o); this.U.uDiepte0.value = this.rt[0]!.depthTexture; this.U.uDiepte1.value = this.rt[1]!.depthTexture; this.schVuil = [true, true]; }
 
   /** Licht voor dit uur (0-24) en jaargetijde (0-1). `vast`: altijd een lage namiddagzon. */
   zetLicht(uur: number, jaarT: number, t: number, vast: boolean) {

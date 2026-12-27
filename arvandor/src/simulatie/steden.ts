@@ -1,6 +1,6 @@
 import { Gebouw, GebouwType, STANDEN, info } from '../core/gebouwen';
 import { V2, clamp, dist2, lerp, puntInPolygoon } from '../core/math';
-import { hash01 } from '../core/rng';
+import { hash01, Rng } from '../core/rng';
 import { WegType, Wegennet } from '../core/wegen';
 import { Wereld } from './wereld';
 
@@ -27,7 +27,7 @@ export function verdeelWerk(w: Wereld) {
 
 /** Klein begin: een motte, een weg, een put en een handvol hutten. */
 export function begindorp(w: Wereld) {
-  w.toeloop = .3; const b = w.kaart.burcht, zr = w.kaart.rivierZ(b.x), k = w.zet('kasteel', b.x, b.z, 0, 0, 1, 0); void k; const zuid: V2[] = []; for (let z = b.z + 26; z < zr - w.kaart.rivierBreedte(b.x) - 34; z += 14) zuid.push({ x: b.x + 10 * Math.sin((z - b.z) / 60), z }); w.legWeg(zuid, 'weg', true); const e = zuid[zuid.length - 1], oever = (x: number) => w.kaart.rivierZ(x) - w.kaart.rivierBreedte(x) - 36; const langs = (van: number, tot: number) => { const p: V2[] = []; for (let x = van; van < tot ? x <= tot : x >= tot; x += van < tot ? 14 : -14) p.push({ x, z: Math.min(oever(x), e.z + 40) }); return p; }; w.legWeg([e, ...langs(e.x + 16, e.x + 260)], 'weg', true); w.legWeg([e, ...langs(e.x - 16, e.x - 260)], 'weg', true);
+  w.toeloop = .3; { const K = w.kaart, r = new Rng(w.seed ^ 0x77), c = K.burcht; for (let i = 0; i < 170; i++) { const a = r.next() * 6.2832, d = 95 + Math.sqrt(r.next()) * 480, x = c.x + Math.sin(a) * d, z = c.z + Math.cos(a) * d + 60, s = 6 + r.next() ** 2 * 30; if (K.hoogte(x, z) > 1.6 && K.binnen(x, z, 60)) K.zetBos(x, z, s, (o: number) => Math.max(o, 90 + r.next() * 150)); } } const b = w.kaart.burcht, zr = w.kaart.rivierZ(b.x), k = w.zet('kasteel', b.x, b.z, 0, 0, 1, 0); void k; const zuid: V2[] = []; for (let z = b.z + 26; z < zr - w.kaart.rivierBreedte(b.x) - 34; z += 14) zuid.push({ x: b.x + 10 * Math.sin((z - b.z) / 60), z }); w.legWeg(zuid, 'weg', true); const e = zuid[zuid.length - 1], oever = (x: number) => w.kaart.rivierZ(x) - w.kaart.rivierBreedte(x) - 36; const langs = (van: number, tot: number) => { const p: V2[] = []; for (let x = van; van < tot ? x <= tot : x >= tot; x += van < tot ? 14 : -14) p.push({ x, z: Math.min(oever(x), e.z + 40) }); return p; }; w.legWeg([e, ...langs(e.x + 16, e.x + 260)], 'weg', true); w.legWeg([e, ...langs(e.x - 16, e.x - 260)], 'weg', true);
   const p = zoekPlek(w, 'put', { x: e.x + 18, z: e.z - 20 }, 60); if (p) w.plaats('put', p.x, p.z, p.rot, true); const m = zoekPlek(w, 'markt', { x: e.x, z: e.z - 60 }, 120); if (m) w.plaats('markt', m.x, m.z, m.rot, true); const h = [...w.kavels.alle.values()].sort((a, c) => dist2(a, e) - dist2(c, e)); let n = 0; for (const q of h) { if (n < 16 && dist2(q, e) < 220) { q.zone = 'wonen'; const g = w.bouwOp(q, 'huis', 1, 0); if (g) { bewoon(w, g, .8); n++; } } else if (dist2(q, e) < 120) q.zone = 'wonen'; }
   w.technieken.add('basis'); w.stap(); for (let i = 0; i < 3; i++) w.cijfers(); return e;
 }
