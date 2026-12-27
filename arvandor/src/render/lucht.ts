@@ -1,0 +1,25 @@
+import * as THREE from 'three';
+import { Kern } from './kern';
+import { LICHT_GLSL, PREC, UNIFORMS_GLSL } from './shaders';
+import type { Texturen } from './texturen';
+
+/** Hemelkleur: verloop, zonneschijf, gloed en gefotografeerde wolken die met het licht meekleuren. */
+export const HEMEL_GLSL = /* glsl */`
+uniform vec3 uTop; uniform mediump sampler2D uWolk; uniform float uAzi;
+vec3 lucht(vec3 d, float schijf) {
+  float h = max(d.y, 0.); vec3 k = mix(uNevel, uTop, pow(smoothstep(0., .62, h), .62)); float z = max(dot(d, uZon), 0.); k += uGloed * (pow(z, 6.) * .22 + pow(z, 40.) * .35) * (1. - .6 * h); k += uZonKl * smoothstep(.99965, .9999, z) * 14. * schijf;
+  float el = asin(clamp(d.y, 0., 1.)) / 1.5708, az = atan(d.x, d.z) / 6.2832 + uAzi + uTijd.x * .00005; vec4 w = texture(uWolk, vec2(az, 1. - max(el - .012, 0.)) * vec2(1., 1.)); float a = smoothstep(.04, .75, w.a) * smoothstep(.012, .06, el);
+  vec3 licht = uZonKl * .3 * (1. + pow(z, 4.) * 1.2) + uHemel * .55, donker = uHemel * .62 + uNevel * .22; vec3 wk = mix(donker, licht, smoothstep(.18, .95, w.r)); wk = mix(uNevel, wk, smoothstep(0., .16, el)); return mix(k, wk, a * .92);
+}
+`;
+export class Lucht {
+  mesh: THREE.Mesh; mat: THREE.RawShaderMaterial; u: Record<string, THREE.IUniform>;
+  constructor(k: Kern, t: Texturen) {
+    this.u = { uWolk: { value: t.wolken }, uAzi: { value: 0 } }; this.mat = k.mat({ vs: PREC + `in vec3 position; uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uOog; out vec3 vD; void main() { vD = position; vec4 q = projectionMatrix * viewMatrix * vec4(position * 8000. + uOog, 1.); gl_Position = q.xyww; }`, fs: PREC + UNIFORMS_GLSL + LICHT_GLSL + HEMEL_GLSL + /* glsl */`in vec3 vD; out vec4 uit; uniform highp sampler2D uSter;
+float ster(vec3 d) { vec3 p = floor(d * 190.); float h = fract(sin(dot(p, vec3(12.98, 78.23, 37.7))) * 43758.5); return step(.9972, h) * fract(h * 917.); }
+void main() { vec3 d = normalize(vD); vec3 k = lucht(normalize(vec3(d.x, max(d.y, 0.), d.z)), 1.); if (uTijd.z > .3 && d.y > 0.) k += vec3(.5, .55, .7) * ster(d) * (uTijd.z - .3) * smoothstep(.02, .3, d.y); uit = uitvoer(k); }`, u: this.u, kant: THREE.BackSide, diepte: false }); this.mat.depthFunc = THREE.LessEqualDepth;
+    this.mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 4), this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 50; k.scene.add(this.mesh);
+  }
+  /** Draait de wolkenfoto zo dat zijn zon bij die van het spel staat. */
+  stap(k: Kern) { const z = k.U.uZon.value as THREE.Vector3; this.u.uAzi.value = 1218 / 2048 - Math.atan2(z.x, z.z) / 6.2832; }
+}

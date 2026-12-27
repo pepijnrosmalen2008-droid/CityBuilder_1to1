@@ -1,0 +1,26 @@
+{
+  "name": "arvandor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5180",
+    "build": "npm run check && vite build",
+    "check": "tsc --noEmit && node scripts/check-kern.mjs",
+    "test": "node scripts/test.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@fontsource/alegreya-sans": "^6.0.1",
+    "@fontsource/alegreya-sans-sc": "^6.0.1",
+    "@fontsource/marcellus": "^6.0.0",
+    "@iconify-json/game-icons": "^1.2.4",
+    "@types/three": "0.170.0",
+    "ktx2-encoder": "0.6.0",
+    "playwright-core": "1.48.2",
+    "typescript": "5.6.3",
+    "vite": "5.4.10"
+  }
+}

@@ -1,0 +1,89 @@
+import type { Bundel, Goed } from './goederen';
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// GEBOUWEN: wat ze doen, kosten en nodig hebben
+// Woonhuizen en werkplaatsen groeien vanzelf op bestemde kavels; de rest plaatst de vorst zelf.
+// ════════════════════════════════════════════════════════════════════════════════════
+
+export type Dekking = 'water' | 'markt' | 'geloof' | 'vermaak' | 'zorg' | 'onderwijs' | 'veiligheid';
+export const DEKKINGEN: Record<Dekking, { naam: string; mist: string }> = {
+  water: { naam: 'Water', mist: 'geen waterput in de buurt' }, markt: { naam: 'Markt', mist: 'markt te ver lopen' }, geloof: { naam: 'Geloof', mist: 'geen kerk op loopafstand' },
+  vermaak: { naam: 'Vermaak', mist: 'geen herberg in de buurt' }, zorg: { naam: 'Zorg', mist: 'geen hospitaal in de buurt' }, onderwijs: { naam: 'Onderwijs', mist: 'geen school in de buurt' }, veiligheid: { naam: 'Veiligheid', mist: 'wacht komt hier nauwelijks' },
+};
+export const DEK_LIJST = Object.keys(DEKKINGEN) as Dekking[];
+export type Groep = 'wonen' | 'ambacht' | 'voedsel' | 'grondstof' | 'voorziening' | 'handel' | 'verdediging' | 'burcht' | 'sier';
+export type GebouwType = keyof typeof TYPEN;
+export interface TypeInfo {
+  naam: string; groep: Groep; uitleg: string; b: number; d: number;
+  goud: number; mat?: Bundel; onderhoud: number; bouwtijd: number;
+  werk?: number; wonen?: number; modellen: string[];
+  maakt?: Bundel; vraagt?: Bundel; /** Per maand bij volle bezetting en goede ligging. */
+  dekt?: { soort: Dekking; bereik: number; cap: number };
+  aanzien?: number; tijdperk?: number; techniek?: string; uniek?: boolean;
+  plek?: 'oever' | 'bos' | 'steen' | 'erts' | 'vrucht'; plekUitleg?: string; akkers?: number; pakhuis?: number; soldaten?: number; hoog?: boolean;
+}
+const T = (t: TypeInfo) => t;
+export const TYPEN = {
+  // Groeit op kavels.
+  huis: T({ naam: 'Woonhuis', groep: 'wonen', uitleg: 'Groeit van hut tot patriciërshuis.', b: 7, d: 9, goud: 0, mat: { hout: 6 }, onderhoud: 0, bouwtijd: 14, wonen: 6, werk: 1, modellen: [] }),
+  smidse: T({ naam: 'Smederij', groep: 'ambacht', uitleg: 'Maakt gereedschap van ijzer en hout.', b: 9, d: 11, goud: 0, mat: { hout: 8, steen: 4 }, onderhoud: 2, bouwtijd: 18, werk: 7, modellen: ['smidse'], vraagt: { ijzer: 9, hout: 6 }, maakt: { gereedschap: 9 } }),
+  bakkerij: T({ naam: 'Bakkerij', groep: 'ambacht', uitleg: 'Bakt brood van meel.', b: 9, d: 10, goud: 0, mat: { hout: 8, steen: 4 }, onderhoud: 2, bouwtijd: 18, werk: 6, modellen: ['bakkerij'], vraagt: { meel: 110, hout: 5 }, maakt: { brood: 130 } }),
+  weverij: T({ naam: 'Weverij', groep: 'ambacht', uitleg: 'Weeft laken van wol.', b: 11, d: 11, goud: 0, mat: { hout: 10 }, onderhoud: 2, bouwtijd: 18, werk: 10, modellen: ['weverij'], vraagt: { wol: 34 }, maakt: { laken: 24 } }),
+  brouwerij: T({ naam: 'Brouwerij', groep: 'ambacht', uitleg: 'Brouwt bier van graan.', b: 10, d: 11, goud: 0, mat: { hout: 10, steen: 5 }, onderhoud: 2, bouwtijd: 18, werk: 7, modellen: ['brouwerij'], vraagt: { graan: 40, hout: 3 }, maakt: { bier: 46 } }),
+  timmerwerf: T({ naam: 'Timmerwerf', groep: 'ambacht', uitleg: 'Versnelt alle bouw in het rijk.', b: 10, d: 11, goud: 0, mat: { hout: 8 }, onderhoud: 2, bouwtijd: 14, werk: 8, modellen: ['timmerwerf'], vraagt: { hout: 5 }, maakt: {} }),
+  // Voedsel.
+  boerderij: T({ naam: 'Boerderij', groep: 'voedsel', uitleg: 'Verbouwt graan op de akkers eromheen. Oogst in de zomer en vroege herfst.', b: 28, d: 22, goud: 90, mat: { hout: 30 }, onderhoud: 4, bouwtijd: 20, werk: 22, modellen: ['boerderij'], maakt: { graan: 175 }, akkers: 3, plek: 'vrucht', plekUitleg: 'Vruchtbare, vlakke grond' }),
+  molen: T({ naam: 'Windmolen', groep: 'voedsel', uitleg: 'Maalt graan tot meel.', b: 11, d: 11, goud: 140, mat: { hout: 25, steen: 20 }, onderhoud: 4, bouwtijd: 24, werk: 6, modellen: ['molen'], vraagt: { graan: 330 }, maakt: { meel: 330 } }),
+  visserij: T({ naam: 'Visserij', groep: 'voedsel', uitleg: 'Vissersboten op de rivier.', b: 9, d: 11, goud: 60, mat: { hout: 18 }, onderhoud: 2, bouwtijd: 14, werk: 10, modellen: ['visserij'], maakt: { vis: 62 }, plek: 'oever', plekUitleg: 'Aan de oever' }),
+  schaapskooi: T({ naam: 'Schaapskooi', groep: 'voedsel', uitleg: 'Schapen voor wol en vlees.', b: 16, d: 12, goud: 80, mat: { hout: 22 }, onderhoud: 3, bouwtijd: 16, werk: 9, modellen: ['schaapskooi'], maakt: { wol: 34, vlees: 26 }, plek: 'vrucht', plekUitleg: 'Open weidegrond' }),
+  graanschuur: T({ naam: 'Graanschuur', groep: 'voedsel', uitleg: 'Bewaart voedsel voor de winter (+900).', b: 14, d: 11, goud: 110, mat: { hout: 35 }, onderhoud: 3, bouwtijd: 18, werk: 4, modellen: ['graanschuur'], pakhuis: 900 }),
+  // Grondstoffen.
+  houthakker: T({ naam: 'Houthakkerskamp', groep: 'grondstof', uitleg: 'Kapt hout; het bos eromheen dunt uit en groeit langzaam terug.', b: 14, d: 11, goud: 50, onderhoud: 2, bouwtijd: 10, werk: 10, modellen: ['houthakker'], maakt: { hout: 58 }, plek: 'bos', plekUitleg: 'In of naast bos' }),
+  steengroeve: T({ naam: 'Steengroeve', groep: 'grondstof', uitleg: 'Hakt bouwsteen uit de heuvels.', b: 22, d: 24, goud: 120, mat: { hout: 20 }, onderhoud: 4, bouwtijd: 18, werk: 16, modellen: ['steengroeve'], maakt: { steen: 46 }, plek: 'steen', plekUitleg: 'Op rotsige grond' }),
+  ijzermijn: T({ naam: 'IJzermijn', groep: 'grondstof', uitleg: 'Delft erts en smelt ijzer.', b: 24, d: 16, goud: 220, mat: { hout: 40, steen: 15 }, onderhoud: 6, bouwtijd: 24, werk: 18, modellen: ['ijzermijn'], maakt: { ijzer: 30 }, plek: 'erts', plekUitleg: 'Op een ertsader' }),
+  // Voorzieningen.
+  put: T({ naam: 'Waterput', groep: 'voorziening', uitleg: 'Schoon water en bluswater.', b: 4, d: 4, goud: 15, mat: { steen: 6 }, onderhoud: .5, bouwtijd: 5, modellen: ['put'], dekt: { soort: 'water', bereik: 190, cap: 900 } }),
+  markt: T({ naam: 'Marktplein', groep: 'voorziening', uitleg: 'Kramen met voedsel en waren; brengt een wijk tot leven.', b: 28, d: 24, goud: 120, mat: { hout: 20, steen: 12 }, onderhoud: 4, bouwtijd: 12, werk: 18, modellen: ['markt'], dekt: { soort: 'markt', bereik: 420, cap: 3600 }, aanzien: 1 }),
+  kapel: T({ naam: 'Kapel', groep: 'voorziening', uitleg: 'Klein godshuis voor een buurt.', b: 9, d: 14, goud: 130, mat: { steen: 35, hout: 10 }, onderhoud: 4, bouwtijd: 20, werk: 3, modellen: ['kapel'], dekt: { soort: 'geloof', bereik: 280, cap: 1500 }, aanzien: 1 }),
+  kerk: T({ naam: 'Stadskerk', groep: 'voorziening', uitleg: 'Stenen kerk met hoge toren.', b: 18, d: 36, goud: 480, mat: { steen: 160, hout: 40 }, onderhoud: 10, bouwtijd: 50, werk: 9, modellen: ['kerk'], dekt: { soort: 'geloof', bereik: 520, cap: 5200 }, aanzien: 4 }),
+  kathedraal: T({ naam: 'Kathedraal', groep: 'voorziening', uitleg: 'Het trotse hart van het bisdom.', b: 44, d: 66, goud: 2600, mat: { steen: 900, hout: 160, ijzer: 60 }, onderhoud: 30, bouwtijd: 160, werk: 30, modellen: ['kathedraal'], dekt: { soort: 'geloof', bereik: 1100, cap: 20000 }, aanzien: 14, techniek: 'gotiek', uniek: true }),
+  herberg: T({ naam: 'Herberg', groep: 'voorziening', uitleg: 'Bier, muziek en nieuws.', b: 20, d: 12, goud: 150, mat: { hout: 35, steen: 10 }, onderhoud: 4, bouwtijd: 18, werk: 10, modellen: ['herberg'], vraagt: { bier: 16 }, dekt: { soort: 'vermaak', bereik: 360, cap: 2600 }, aanzien: 1 }),
+  hospitaal: T({ naam: 'Hospitaal', groep: 'voorziening', uitleg: 'Monniken verzorgen zieken. Remt epidemieën.', b: 17, d: 24, goud: 320, mat: { steen: 70, hout: 30 }, onderhoud: 9, bouwtijd: 32, werk: 14, modellen: ['hospitaal'], dekt: { soort: 'zorg', bereik: 560, cap: 5000 }, aanzien: 2 }),
+  school: T({ naam: 'Kloosterschool', groep: 'voorziening', uitleg: 'Leert kinderen lezen en rekenen; levert kennis.', b: 12, d: 10, goud: 210, mat: { hout: 25, steen: 30 }, onderhoud: 6, bouwtijd: 24, werk: 7, modellen: ['school'], dekt: { soort: 'onderwijs', bereik: 460, cap: 2600 }, aanzien: 1 }),
+  universiteit: T({ naam: 'Universiteit', groep: 'voorziening', uitleg: 'Geleerden uit heel het land; veel kennis.', b: 44, d: 44, goud: 1900, mat: { steen: 460, hout: 160, ijzer: 30 }, onderhoud: 24, bouwtijd: 120, werk: 40, modellen: ['universiteit'], dekt: { soort: 'onderwijs', bereik: 1200, cap: 14000 }, aanzien: 9, techniek: 'scholastiek', uniek: true }),
+  raadhuis: T({ naam: 'Raadhuis', groep: 'voorziening', uitleg: 'Bestuur en belastingkantoor: +12% belasting.', b: 18, d: 16, goud: 620, mat: { steen: 140, hout: 60 }, onderhoud: 10, bouwtijd: 50, werk: 22, modellen: ['raadhuis'], aanzien: 5, uniek: true }),
+  // Handel.
+  pakhuis: T({ naam: 'Pakhuis', groep: 'handel', uitleg: 'Opslag voor hout, steen, ijzer en waren (+700).', b: 11, d: 18, goud: 160, mat: { hout: 45, steen: 15 }, onderhoud: 4, bouwtijd: 20, werk: 8, modellen: ['pakhuis'], pakhuis: 700 }),
+  haven: T({ naam: 'Handelshaven', groep: 'handel', uitleg: 'Koggen brengen handel; opent zeeroutes.', b: 28, d: 26, goud: 520, mat: { hout: 130, steen: 50 }, onderhoud: 10, bouwtijd: 40, werk: 34, modellen: ['haven'], plek: 'oever', plekUitleg: 'Aan diep water', aanzien: 3 }),
+  // Verdediging.
+  wachttoren: T({ naam: 'Wachttoren', groep: 'verdediging', uitleg: 'Houdt de wijk veilig en ziet brand vroeg.', b: 7, d: 7, goud: 120, mat: { steen: 45, hout: 10 }, onderhoud: 4, bouwtijd: 18, werk: 6, modellen: ['wachttoren'], dekt: { soort: 'veiligheid', bereik: 420, cap: 4200 }, hoog: true }),
+  kazerne: T({ naam: 'Kazerne', groep: 'verdediging', uitleg: 'Leidt soldaten op en houdt de orde (+150 plaatsen).', b: 24, d: 20, goud: 420, mat: { steen: 90, hout: 60 }, onderhoud: 12, bouwtijd: 36, werk: 20, modellen: ['kazerne'], dekt: { soort: 'veiligheid', bereik: 620, cap: 7000 }, soldaten: 150 }),
+  // Burcht.
+  kasteel: T({ naam: 'Burcht', groep: 'burcht', uitleg: 'Zetel van de vorst. Breid uit van motte tot koningsburcht.', b: 100, d: 92, goud: 0, onderhoud: 20, bouwtijd: 60, werk: 60, modellen: ['kasteel1', 'kasteel2', 'kasteel3'], dekt: { soort: 'veiligheid', bereik: 500, cap: 6000 }, aanzien: 8, uniek: true, soldaten: 80 }),
+  // Sier.
+  fontein: T({ naam: 'Fontein', groep: 'sier', uitleg: 'Verhoogt de grondwaarde.', b: 7, d: 7, goud: 90, mat: { steen: 25 }, onderhoud: 1, bouwtijd: 8, modellen: ['fontein'], dekt: { soort: 'water', bereik: 220, cap: 1200 }, aanzien: 2 }),
+  plantsoen: T({ naam: 'Boomgaard', groep: 'sier', uitleg: 'Groen in de stad; verhoogt de grondwaarde.', b: 16, d: 16, goud: 45, onderhoud: 1, bouwtijd: 5, modellen: ['plantsoen'], aanzien: 1 }),
+  wegkruis: T({ naam: 'Wegkruis', groep: 'sier', uitleg: 'Klein teken van geloof langs de weg.', b: 2, d: 2, goud: 10, mat: { steen: 4 }, onderhoud: .1, bouwtijd: 3, modellen: ['wegkruis'], dekt: { soort: 'geloof', bereik: 90, cap: 250 } }),
+} satisfies Record<string, TypeInfo>;
+export const info = (t: GebouwType): TypeInfo => TYPEN[t] as TypeInfo;
+
+/** Standen van het woonhuis. */
+export const STANDEN = [
+  { naam: 'Hut', bewoners: 7, belasting: .2, modellen: ['h1a', 'h1b', 'h1c', 'h1d'], eist: [] as Dekking[] },
+  { naam: 'Ambachtshuis', bewoners: 13, belasting: .34, modellen: ['h2a', 'h2b', 'h2c', 'h2d', 'h2e'], eist: ['water', 'markt'] as Dekking[] },
+  { naam: 'Burgerhuis', bewoners: 20, belasting: .52, modellen: ['h3a', 'h3b', 'h3c', 'h3d'], eist: ['water', 'markt', 'geloof', 'vermaak'] as Dekking[] },
+  { naam: 'Patriciërshuis', bewoners: 16, belasting: 1.15, modellen: ['h4a', 'h4b'], eist: ['water', 'markt', 'geloof', 'vermaak', 'zorg', 'onderwijs', 'veiligheid'] as Dekking[] },
+];
+export type Bestemming = 'vrij' | 'wonen' | 'ambacht';
+export const AMBACHTEN: GebouwType[] = ['bakkerij', 'smidse', 'weverij', 'brouwerij', 'timmerwerf'];
+
+export type Staat = 'bouw' | 'klaar' | 'brand' | 'leeg';
+export interface Gebouw {
+  id: number; type: GebouwType; x: number; z: number; y: number; rot: number; model: string; schuur: string | null;
+  stand: number; staat: Staat; voortgang: number; kavel: number; knoop: number; jaar: number;
+  bewoners: number; werkers: number; /** 0-1: hoe goed draait het (werkers, aanvoer, ligging). */ rendement: number;
+  waarde: number; tevreden: number; conditie: number; vuur: number; dek: number; /** Bitmasker van dekkingen. */
+  plek: number; aanvoer: number; akkers: { x: number; z: number; rot: number; b: number; d: number; gewas: number }[] | null; leegMnd: number;
+}
+export const heeftDek = (g: Gebouw, d: Dekking) => (g.dek & (1 << DEK_LIJST.indexOf(d))) !== 0;
+export const maakt = (t: GebouwType, goed: Goed) => (info(t).maakt?.[goed] ?? 0) > 0;

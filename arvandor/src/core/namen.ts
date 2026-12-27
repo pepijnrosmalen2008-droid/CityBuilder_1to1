@@ -1,0 +1,10 @@
+import { hash01, hash32 } from './rng';
+const M = ['Aldric', 'Berend', 'Coenraad', 'Diederik', 'Everard', 'Floris', 'Gerolt', 'Hendrik', 'IJsbrand', 'Joris', 'Koenraad', 'Lambert', 'Maarten', 'Nicolaas', 'Otto', 'Pieter', 'Reinoud', 'Sweder', 'Tielman', 'Ulrich', 'Volkert', 'Wouter', 'Zeger', 'Arnout', 'Boudewijn', 'Gijsbrecht', 'Huybrecht', 'Machiel', 'Rutger', 'Willem'];
+const V = ['Aleida', 'Beatrijs', 'Clementia', 'Dieuwke', 'Elisabeth', 'Fenna', 'Geertruid', 'Hadewych', 'Ida', 'Jacoba', 'Katelijne', 'Lijsbeth', 'Machteld', 'Neeltje', 'Oda', 'Petronella', 'Richardis', 'Sophia', 'Theodora', 'Ursula', 'Veerle', 'Wendelmoet', 'Yolande', 'Agnes', 'Badeloch', 'Heilwich', 'Margaretha', 'Roswitha', 'Sanne', 'Trijn'];
+const A = ['Smid', 'Bakker', 'Wevers', 'Molenaar', 'Timmerman', 'van de Brug', 'van den Berg', 'Visser', 'de Lange', 'Kuiper', 'Schaapherder', 'de Wilde', 'van Arvandor', 'Brouwer', 'Zadelmaker', 'Steenhouwer', 'de Ridder', 'Hoveniers', 'van de Poort', 'Kramer', 'Lakenkoper', 'Boogaard', 'de Rode', 'Wagenaar', 'Jager', 'Valkenier', 'Schoenmaker', 'Pottenbakker', 'van Groenhof', 'de Goede'];
+export const isVrouw = (i: number, seed: number) => hash01(i, seed, 3) < .5;
+export const voornaam = (i: number, seed: number) => (isVrouw(i, seed) ? V : M)[hash32(i, seed, 1) % 30];
+export const achternaam = (huis: number, seed: number) => A[hash32(huis, seed, 2) % A.length];
+const S1 = ['Molen', 'Kerk', 'Brood', 'Smede', 'Water', 'Linden', 'Valken', 'Zadel', 'Ketel', 'Wol', 'Ridder', 'Konings', 'Vis', 'Zwanen', 'Bier', 'Kramer', 'Leeuwen', 'Wijn', 'Eiken', 'Klooster', 'Poort', 'Steen', 'Graan', 'Rozen', 'Hoef', 'Spin', 'Touw', 'Zilver', 'Haan', 'Bisschop'];
+const S2 = ['straat', 'steeg', 'gang', 'weg', 'hof', 'pad', 'laan', 'kade', 'plaats', 'dreef'];
+export const straatnaam = (n: number, seed: number) => S1[hash32(n, seed, 5) % S1.length] + S2[hash32(n, seed, 6) % S2.length];

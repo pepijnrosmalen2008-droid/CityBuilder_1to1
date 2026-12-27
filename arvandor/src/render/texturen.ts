@@ -1,0 +1,30 @@
+import * as THREE from 'three';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { LAGEN } from './lagen';
+import { hash32 } from '../core/rng';
+
+/**
+ * Laadt gecomprimeerde texturen (KTX2) en voegt lagen samen tot één reeks. Zo zijn alle gebouwen en het
+ * terrein met één gebonden textuur te tekenen. De lage reeks (512) komt eerst; de hoge vervangt hem later.
+ */
+export class Texturen {
+  private lader: KTX2Loader; kleur!: THREE.CompressedArrayTexture; norm!: THREE.CompressedArrayTexture; blad!: THREE.CompressedArrayTexture; bladN!: THREE.CompressedArrayTexture; imp!: THREE.CompressedArrayTexture; impN!: THREE.CompressedArrayTexture; wolken!: THREE.Texture; ruis: THREE.DataTexture;
+  static SOORTEN = ['eik', 'linde', 'wilg', 'spar', 'den'] as const;
+  constructor(private r: THREE.WebGLRenderer, private basis: string) { this.lader = new KTX2Loader().setTranscoderPath(basis + 'basis/').setWorkerLimit(Math.min(4, Math.max(1, (navigator.hardwareConcurrency ?? 4) - 1))).detectSupport(r); this.ruis = maakRuis(); }
+  private async een(naam: string): Promise<THREE.CompressedTexture> { return await this.lader.loadAsync(`${this.basis}bak/tex/${naam}.ktx2`) as THREE.CompressedTexture; }
+  private async reeks(namen: string[], q: string, af: () => void, aniso = 4): Promise<THREE.CompressedArrayTexture> {
+    const t = await Promise.all(namen.map(async n => { const x = await this.een(`${n}-${q}`); af(); return x; })), m0 = t[0].mipmaps!, mips = m0.map((m, l) => { const g = (m.data as Uint8Array).byteLength, d = new Uint8Array(g * t.length); t.forEach((x, i) => d.set(new Uint8Array((x.mipmaps![l].data as Uint8Array).buffer, (x.mipmaps![l].data as Uint8Array).byteOffset, g), i * g)); return { data: d, width: m.width, height: m.height }; });
+    const a = new THREE.CompressedArrayTexture(mips as never, m0[0].width, m0[0].height, t.length, t[0].format as THREE.CompressedPixelFormat, t[0].type); a.colorSpace = THREE.NoColorSpace; a.wrapS = a.wrapT = THREE.RepeatWrapping; a.minFilter = THREE.LinearMipmapLinearFilter; a.magFilter = THREE.LinearFilter; a.anisotropy = Math.min(aniso, this.r.capabilities.getMaxAnisotropy()); a.needsUpdate = true; t.forEach(x => x.dispose()); this.r.initTexture(a); return a;
+  }
+  async laad(q: 'laag' | 'hoog', voortgang: (f: number) => void) {
+    const L = LAGEN.map((l, i) => `${String(i).padStart(2, '0')}-${l}`), S = Texturen.SOORTEN; let n = 0; const tot = L.length * 2 + S.length * 4 + 3, af = () => voortgang(++n / tot); const oud = [this.kleur, this.norm, this.blad, this.bladN, this.imp, this.impN, this.wolken];
+    const [k, no, b, bn, im, imn, w] = await Promise.all([this.reeks(L.map(x => x + '-k'), q, af, q === 'hoog' ? 8 : 4), this.reeks(L.map(x => x + '-n'), q, af, 2), this.reeks([...S.map(s => s + '-blad-k'), 'kruid-k'], q, af), this.reeks([...S.map(s => s + '-blad-n'), 'kruid-n'], q, af), this.reeks(S.map(s => s + '-imp-k'), q, af), this.reeks(S.map(s => s + '-imp-n'), q, af), this.een(`wolken-${q}`).then(x => { af(); return x; })]);
+    this.kleur = k; this.norm = no; this.blad = b; this.bladN = bn; this.imp = im; this.impN = imn; for (const x of [im, imn]) { x.wrapS = x.wrapT = THREE.ClampToEdgeWrapping; } w.wrapS = THREE.RepeatWrapping; w.wrapT = THREE.ClampToEdgeWrapping; w.colorSpace = THREE.NoColorSpace; w.minFilter = THREE.LinearMipmapLinearFilter; w.magFilter = THREE.LinearFilter; w.needsUpdate = true; this.wolken = w; for (const o of oud) o?.dispose();
+  }
+}
+/** Naadloze ruis: vier onafhankelijke kanalen fBm. */
+function maakRuis(): THREE.DataTexture {
+  const N = 256, d = new Uint8Array(N * N * 4), v = (x: number, y: number, p: number, s: number) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g), h = (a: number, b: number) => hash32(((a % p) + p) % p, ((b % p) + p) % p, s) / 4294967296; return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - w) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * w; };
+  for (let c = 0; c < 4; c++) { const t = new Float32Array(N * N); let lo = 9, hi = -9; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let s = 0, a = .5, p = c === 3 ? 16 : 4; for (let o = 0; o < 6; o++) { s += a * v(x / N * p, y / N * p, p, c * 17 + o); a *= .55; p *= 2; } t[y * N + x] = s; lo = Math.min(lo, s); hi = Math.max(hi, s); } for (let i = 0; i < N * N; i++) d[i * 4 + c] = Math.round((t[i] - lo) / (hi - lo) * 255); }
+  const T = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.minFilter = THREE.LinearMipmapLinearFilter; T.magFilter = THREE.LinearFilter; T.generateMipmaps = true; T.needsUpdate = true; return T;
+}

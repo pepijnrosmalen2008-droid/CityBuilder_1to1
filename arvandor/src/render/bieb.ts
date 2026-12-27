@@ -1,0 +1,112 @@
+import * as THREE from 'three';
+import { DEEL, LAGEN, ModelInfo, Bibliotheek, STOF, laagNr } from './lagen';
+import { Kern } from './kern';
+import { LAGEN_GLSL, LICHT_GLSL, PREC, SHADE_GLSL, UNIFORMS_GLSL } from './shaders';
+import type { Texturen } from './texturen';
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// MODELLENBIBLIOTHEEK EN INSTANTIES
+// Alle modellen delen één hoekpuntenbuffer. Per model en detailniveau is er één tekenopdracht met
+// een lijst instanties (x, y, z, draaiing | schaal, zaad, gloed, voortgang).
+// ════════════════════════════════════════════════════════════════════════════════════
+
+export const STAP_I = 8;
+export class Bieb {
+  geos: THREE.InstancedBufferGeometry[][] = []; info: ModelInfo[] = []; nr = new Map<string, number>(); namen: string[]; bomen: Record<string, { R: number; cen: [number, number, number]; hoogte: number; breed: number }>; private at: Record<string, THREE.BufferAttribute>; private ix: THREE.BufferAttribute; schaal: number;
+  constructor(j: Bibliotheek & { bomen: Bieb['bomen'] }, buf: ArrayBuffer) {
+    const v = j.vc; let o = 0; const p = new Int16Array(buf, o, v * 4); o += v * 8; const n = new Int8Array(buf, o, v * 4); o += v * 4; const u = new Uint16Array(buf, o, v * 2); o += v * 4; const e = new Uint8Array(buf, o, v * 4); o += v * 4; const ix = new Uint32Array(buf, o, j.ic); this.schaal = j.schaal; this.bomen = j.bomen;
+    this.at = { p: new THREE.BufferAttribute(p, 4, true), n: new THREE.BufferAttribute(n, 4, true), u: new THREE.Float16BufferAttribute(u, 2), e: new THREE.BufferAttribute(e, 4, false) }; this.ix = new THREE.BufferAttribute(ix, 1); this.namen = Object.keys(j.modellen); this.namen.forEach((k, i) => { this.nr.set(k, i); this.info.push(j.modellen[k]); });
+  }
+  geo(m: number, niv: number): THREE.InstancedBufferGeometry { const g = new THREE.InstancedBufferGeometry(), I = this.info[m].niv[Math.min(niv, this.info[m].niv.length - 1)]; for (const k in this.at) g.setAttribute(k, this.at[k]); g.setIndex(this.ix); g.setDrawRange(I.is, I.ic); return g; }
+  static async laad(basis: string): Promise<Bieb> { const [j, b] = await Promise.all([fetch(basis + 'bak/modellen.json').then(r => r.json()), fetch(basis + 'bak/modellen.bin').then(r => r.arrayBuffer())]); return new Bieb(j, b); }
+}
+
+/** Verzamelt per model en detailniveau de zichtbare instanties en tekent ze. */
+export class Emmers {
+  private em = new Map<number, { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; d: Float32Array; b: THREE.InstancedInterleavedBuffer; n: number }>(); private mats: THREE.Material[]; driehoeken = 0; opdrachten = 0;
+  constructor(private bieb: Bieb, private scene: THREE.Scene, mat: THREE.Material | THREE.Material[], private kies: (m: number) => number = () => 0, private orde = 0) { this.mats = Array.isArray(mat) ? mat : [mat]; }
+  begin() { for (const e of this.em.values()) e.n = 0; }
+  zet(m: number, niv: number, a: Float32Array, o: number) {
+    const k = m * 4 + Math.min(niv, this.bieb.info[m].niv.length - 1); let e = this.em.get(k); if (!e) { const g = this.bieb.geo(m, k & 3), d = new Float32Array(16 * STAP_I), b = new THREE.InstancedInterleavedBuffer(d, STAP_I); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(b, 4, 4)); const mesh = new THREE.Mesh(g, this.mats[this.kies(m)]); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = this.orde; this.scene.add(mesh); e = { mesh, geo: g, d, b, n: 0 }; this.em.set(k, e); }
+    if ((e.n + 1) * STAP_I > e.d.length) { const d = new Float32Array(e.d.length * 2); d.set(e.d); e.d = d; const b = new THREE.InstancedInterleavedBuffer(d, STAP_I); b.setUsage(THREE.DynamicDrawUsage); e.b = b; const og = e.geo; const g = this.bieb.geo(m, k & 3); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(b, 4, 4)); e.geo = g; e.mesh.geometry = g; void og; }
+    const q = e.n++ * STAP_I, d = e.d; for (let i = 0; i < STAP_I; i++) d[q + i] = a[o + i];
+  }
+  eind() { this.driehoeken = this.opdrachten = 0; for (const [k, e] of this.em) { e.mesh.visible = e.n > 0; if (!e.n) continue; e.geo.instanceCount = e.n; e.b.clearUpdateRanges(); e.b.addUpdateRange(0, e.n * STAP_I); e.b.needsUpdate = true; const I = this.bieb.info[k >> 2]; this.driehoeken += I.niv[k & 3].ic / 3 * e.n; this.opdrachten++; } }
+  wissel(mat: THREE.Material[]) { this.mats = mat; for (const [k, e] of this.em) e.mesh.material = mat[this.kies(k >> 2)]; }
+}
+
+/** Vaste instanties in cellen van 64 m; kiest per keer wat zichtbaar is en in welk detail. */
+export class Verzameling {
+  static CEL = 64; private cel = new Map<number, { x: number; z: number; m: number[]; id: number[]; d: Float32Array; n: number; y0: number; y1: number }>(); versie = 0; aantal = 0;
+  constructor(readonly bieb: Bieb) {}
+  private sl(x: number, z: number) { return (Math.floor(x / Verzameling.CEL) + 256) * 512 + Math.floor(z / Verzameling.CEL) + 256; }
+  voeg(m: number, x: number, y: number, z: number, rot: number, schaal = 1, zaad = 0, gloed = 0, voort = 999, id = 0) {
+    const s = this.sl(x, z), C = Verzameling.CEL; let c = this.cel.get(s); if (!c) this.cel.set(s, c = { x: (Math.floor(x / C) + .5) * C, z: (Math.floor(z / C) + .5) * C, m: [], id: [], d: new Float32Array(STAP_I * 8), n: 0, y0: 1e9, y1: -1e9 }); if ((c.n + 1) * STAP_I > c.d.length) { const d = new Float32Array(c.d.length * 2); d.set(c.d); c.d = d; } const o = c.n * STAP_I; c.d.set([x, y, z, rot, schaal, zaad, gloed, voort], o); c.m[c.n] = m; c.id[c.n] = id; c.n++; c.y0 = Math.min(c.y0, y - 4); c.y1 = Math.max(c.y1, y + this.bieb.info[m].h * schaal); this.versie++; this.aantal++;
+  }
+  /** Haalt alles met deze id weg uit de cel bij (x, z). */
+  haal(id: number, x: number, z: number, r = 0) { for (let i = Math.floor((x - r) / 64); i <= Math.floor((x + r) / 64); i++) for (let j = Math.floor((z - r) / 64); j <= Math.floor((z + r) / 64); j++) { const c = this.cel.get((i + 256) * 512 + j + 256); if (!c) continue; for (let k = c.n - 1; k >= 0; k--) if (c.id[k] === id) { const l = --c.n; c.d.copyWithin(k * STAP_I, l * STAP_I, (l + 1) * STAP_I); c.m[k] = c.m[l]; c.id[k] = c.id[l]; this.aantal--; } } this.versie++; }
+  leeg() { this.cel.clear(); this.aantal = 0; this.versie++; }
+  /** Zichtbare instanties voor de camera. `f` schaalt de detailafstanden. */
+  voorCamera(E: Emmers, fr: THREE.Frustum, oog: THREE.Vector3, f: number, ver: number) {
+    const b = new THREE.Box3(), L0 = LOD0 * f, L1 = LOD1 * f; for (const c of this.cel.values()) { if (!c.n) continue; const dx = c.x - oog.x, dz = c.z - oog.z; if (dx * dx + dz * dz > (ver + 60) ** 2) continue; b.min.set(c.x - 58, c.y0, c.z - 58); b.max.set(c.x + 58, c.y1, c.z + 58); if (!fr.intersectsBox(b)) continue;
+      for (let k = 0; k < c.n; k++) { const o = k * STAP_I, m = c.m[k], I = this.bieb.info[m], x = c.d[o] - oog.x, y = c.d[o + 1] - oog.y, z = c.d[o + 2] - oog.z, r = I.r * c.d[o + 4], d = Math.max(0, Math.sqrt(x * x + y * y + z * z) - r * .6), g = Math.max(.35, Math.min(2.4, r / 9)); if (r < 2.4 && d > r * 130 * f) continue; E.zet(m, d < L0 * g ? 0 : d < L1 * g ? 1 : 2, c.d, o); } }
+  }
+  /** Alles binnen een cirkel, voor de schaduwkaarten. */
+  binnen(E: Emmers, mx: number, mz: number, R: number, niv: number, min = 0) { for (const c of this.cel.values()) { if (Math.hypot(c.x - mx, c.z - mz) > R + 90) continue; for (let k = 0; k < c.n; k++) { const m = c.m[k], I = this.bieb.info[m]; if (I.r < min) continue; E.zet(m, I.r > 24 ? Math.min(niv, 1) : niv, c.d, k * STAP_I); } } }
+}
+export const LOD0 = 62, LOD1 = 230;
+
+const num = (n: number) => n.toFixed(1), L = (l: typeof LAGEN[number]) => num(laagNr(l));
+/** Gemeenschappelijk: plaatsing en beweging van een instantie. */
+export const INST_VS = /* glsl */`
+in vec4 p; in vec4 n; in vec2 u; in vec4 e; in vec4 iA; in vec4 iB; uniform mat4 viewMatrix, projectionMatrix;
+mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+void beweeg(inout vec3 q, inout vec3 nn, float deel, float w) {
+  float t = uTijd.x, s = iB.y * 6.2832;
+#if MENS == 1
+  // iB.z = loopfase, iB.w = tempo (0 = staat stil).
+  if (deel > 2.5 && deel < 6.5) { float a = sin(iB.z) * iB.w; bool arm = deel > 4.5; float links = (deel < 3.5 || (deel > 5.5)) ? 1. : -1.; float h = a * links * (arm ? .5 : .62); float y = q.y - w; mat2 R = mat2(cos(h), sin(h), -sin(h), cos(h)); vec2 yz = R * vec2(y, q.z); q.y = yz.x + w; q.z = yz.y; nn.yz = R * nn.yz; } q.y += abs(cos(iB.z)) * .035 * iB.w;
+#else
+  if (deel > .5 && deel < 1.5) { float a = t * (.35 + .25 * iB.y) + s; mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a)); q.xy = R * q.xy; nn.xy = R * nn.xy; }
+#endif
+  if (deel > 1.5 && deel < 2.5) { float f = sin(t * 2.6 + q.x * 1.7 + q.y * 1.1 + s) + .5 * sin(t * 4.3 + q.x * 3.1 + s * 2.); q.z += f * w * .16; q.x += f * w * .03; nn.x += f * w * .12; }
+}
+`;
+const BOUW_VS = PREC + UNIFORMS_GLSL + INST_VS + /* glsl */`
+out vec3 vW; out vec3 vN; out vec2 vU; out vec3 vL; flat out vec4 vE; flat out vec4 vI; out float vAo;
+void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz; beweeg(q, nn, e.y, p.w * 4.); vL = q; q *= iB.x; float c = cos(iA.w), s = sin(iA.w); mat3 R = mat3(c, 0., -s, 0., 1., 0., s, 0., c); vW = R * q + iA.xyz; vN = R * nn; vU = u; vE = vec4(e.x, e.y, e.z / 255., e.w / 255.); vI = iB; vAo = n.w * .5 + .5; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
+const BOUW_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + /* glsl */`
+in vec3 vW; in vec3 vN; in vec2 vU; in vec3 vL; flat in vec4 vE; flat in vec4 vI; in float vAo; out vec4 uit;
+uniform vec3 uTop;
+vec3 palet(float s) { return s < .2 ? vec3(1.04, .99, .9) : s < .4 ? vec3(1.02, .94, .8) : s < .55 ? vec3(.95, .97, .97) : s < .7 ? vec3(1.06, .96, .82) : s < .85 ? vec3(.98, .92, .84) : vec3(1.03, 1.01, .97); }
+vec3 kledij(float s) { float k = floor(s * 9.); return k < 1. ? vec3(.36, .12, .09) : k < 2. ? vec3(.13, .19, .34) : k < 3. ? vec3(.42, .33, .18) : k < 4. ? vec3(.17, .24, .12) : k < 5. ? vec3(.3, .2, .13) : k < 6. ? vec3(.5, .45, .36) : k < 7. ? vec3(.33, .17, .25) : k < 8. ? vec3(.12, .25, .26) : vec3(.46, .25, .09); }
+void main() {
+#if MENS == 0
+  // In aanbouw: het gebouw groeit van onder naar boven uit de steigers.
+  if (vL.y > vI.w) discard;
+#endif
+  float lg = vE.x; vec4 t = texture(uKl, vec3(vU, lg)); vec3 alb = t.rgb * t.rgb, ng = normalize(gl_FrontFacing ? vN : -vN), nn = ng; float glas = 0., ao = vAo, ruw = .82; vec3 em = vec3(0.);
+#if NORMAAL == 1
+  vec3 tn = leesN(texture(uNo, vec3(vU, lg))); vec3 T = abs(ng.y) > .97 ? vec3(1., 0., 0.) : normalize(vec3(ng.z, 0., -ng.x)); nn = normalize(T * tn.x * 1.25 + cross(ng, T) * tn.y * 1.25 + ng * tn.z);
+#endif
+#if MENS == 1
+  if (vE.z > .3) alb = alb * 1.15 * kledij(fract(vI.y * (vE.z > .75 ? 7.13 : 13.7))) / .3; ruw = .95;
+#else
+  float s = vI.y, vlek = texture(uRuis, vW.xz / 37. + vW.y / 23.).g; alb *= mix(vec3(1.), palet(fract(s * 5.3)) * (.84 + .3 * fract(s * 17.7)), vE.z) * mix(.84, 1.12, vlek);
+  // Opspattend vuil onderaan, mos en strepen naar beneden.
+  float muur = 1. - abs(ng.y); alb *= mix(vec3(1.), vec3(.66, .61, .53), muur * (1. - smoothstep(.0, 1.5, vL.y)) * .75); float regen = texture(uRuis, vec2(dot(vW.xz, vec2(.71, .7)) / 5., vW.y / 60.)).a; alb *= mix(1., .8, muur * smoothstep(.5, .85, regen)); if (ng.y > .3) alb = mix(alb, alb * vec3(.72, .86, .5), smoothstep(.6, .85, vlek) * .55);
+  if (lg == ${L('ramen')} || lg == ${L('ver')}) { glas = smoothstep(.02, .05, t.b - t.r); if (glas > 0.) { vec3 v = normalize(vW - uOog), r = reflect(v, normalize(mix(ng, nn, .25))); float fr = .06 + .94 * pow(1. - max(dot(-v, ng), 0.), 4.); vec3 hem = mix(uNevel, uTop * 1.6, smoothstep(0., .5, r.y)) + uGloed * pow(max(dot(r, uZon), 0.), 60.) * 3.; alb = mix(alb, alb * .3, glas); em = hem * glas * (fr * .85 + .07); vec2 vak = floor(vU * 4.); float aan = step(fract(s * 91.7 + vak.x * .37 + vak.y * .61 + floor(vL.y / 2.6) * .43 + floor(dot(vL.xz, vec2(.31, .27))) * .29), .62) * vI.z; em += vec3(1.7, .82, .27) * glas * aan * uTijd.z * 1.5; ruw = mix(ruw, .3, glas); } }
+  if (vE.w > .5) { float f = .75 + .25 * sin(uTijd.x * 9. + s * 40.) * sin(uTijd.x * 5.3); em += alb * vec3(3.2, 1.7, .7) * f * (.6 + 1.6 * uTijd.z); }
+  if (vI.z < -.01) { alb *= .35; em += vec3(1.8, .55, .08) * smoothstep(.45, .8, texture(uRuis, vW.xz / 9. + vec2(0., -uTijd.x * .12)).b) * -vI.z; } // brand
+  if (uSeizoen.x > .01) { float sn = smoothstep(.42, .72, ng.y + (vlek - .5) * .5) * uSeizoen.x; alb = mix(alb, vec3(.74, .79, .87), sn * .95); ruw = mix(ruw, .7, sn); nn = normalize(mix(nn, ng, sn * .6)); }
+#endif
+  float sch = max(dot(ng, uZon), 0.) > 0. ? schaduw(vW, ng) * wolkSch(vW) : 0.; vec3 k = belicht(alb, nn, ng, ao, sch, ruw, vW) + em; uit = uitvoer(nevel(k, vW));
+}`;
+const DIEPTE_VS = PREC + UNIFORMS_GLSL + INST_VS + /* glsl */`
+void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz; beweeg(q, nn, e.y, p.w * 4.); q *= iB.x; float c = cos(iA.w), s = sin(iA.w); vec3 w = mat3(c, 0., -s, 0., 1., 0., s, 0., c) * q + iA.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`;
+export const LEEG_FS = PREC + `out vec4 uit; void main() { uit = vec4(1.); }`;
+export function bouwMaterialen(k: Kern, t: Texturen, b: Bieb) {
+  const u = { uKl: { value: t.kleur }, uNo: { value: t.norm } }, def = { SCHAAL: b.schaal.toFixed(1) as never };
+  return { bouw: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 } }), diepte: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 0 }, kant: THREE.DoubleSide }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 1 }, kant: THREE.DoubleSide }), u };
+}
+export { DEEL, STOF };

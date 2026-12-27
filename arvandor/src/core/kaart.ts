@@ -1,0 +1,120 @@
+import { fbm, perlin } from './noise';
+import { clamp, lerp, smoothstep, V2 } from './math';
+import { hash01 } from './rng';
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// KAART: hoogteveld, rivier, bos en rots
+// Speelveld van 3072 x 3072 m met een raster van 3 m. Water staat op hoogte 0. Dezelfde
+// landschapsfunctie loopt buiten het speelveld door (heuvels en bergen aan de horizon).
+// ════════════════════════════════════════════════════════════════════════════════════
+
+export const MAAT = 3072, STAP = 3, N = MAAT / STAP + 1, HALF = MAAT / 2;
+/** Raster voor bos, rots en grondsoort. */
+export const BSTAP = 12, BN = MAAT / BSTAP;
+export const WATER = 0;
+
+export interface Heuvel { x: number; z: number; h: number; r: number; plat: number }
+export interface Rand { x0: number; z0: number; x1: number; z1: number }
+
+export class Kaart {
+  readonly h = new Float32Array(N * N);
+  /** Dichtheid van het bos (0-255) per vak van 12 m, na kap en aanplant. */
+  readonly bos = new Uint8Array(BN * BN);
+  /** Steenrijkdom en erts (0-255) per vak. */
+  readonly steen = new Uint8Array(BN * BN);
+  readonly erts = new Uint8Array(BN * BN);
+  readonly vrucht = new Uint8Array(BN * BN);
+  readonly burcht: Heuvel;
+  /** Gewijzigde gebieden sinds de laatste keer ophalen. */
+  private vuil: Rand[] = [];
+  bosVersie = 0;
+
+  constructor(readonly seed: number) {
+    // De burchtheuvel ligt in de bocht van de rivier, op de noordoever.
+    const bx = 150 + (hash01(seed, 1) - .5) * 160; const zr = this.rivierZ(bx);
+    this.burcht = { x: bx, z: zr - 330, h: 46 + hash01(seed, 2) * 10, r: 235, plat: 66 };
+    // De brede ruis (duur) op een raster van 16 m, daarna vloeiend uitgelezen; rivier en burcht precies.
+    const G = 16, W = MAAT / G + 4, gl = new Float32Array(W * W), rg = new Float32Array(W * W); for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = (i - 1) * G - HALF, z = (j - 1) * G - HALF, k = j * W + i; gl[k] = this.breed(x, z); rg[k] = this.ruig(x, z); }
+    const cub = (t: number) => { const a = t * t, b = a * t; return [-.5 * t + a - .5 * b, 1 - 2.5 * a + 1.5 * b, .5 * t + 2 * a - 1.5 * b, -.5 * a + .5 * b]; }, rijG = new Float32Array(W), rijR = new Float32Array(W);
+    for (let j = 0; j < N; j++) { const fz = j * STAP / G + 1, jz = Math.min(W - 3, Math.floor(fz)), wz = cub(fz - jz); for (let i = 0; i < W; i++) { let a = 0, b = 0; for (let q = 0; q < 4; q++) { a += gl[(jz - 1 + q) * W + i] * wz[q]; b += rg[(jz - 1 + q) * W + i] * wz[q]; } rijG[i] = a; rijR[i] = b; }
+      for (let i = 0; i < N; i++) { const fx = i * STAP / G + 1, ix = Math.min(W - 3, Math.floor(fx)), wx = cub(fx - ix); let a = 0, b = 0; for (let q = 0; q < 4; q++) { a += rijG[ix - 1 + q] * wx[q]; b += rijR[ix - 1 + q] * wx[q]; } this.h[j * N + i] = this.vorm(i * STAP - HALF, j * STAP - HALF, a, b); } }
+    for (let j = 0; j < BN; j++) for (let i = 0; i < BN; i++) {
+      const x = (i + .5) * BSTAP - HALF, z = (j + .5) * BSTAP - HALF, y = this.hoogte(x, z), k = j * BN + i, hel = this.helling(x, z);
+      this.bos[k] = Math.round(255 * this.bosKans(x, z, y));
+      this.steen[k] = Math.round(255 * smoothstep(.52, .72, fbm(x / 640 + 7, z / 640, 1, 3, seed + 61, .5, false)) * smoothstep(14, 34, y));
+      this.erts[k] = Math.round(255 * smoothstep(.62, .76, fbm(x / 520 - 3, z / 520, 1, 3, seed + 87, .5, false)) * smoothstep(22, 46, y));
+      this.vrucht[k] = Math.round(255 * clamp(1.25 - hel * 3.2 - Math.max(0, y - 14) / 60, 0, 1) * (y > .8 ? 1 : 0) * (.7 + .3 * fbm(x / 300, z / 300, 1, 2, seed + 9, .5, false)));
+    }
+  }
+
+  // ─── Landschapsfunctie ───
+  /** Midden van de rivier: z als functie van x. */
+  rivierZ(x: number) { const s = this.seed; return 250 + 150 * Math.sin(x / 430 + hash01(s, 3) * 1.2) + 62 * Math.sin(x / 171 + hash01(s, 4) * 6) + 340 * smoothstep(900, 2600, x) - 260 * smoothstep(-900, -2800, x); }
+  /** Afstand tot de rivieras (loodrecht benaderd). */
+  rivierD(x: number, z: number) { const d = (this.rivierZ(x + 8) - this.rivierZ(x - 8)) / 16; return Math.abs(z - this.rivierZ(x)) / Math.sqrt(1 + d * d); }
+  rivierBreedte(x: number) { return 40 + 11 * Math.sin(x / 260 + this.seed) + 14 * smoothstep(200, 1500, x); }
+
+  /** Vallei, heuvels en bergen zonder rivierbedding: alleen brede golven. */
+  private breed(x: number, z: number): number {
+    const s = this.seed, d = this.rivierD(x, z), r = Math.hypot(x, z), ver = smoothstep(700, 1700, d), glooi = (fbm(x / 900, z / 900, 1, 4, s, .5, false) - .5);
+    let h = 3.2 + smoothstep(0, 620, d) * 9 + glooi * lerp(9, 60, ver); if (ver > 0) h += ver * 34 * fbm(x / 520, z / 520, 1, 3, s + 21, .55, false);
+    const rand = smoothstep(1050, 1900, Math.abs(z)); if (rand > 0) h += rand * 58 * (.35 + .9 * fbm(x / 760, z / 760, 1, 4, s + 31, .5, false));
+    const berg = smoothstep(2300, 6200, r); if (berg > 0) { const rug = 1 - Math.abs(fbm(x / 2600, z / 2600, 1, 5, s + 41, .52, false) * 2 - 1); h += berg * (90 + 780 * Math.pow(rug, 2.2)) * (.45 + .55 * smoothstep(.25, .8, Math.abs(z) / (r + 1))); }
+    return h + perlin(x / 120, z / 120, 0, s + 5) * lerp(1.1, 5, ver);
+  }
+  private ruig(x: number, z: number) { return perlin(x / 46, z / 46, 0, this.seed + 8) * 11; }
+  natuur(x: number, z: number): number { return this.vorm(x, z, this.breed(x, z), this.ruig(x, z)); }
+  private vorm(x: number, z: number, h: number, ruig: number): number {
+    const d = this.rivierD(x, z), hb = this.rivierBreedte(x);
+    // Burchtheuvel.
+    const b = this.burcht; if (b) { const q = Math.hypot(x - b.x, (z - b.z) * 1.12) + ruig; const t = 1 - smoothstep(b.plat, b.r, q); h = lerp(h, Math.max(h, b.h), t); if (q < b.plat + 14) h = lerp(h, b.h, 1 - smoothstep(b.plat - 6, b.plat + 14, q)); }
+    // Rivierbedding met zandige oever.
+    const over = d - hb; h = lerp(-5.5, h, smoothstep(-hb * .8, 34, over)); if (over < 60 && over > -4) h = Math.min(h, lerp(.35, 7, smoothstep(-2, 60, over)) + (h > 12 ? (h - 12) * smoothstep(18, 60, over) : 0));
+    return h;
+  }
+  /** Natuurlijke kans op bos, ook buiten het speelveld. */
+  bosKans(x: number, z: number, y: number) {
+    const s = this.seed, d = this.rivierD(x, z), b = this.burcht, stad = Math.hypot(x - b.x, z - b.z);
+    let k = smoothstep(.47, .6, fbm(x / 420, z / 420, 1, 4, s + 51, .55, false) + .14 * smoothstep(500, 1500, d) + .06 * smoothstep(20, 60, y));
+    k *= smoothstep(330, 620, stad); k = Math.max(k, .5 * smoothstep(.6, .7, fbm(x / 90, z / 90, 1, 2, s + 52, .5, false)) * smoothstep(260, 520, stad));
+    if (y < 1.6) k = 0; return clamp(k * (1 - smoothstep(170, 330, y)), 0, 1);
+  }
+
+  // ─── Uitlezen ───
+  binnen(x: number, z: number, m = 0) { return Math.abs(x) < HALF - m && Math.abs(z) < HALF - m; }
+  hoogte(x: number, z: number): number {
+    const fx = clamp((x + HALF) / STAP, 0, N - 1.001), fz = clamp((z + HALF) / STAP, 0, N - 1.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * N + i, h = this.h;
+    return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + N] * (1 - u) + h[k + N + 1] * u) * v;
+  }
+  helling(x: number, z: number) { const e = 4; return Math.hypot(this.hoogte(x + e, z) - this.hoogte(x - e, z), this.hoogte(x, z + e) - this.hoogte(x, z - e)) / (2 * e); }
+  nat(x: number, z: number, marge = .5) { return this.hoogte(x, z) < WATER + marge; }
+  bosBij(x: number, z: number) { const i = Math.floor((x + HALF) / BSTAP), j = Math.floor((z + HALF) / BSTAP); return i < 0 || j < 0 || i >= BN || j >= BN ? 0 : this.bos[j * BN + i] / 255; }
+  vakBij(x: number, z: number) { const i = clamp(Math.floor((x + HALF) / BSTAP), 0, BN - 1), j = clamp(Math.floor((z + HALF) / BSTAP), 0, BN - 1); return j * BN + i; }
+  /** Gemiddelde van een bodemlaag binnen straal r (0-1). */
+  gemiddeld(laag: Uint8Array, x: number, z: number, r: number) { let s = 0, n = 0; for (let dz = -r; dz <= r; dz += BSTAP) for (let dx = -r; dx <= r; dx += BSTAP) { if (dx * dx + dz * dz > r * r || !this.binnen(x + dx, z + dz)) continue; s += laag[this.vakBij(x + dx, z + dz)]; n++; } return n ? s / n / 255 : 0; }
+
+  // ─── Wijzigen ───
+  private meld(x0: number, z0: number, x1: number, z1: number) { this.vuil.push({ x0, z0, x1, z1 }); }
+  haalVuil(): Rand | null { if (!this.vuil.length) return null; const r = { x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 }; for (const v of this.vuil) { r.x0 = Math.min(r.x0, v.x0); r.z0 = Math.min(r.z0, v.z0); r.x1 = Math.max(r.x1, v.x1); r.z1 = Math.max(r.z1, v.z1); } this.vuil.length = 0; return r; }
+  /** Hoogte per rasterpunt aanpassen binnen een rechthoek. */
+  bewerk(x0: number, z0: number, x1: number, z1: number, f: (x: number, z: number, h: number) => number) {
+    const i0 = clamp(Math.ceil((x0 + HALF) / STAP), 0, N - 1), i1 = clamp(Math.floor((x1 + HALF) / STAP), 0, N - 1), j0 = clamp(Math.ceil((z0 + HALF) / STAP), 0, N - 1), j1 = clamp(Math.floor((z1 + HALF) / STAP), 0, N - 1); let anders = false;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * N + i, o = this.h[k], n = f(i * STAP - HALF, j * STAP - HALF, o); if (Math.abs(n - o) > 1e-3) { this.h[k] = n; anders = true; } }
+    if (anders) this.meld(x0 - STAP, z0 - STAP, x1 + STAP, z1 + STAP);
+  }
+  /** Bouwplaats egaliseren: vlak binnen halve maten b x d (gedraaid), met een zachte overgang. */
+  egaliseer(x: number, z: number, rot: number, b: number, d: number, y: number, uitloop = 6) {
+    const R = Math.hypot(b, d) + uitloop, c = Math.cos(rot), s = Math.sin(rot);
+    this.bewerk(x - R, z - R, x + R, z + R, (px, pz, h) => { const dx = px - x, dz = pz - z, lx = Math.abs(dx * c - dz * s), lz = Math.abs(dx * s + dz * c), q = Math.hypot(Math.max(0, lx - b), Math.max(0, lz - d)); return h < WATER - .4 ? h : lerp(y, h, smoothstep(0, uitloop, q)); });
+  }
+  /** Ondergrond langs een lijnstuk gladstrijken (weg). Laat water en steile kades met rust. */
+  strijk(a: V2, b: V2, ya: number, yb: number, br: number) {
+    const R = br + 5; this.bewerk(Math.min(a.x, b.x) - R, Math.min(a.z, b.z) - R, Math.max(a.x, b.x) + R, Math.max(a.z, b.z) + R, (x, z, h) => {
+      const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1), d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t); if (d > R || h < .3) return h; const y = lerp(ya, yb, t); return Math.abs(y - h) > 7 ? h : lerp(y, h, smoothstep(br, R, d)); });
+  }
+  zetBos(x: number, z: number, r: number, f: (oud: number) => number) {
+    let n = 0; for (let j = Math.floor((z - r + HALF) / BSTAP); j <= (z + r + HALF) / BSTAP; j++) for (let i = Math.floor((x - r + HALF) / BSTAP); i <= (x + r + HALF) / BSTAP; i++) { if (i < 0 || j < 0 || i >= BN || j >= BN) continue; const cx = (i + .5) * BSTAP - HALF, cz = (j + .5) * BSTAP - HALF; if (Math.hypot(cx - x, cz - z) > r + BSTAP * .5) continue; const k = j * BN + i, v = Math.round(clamp(f(this.bos[k]), 0, 255)); if (v !== this.bos[k] && (v < this.bos[k] || this.hoogte(cx, cz) > 1.4)) { this.bos[k] = v; n++; } }
+    if (n) { this.bosVersie++; this.bosVuil.push({ x0: x - r - BSTAP, z0: z - r - BSTAP, x1: x + r + BSTAP, z1: z + r + BSTAP }); } return n;
+  }
+  bosVuil: Rand[] = [];
+}

@@ -1,0 +1,40 @@
+import * as THREE from 'three';
+import type { Wereld } from '../simulatie/wereld';
+import { Bieb, Emmers, bouwMaterialen } from './bieb';
+import { Bomen } from './bomen';
+import { Deklaag } from './dek';
+import { Kern, Kwaliteit, STANDEN_K, Stand } from './kern';
+import { Lucht } from './lucht';
+import { Stad } from './stad';
+import { Terrein } from './terrein';
+import { Texturen } from './texturen';
+import { Water } from './water';
+
+/** Het hele beeld: laadt wat nodig is, houdt alles gelijk met de wereld en tekent één frame. */
+export class Beeld {
+  k!: Kern; tex!: Texturen; bieb!: Bieb; terrein!: Terrein; water!: Water; lucht!: Lucht; stad!: Stad; bomen!: Bomen; dek!: Deklaag; hoofd!: Emmers; sch0!: Emmers; sch1!: Emmers; mats!: ReturnType<typeof bouwMaterialen>; r: THREE.WebGLRenderer; private laatste = new THREE.Matrix4(); private versies = ''; tijd = 0; schaal = 1; extra: ((dt: number, fr: THREE.Frustum) => void)[] = []; schaduwExtra: ((E: Emmers) => void)[] = []; altijdMiddag = true; stats = { ms: 0, opdrachten: 0, driehoeken: 0, bomen: 0 }; private frustum = new THREE.Frustum(); hdr: { teken(k: Kern): void; maat(b: number, h: number): void } | null = null;
+  constructor(readonly doek: HTMLCanvasElement, readonly basis: string, public q: Kwaliteit) {
+    this.r = new THREE.WebGLRenderer({ canvas: doek, antialias: q.aa && !q.hdr, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.toneMapping = THREE.NoToneMapping; this.r.autoClear = false; this.r.info.autoReset = false; this.r.sortObjects = true;
+  }
+  /** Laadt texturen en modellen (los van de wereld). */
+  async laad(voortgang: (f: number) => void) { this.tex = new Texturen(this.r, this.basis); this.k = new Kern(this.r, this.q, this.tex.ruis); const [b] = await Promise.all([Bieb.laad(this.basis), this.tex.laad('laag', voortgang)]); this.bieb = b; }
+  /** Bouwt de scène voor een wereld. */
+  begin(w: Wereld) {
+    const k = this.k; for (const s of [k.scene, ...k.sch]) s.clear(); k.schVuil = [true, true]; this.extra = []; this.schaduwExtra = []; this.terrein = new Terrein(k, this.tex, w.kaart); this.lucht = new Lucht(k, this.tex); this.water = new Water(k, this.terrein.u.uInfo, this.lucht.u); this.stad = new Stad(k, this.bieb, w, this.terrein); this.terrein.alles(); w.kaart.haalVuil(); this.bomen = new Bomen(k, this.tex, this.bieb, w); this.dek = new Deklaag(k, this.tex, this.terrein.u.uInfo, w); this.mats = bouwMaterialen(k, this.tex, this.bieb);
+    const boom = new Set(Texturen.SOORTEN.map(s => this.bieb.nr.get(s)!)), kies = (m: number) => boom.has(m) ? 1 : 0; this.hoofd = new Emmers(this.bieb, k.scene, [this.mats.bouw, this.bomen.mat], kies); this.sch0 = new Emmers(this.bieb, k.sch[0], [this.mats.diepte, this.bomen.diep], kies); this.sch1 = new Emmers(this.bieb, k.sch[1], [this.mats.diepte, this.bomen.diep], kies); this.versies = '';
+  }
+  async verfijn() { await this.tex.laad('hoog', () => {}); const T = this.tex; for (const m of [this.terrein.mat, this.terrein.matB, this.dek.mat, this.mats.bouw, this.mats.mens, this.bomen.mat, this.bomen.imp, this.bomen.diep, this.bomen.impD, this.bomen.kruid]) { const u = m.uniforms; if (u.uKl) u.uKl.value = T.kleur; if (u.uNo) u.uNo.value = T.norm; if (u.uBlad) u.uBlad.value = T.blad; if (u.uBladN) u.uBladN.value = T.bladN; if (u.uImp) u.uImp.value = T.imp; if (u.uImpN) u.uImpN.value = T.impN; } this.lucht.u.uWolk.value = T.wolken; }
+  maat(b: number, h: number, dpr: number) { const p = Math.min(dpr, this.q.dpr) * this.schaal; this.r.setPixelRatio(p); this.r.setSize(b, h, false); this.k.cam.aspect = b / h; this.k.cam.fov = b < h ? 52 : 40; this.k.cam.updateProjectionMatrix(); this.hdr?.maat(Math.round(b * p), Math.round(h * p)); }
+
+  teken(w: Wereld, dt: number, doel: THREE.Vector3, afstand: number) {
+    const t0 = performance.now(), k = this.k, cam = k.cam; this.tijd += dt; this.r.info.reset(); const v = w.kaart.haalVuil(); const anders = this.stad.werkBij(); if (v) { this.terrein.gebied(v); k.schVuil = [true, true]; } else if (anders) this.terrein.gebied({ x0: doel.x - 260, z0: doel.z - 260, x1: doel.x + 260, z1: doel.z + 260 }); const bo = this.bomen.werkBij(); this.dek.werkBij();
+    cam.updateMatrixWorld(); k.zetLicht(w.uur, w.jaarT, this.tijd, this.altijdMiddag); this.lucht.stap(k); const pv = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.frustum.setFromProjectionMatrix(pv); const oog = cam.position;
+    const vers = `${this.stad.vast.versie}|${this.bomen.versie}`; let d = 0; for (let i = 0; i < 16; i++) d = Math.max(d, Math.abs(pv.elements[i] - this.laatste.elements[i])); const nieuw = d > 1e-4 || vers !== this.versies || anders || bo; if (nieuw) { this.laatste.copy(pv); this.versies = vers; this.terrein.kies(this.frustum, oog); }
+    this.hoofd.begin(); this.stad.vast.voorCamera(this.hoofd, this.frustum, oog, this.q.lod, 2600); this.stats.bomen = nieuw ? this.bomen.voorCamera(this.hoofd, this.frustum, oog) : this.bomen.voorCamera(this.hoofd, this.frustum, oog); this.bomen.gras(oog, doel, afstand); for (const f of this.extra) f(dt, this.frustum); this.hoofd.eind();
+    // Schaduwkaarten: dichtbij rond het kijkpunt, ver over het hele stuk land in beeld.
+    const s0 = Math.min(430, Math.max(48, afstand * .95)), dyn = this.q.stand === 'hoog' && afstand < 160; if (k.schaduwNodig(0, doel, s0, dyn)) { this.sch0.begin(); this.stad.vast.binnen(this.sch0, doel.x, doel.z, s0 * 1.2, afstand < 170 * this.q.lod ? 1 : 2, afstand > 300 ? 1.4 : 0); this.bomen.schaduw(0, this.sch0, doel.x, doel.z, s0 * 1.2); if (dyn) for (const f of this.schaduwExtra) f(this.sch0); this.sch0.eind(); k.tekenSchaduw(0); }
+    const s1 = Math.min(2000, Math.max(620, afstand * 2.1)); if (k.schaduwNodig(1, doel, s1)) { this.sch1.begin(); this.stad.vast.binnen(this.sch1, doel.x, doel.z, s1 * 1.15, 2, 2.2); this.bomen.schaduw(1, null, doel.x, doel.z, s1 * 1.15); this.sch1.eind(); k.tekenSchaduw(1); }
+    if (this.hdr) this.hdr.teken(k); else { this.r.setRenderTarget(null); this.r.clear(); this.r.render(k.scene, cam); } this.stats.opdrachten = this.r.info.render.calls; this.stats.driehoeken = this.r.info.render.triangles; this.stats.ms = performance.now() - t0;
+  }
+  static kwaliteit(s: Stand): Kwaliteit { return { ...STANDEN_K[s] }; }
+}

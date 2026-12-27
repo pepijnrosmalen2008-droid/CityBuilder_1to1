@@ -1,0 +1,59 @@
+import * as THREE from 'three';
+import { clamp, lerp, smoothstep } from '../core/math';
+import { MAAT } from '../core/kaart';
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// RENDERKERN: gedeelde uniforms, licht per uur en seizoen, schaduwkaarten, kwaliteitsstand
+// ════════════════════════════════════════════════════════════════════════════════════
+
+export type Stand = 'laag' | 'midden' | 'hoog';
+export interface Kwaliteit { stand: Stand; dpr: number; aa: boolean; sch0: number; sch1: number; zacht: 0 | 1; lod: number; boomNabij: number; mensen: number; gras: number; hdr: boolean; tex: 'laag' | 'hoog'; norm: 0 | 1; rook: number; buitenbomen: number }
+export const STANDEN_K: Record<Stand, Kwaliteit> = {
+  laag: { stand: 'laag', dpr: 1, aa: false, sch0: 1024, sch1: 0, zacht: 0, lod: .6, boomNabij: .5, mensen: 60, gras: 0, hdr: false, tex: 'laag', norm: 0, rook: .5, buitenbomen: 0 },
+  midden: { stand: 'midden', dpr: 1.25, aa: true, sch0: 1024, sch1: 1024, zacht: 0, lod: 1, boomNabij: .8, mensen: 170, gras: .5, hdr: false, tex: 'laag', norm: 1, rook: 1, buitenbomen: .5 },
+  hoog: { stand: 'hoog', dpr: 2, aa: true, sch0: 2048, sch1: 2048, zacht: 1, lod: 1.9, boomNabij: 1.5, mensen: 420, gras: 1, hdr: true, tex: 'hoog', norm: 1, rook: 1, buitenbomen: 1 },
+};
+const kl = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
+interface Licht { zon: THREE.Color; hemel: THREE.Color; grond: THREE.Color; nevel: THREE.Color; gloed: THREE.Color; top: THREE.Color; dicht: number; bel: number }
+/** Lichtsferen per zonshoogte (lineaire kleuren). */
+const SFEER: [number, Licht][] = [
+  [-14, { zon: kl(.10, .15, .28), hemel: kl(.045, .07, .14), grond: kl(.018, .022, .036), nevel: kl(.03, .045, .085), gloed: kl(.06, .08, .13), top: kl(.006, .012, .035), dicht: 1, bel: 2.1 }],
+  [-4, { zon: kl(.16, .16, .26), hemel: kl(.12, .15, .25), grond: kl(.045, .043, .055), nevel: kl(.17, .17, .24), gloed: kl(.62, .33, .2), top: kl(.03, .06, .15), dicht: 1.2, bel: 1.55 }],
+  [2, { zon: kl(2.1, .95, .4), hemel: kl(.27, .29, .4), grond: kl(.1, .08, .07), nevel: kl(.5, .4, .38), gloed: kl(1.7, .86, .42), top: kl(.09, .16, .33), dicht: 1.3, bel: 1.15 }],
+  [14, { zon: kl(3.9, 2.45, 1.25), hemel: kl(.36, .45, .62), grond: kl(.17, .135, .095), nevel: kl(.58, .6, .66), gloed: kl(1.75, 1.22, .75), top: kl(.12, .25, .52), dicht: 1.1, bel: .98 }],
+  [30, { zon: kl(4.3, 3.25, 2.1), hemel: kl(.4, .53, .75), grond: kl(.2, .17, .12), nevel: kl(.56, .67, .8), gloed: kl(1.35, 1.18, .95), top: kl(.13, .29, .62), dicht: .9, bel: .92 }],
+  [60, { zon: kl(4.5, 3.95, 3.1), hemel: kl(.42, .57, .82), grond: kl(.21, .19, .14), nevel: kl(.56, .71, .88), gloed: kl(1.1, 1.08, 1), top: kl(.12, .3, .68), dicht: .8, bel: .88 }],
+];
+
+export class Kern {
+  readonly scene = new THREE.Scene(); readonly sch = [new THREE.Scene(), new THREE.Scene()]; readonly cam = new THREE.PerspectiveCamera(42, 1, .5, 14000);
+  readonly U: Record<string, THREE.IUniform>; top = new THREE.Color(); zonHoogte = 30; azimut = 0; nacht = 0;
+  private rt: (THREE.WebGLRenderTarget | null)[] = [null, null]; private lc = [new THREE.OrthographicCamera(), new THREE.OrthographicCamera()]; schVuil = [true, true]; private schMid = [new THREE.Vector3(1e9, 0, 0), new THREE.Vector3(1e9, 0, 0)]; private schZon = [new THREE.Vector3(), new THREE.Vector3()]; private schR = [0, 0]; readonly licht: THREE.DataTexture; readonly lichtN = 256;
+  constructor(readonly r: THREE.WebGLRenderer, public q: Kwaliteit, ruis: THREE.Texture) {
+    this.licht = new THREE.DataTexture(new Uint8Array(this.lichtN * this.lichtN), this.lichtN, this.lichtN, THREE.RedFormat); this.licht.minFilter = this.licht.magFilter = THREE.LinearFilter; this.licht.needsUpdate = true;
+    this.U = { uZon: { value: new THREE.Vector3(.5, .5, .5) }, uZonKl: { value: new THREE.Color() }, uHemel: { value: new THREE.Color() }, uGrond: { value: new THREE.Color() }, uNevel: { value: new THREE.Color() }, uGloed: { value: new THREE.Color() }, uTop: { value: this.top }, uOog: { value: new THREE.Vector3() }, uMist: { value: new THREE.Vector4(.0002, .002, .5, 1) }, uSeizoen: { value: new THREE.Vector4() }, uTijd: { value: new THREE.Vector4(0, 1, 0, .4) }, uDiepte0: { value: null }, uDiepte1: { value: null }, uSch0: { value: new THREE.Matrix4() }, uSch1: { value: new THREE.Matrix4() }, uSchP: { value: new THREE.Vector4(.2, 1, 1, .001) }, uSchM: { value: new THREE.Vector4() }, uRuis: { value: ruis }, uLicht: { value: this.licht }, uKaart: { value: MAAT } };
+    this.maakSchaduw();
+  }
+  /** Materiaal met de gedeelde uniforms. */
+  mat(o: { vs: string; fs: string; def?: Record<string, number>; u?: Record<string, THREE.IUniform>; kant?: THREE.Side; blend?: boolean; diepte?: boolean; offset?: number }): THREE.RawShaderMaterial {
+    const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, defines: { SCHADUW_ZACHT: this.q.zacht, HDR: this.q.hdr ? 1 : 0, NORMAAL: this.q.norm, ...o.def }, uniforms: { ...this.U, ...o.u }, vertexShader: o.vs, fragmentShader: o.fs, side: o.kant ?? THREE.FrontSide, transparent: !!o.blend, depthWrite: o.diepte ?? !o.blend }); if (o.offset) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = o.offset; } return m;
+  }
+  maakSchaduw() { this.rt.forEach(t => { t?.depthTexture?.dispose(); t?.dispose(); }); this.rt = [this.q.sch0, this.q.sch1].map(n => { const m = Math.max(n, 4), d = new THREE.DepthTexture(m, m, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; const t = new THREE.WebGLRenderTarget(m, m, { depthTexture: d, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); return t; }); this.U.uDiepte0.value = this.rt[0]!.depthTexture; this.U.uDiepte1.value = this.rt[1]!.depthTexture; this.schVuil = [true, true]; }
+
+  /** Licht voor dit uur (0-24) en jaargetijde (0-1). `vast`: altijd een lage namiddagzon. */
+  zetLicht(uur: number, jaarT: number, t: number, vast: boolean) {
+    const u = vast ? 16.6 : uur, dag = (u - 12) / 12 * Math.PI, zomer = Math.cos((jaarT - .54) * 6.2832), max = 40 + 12 * zomer; const h = this.zonHoogte = Math.max(-18, max * Math.cos(dag) * 1.18 + 5 - max * .05), az = this.azimut = dag * .92 + .35; const zonop = h > -2, zh = zonop ? Math.max(h, 2.2) : 38, el = THREE.MathUtils.degToRad(zh), a = zonop ? az : -1.1; (this.U.uZon.value as THREE.Vector3).set(-Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el) * .82 + .1).normalize();
+    let i = 0; while (i < SFEER.length - 2 && SFEER[i + 1][0] < h) i++; const [h0, A] = SFEER[i], [h1, B] = SFEER[i + 1], f = clamp((h - h0) / (h1 - h0), 0, 1), U = this.U; const m = (n: keyof Licht, d: THREE.Color) => d.copy(A[n] as THREE.Color).lerp(B[n] as THREE.Color, f); m('zon', U.uZonKl.value); if (Math.abs(h + 2) < 2) (U.uZonKl.value as THREE.Color).multiplyScalar(Math.abs(h + 2) / 2); m('hemel', U.uHemel.value); m('grond', U.uGrond.value); m('nevel', U.uNevel.value); m('gloed', U.uGloed.value); m('top', this.top);
+    const winter = smoothstep(.55, 1, Math.cos((jaarT - .03) * 6.2832)), sneeuw = smoothstep(.86, .985, Math.cos((jaarT - .035) * 6.2832)), herfst = smoothstep(.66, .8, jaarT) * (1 - smoothstep(.93, .99, jaarT)); this.nacht = 1 - smoothstep(-5, 5, h); (U.uSeizoen.value as THREE.Vector4).set(sneeuw, herfst + (jaarT < .16 || jaarT > .95 ? .75 : 0) * (1 - sneeuw * .4), jaarT, smoothstep(.2, .27, jaarT) * (1 - smoothstep(.36, .43, jaarT))); if (winter > 0) (U.uHemel.value as THREE.Color).lerp(kl(.5, .55, .62), winter * .3 * (1 - this.nacht));
+    (U.uMist.value as THREE.Vector4).set(.000175 * lerp(A.dicht, B.dicht, f) * (1 + winter * .5), .0016, .85, lerp(A.bel, B.bel, f)); (U.uTijd.value as THREE.Vector4).set(t, 1, this.nacht, .42 * (1 - this.nacht)); U.uOog.value.copy(this.cam.position);
+  }
+  /** Vernieuwt een schaduwkaart als de zon, het midden of de wereld veranderde. */
+  schaduwNodig(i: 0 | 1, mid: THREE.Vector3, straal: number, altijd = false): boolean { if (i === 1 && !this.q.sch1) return false; const z = this.U.uZon.value as THREE.Vector3; const n = altijd || this.schVuil[i] || this.schZon[i].distanceTo(z) > (i ? .03 : .012) || this.schMid[i].distanceTo(mid) > straal * (i ? .16 : .1) || Math.abs(this.schR[i] / straal - 1) > .12; if (!n) return false; this.schMid[i].copy(mid); this.schR[i] = straal; this.schZon[i].copy(z); this.schVuil[i] = false; return true; }
+  /** Straal die de kaart echt dekt (iets ruimer dan gevraagd, zodat kleine bewegingen geen nieuwe kaart vragen). */
+  tekenSchaduw(i: 0 | 1) {
+    const c = this.lc[i], R = this.schR[i] * 1.15, z = this.schZon[i], n = this.rt[i]!.width, tx = 2 * R / n; c.left = c.bottom = -R; c.right = c.top = R; c.near = 1; const H = 420; c.far = 2 * H + R * 2; const op = Math.abs(z.y) > .98 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0), rx = new THREE.Vector3().crossVectors(op, z).normalize(), ry = new THREE.Vector3().crossVectors(z, rx), m = this.schMid[i]; const a = Math.round(m.dot(rx) / tx) * tx - m.dot(rx), b = Math.round(m.dot(ry) / tx) * tx - m.dot(ry); const mid = m.clone().addScaledVector(rx, a).addScaledVector(ry, b); c.position.copy(mid).addScaledVector(z, H + R); c.up.copy(op); c.lookAt(mid); c.updateMatrixWorld(); c.updateProjectionMatrix();
+    const o = this.r.getRenderTarget(), ac = this.r.autoClear; this.r.setRenderTarget(this.rt[i]); this.r.autoClear = true; this.r.clear(); this.r.render(this.sch[i], c); this.r.setRenderTarget(o); this.r.autoClear = ac;
+    const M = this.U[i ? 'uSch1' : 'uSch0'].value as THREE.Matrix4; M.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); const P = this.U.uSchP.value as THREE.Vector4, Q = this.U.uSchM.value as THREE.Vector4; if (i) { P.y = tx; Q.w = 2 * R; } else { P.x = tx; Q.x = this.schR[0] * 1.02; Q.y = mid.x; Q.z = mid.z; } P.w = .0009; if (!this.q.sch1) Q.w = 0;
+  }
+  schaduwCam(i: 0 | 1) { return { mid: this.schMid[i], r: this.schR[i] * 1.15 }; }
+}

@@ -1,0 +1,8 @@
+import { Wereld } from '../../src/simulatie/wereld';
+import { begindorp, hoofdstad } from '../../src/simulatie/steden';
+import { GOED_LIJST } from '../../src/core/goederen';
+const t0 = performance.now(), w = new Wereld(7); const t1 = performance.now(); process.argv[2] === 'dorp' ? begindorp(w) : hoofdstad(w); const t2 = performance.now();
+const tel: Record<string, number> = {}; for (const g of w.gebouwen.values()) tel[g.type] = (tel[g.type] ?? 0) + 1;
+console.log(`kaart ${(t1 - t0).toFixed(0)} ms, stad ${(t2 - t1).toFixed(0)} ms, wegen ${w.net.wegen.size}, kavels ${w.kavels.alle.size}, gebouwen ${w.gebouwen.size}, burgers ${w.burgers.n}`); console.log(JSON.stringify(tel));
+const rij = () => console.log(`${w.jaar}-${w.maand + 1} bew ${w.stat.bewoners}/${w.stat.plaatsen} goud ${w.goud.toFixed(0)} (${w.saldo.toFixed(0)}) tev ${(w.stat.tevreden * 100).toFixed(0)} gez ${(w.stat.gezond * 100).toFixed(0)} eten ${w.stat.voedselMnd.toFixed(1)} werk ${w.stat.werkenden}/${w.stat.werkplekken} werkloos ${w.stat.werklozen} vraag ${w.stat.vraagWonen.toFixed(2)}/${w.stat.vraagAmbacht.toFixed(2)} huizen ${w.stat.huizen} dek ${Object.values(w.stat.dekking).map(v => (v * 100).toFixed(0))} | ${GOED_LIJST.map(g => g.slice(0, 4) + ' ' + w.voorraad[g].toFixed(0) + (w.trend[g] >= 0 ? '+' : '') + w.trend[g].toFixed(0)).join(' ')}`); rij();
+let max = 0, som = 0; const N = 300 * (+process.argv[3] || 24); for (let i = 0; i < N; i++) { const a = performance.now(); w.stap(); const d = performance.now() - a; som += d; max = Math.max(max, d); if (i % (300 * 4) === 299) rij(); } console.log(`tel gem ${(som / N).toFixed(3)} ms, piek ${max.toFixed(1)} ms`); console.log(w.vorigeMaand); console.log(w.meldingen.slice(-8).map(m => m.kop).join(', '));
