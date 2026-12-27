@@ -1,0 +1,4 @@
+# De site wordt zonder Git LFS gebouwd: alles hier staat gewoon in git.
+* -filter -diff -merge
+*.ts text
+*.png -filter -diff -merge -text

@@ -79,6 +79,8 @@ export class Terrein {
     const r: Rand = { x0: i0 * STAP - HALF, z0: j0 * STAP - HALF, x1: i1 * STAP - HALF, z1: j1 * STAP - HALF }; const idx = (x: number, z: number) => { const i = Math.round((x + HALF) / STAP), j = Math.round((z + HALF) / STAP); return i < i0 || i > i1 || j < j0 || j > j1 ? -1 : j * N + i; }; this.schilder(r, (x, z, c, v) => { const k = idx(x, z); if (k >= 0) M[k * 4 + c] = Math.max(M[k * 4 + c], v * 255); }, (x, z, v) => { const k = idx(x, z); if (k >= 0) ao[k] = Math.min(ao[k], v); });
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * N + i, a = Math.max(0, i - 1), b = Math.min(N - 1, i + 1), c = Math.max(0, j - 1), d = Math.min(N - 1, j + 1), dx = (h[j * N + b] - h[j * N + a]) / ((b - a) * STAP), dz = (h[d * N + i] - h[c * N + i]) / ((d - c) * STAP), l = Math.hypot(dx, 1, dz); I[k * 4] = (-dx / l * .5 + .5) * 255; I[k * 4 + 1] = (-dz / l * .5 + .5) * 255; I[k * 4 + 2] = clamp(.5 - h[k] / 16, 0, 1) * 255; I[k * 4 + 3] = clamp(ao[k], 0, 1) * 255; }
   }
+  /** Hoe kaal de grond is door paden, erven of kasseien (0-1). */
+  kaal(x: number, z: number) { const i = Math.round((x + HALF) / STAP), j = Math.round((z + HALF) / STAP); if (i < 0 || j < 0 || i >= N || j >= N) return 1; const k = (j * N + i) * 4; return Math.max(this.mask[k], this.mask[k + 2], this.mask[k + 3]) / 255; }
   alles() { this.reken(0, 0, N - 1, N - 1); this.hoogteT.needsUpdate = this.infoT.needsUpdate = this.maskT.needsUpdate = true; }
   /** Alleen het gewijzigde stuk naar de GPU. */
   gebied(r: Rand) {

@@ -61,7 +61,7 @@ export const LEERDOELEN: Doel[] = [
 export const GROTE_DOELEN: Doel[] = [
   { id: 'g1', titel: 'Bouw een universiteit', uitleg: 'Ontdek eerst de scholastiek.', meet: w => [tel(w, 'universiteit'), 1], beloning: { goud: 1500, aanzien: 15 } },
   { id: 'g2', titel: 'Groei naar 30.000 inwoners', uitleg: 'Nieuwe wijken, werk en voldoende voedsel.', meet: w => [w.stat.bewoners, 30000], beloning: { goud: 4000, aanzien: 25 } },
-  { id: 'g3', titel: 'Bouw 2 handelshavens', uitleg: 'Aan diep water, met een weg erheen.', meet: w => [tel(w, 'haven'), 2], beloning: { goud: 1200, aanzien: 8 } },
+  { id: 'g3', titel: 'Bouw 3 handelshavens', uitleg: 'Aan diep water, met een weg erheen.', meet: w => [tel(w, 'haven'), 3], beloning: { goud: 1200, aanzien: 8 } },
   { id: 'g4', titel: 'Verover of verbind alle buren', uitleg: 'Sluit een verbond met elk vorstenhuis of neem hun land in.', meet: (_, r) => { const h = r.huizen.slice(1); return [h.filter(q => q.band === 'verbond' || !r.landen(q.id).length).length, h.length]; }, beloning: { goud: 6000, aanzien: 60 } },
   { id: 'g5', titel: 'Voltooi de kathedraal', uitleg: 'Een bouwwerk van generaties. Vraagt gotische bouwkunst.', meet: w => [tel(w, 'kathedraal'), 1], beloning: { goud: 1500, aanzien: 20 } },
   { id: 'g6', titel: 'Bereik de renaissance', uitleg: 'Ontdek technieken uit elk tijdperk.', meet: (_, r) => [r.tijdperk, 2], beloning: { goud: 2500, aanzien: 25 } },
