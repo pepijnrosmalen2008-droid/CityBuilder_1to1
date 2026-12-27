@@ -1,0 +1,82 @@
+import { BEZIGHEID, Bezigheid } from '../core/burgers';
+import { Gebouw, GebouwType, info } from '../core/gebouwen';
+import { HALF } from '../core/kaart';
+import { naarWereld } from '../core/kavels';
+import { clamp, lerp } from '../core/math';
+import { achternaam, isVrouw, voornaam } from '../core/namen';
+import { hash01, Rng } from '../core/rng';
+import type { Wereld } from './wereld';
+
+// ════════════════════════════════════════════════════════════════════════════════════
+// LEVEN OP STRAAT (gemengde simulatie)
+// Alle inwoners bestaan als gegevens; alleen wie rond de camera onderweg is, krijgt een lichaam en
+// een route. Wie uit beeld raakt gaat terug in de cijfers. Zo blijft het aantal figuren begrensd.
+// ════════════════════════════════════════════════════════════════════════════════════
+
+export type Figuur = 'man' | 'vrouw' | 'soldaat' | 'monnik' | 'kind';
+export interface Loper { soort: 'mens' | 'kar' | 'troep' | 'ruiter'; figuur: Figuur; burger: number; naar: string; bezig: Bezigheid | null; p: { x: number; y: number; z: number }[]; i: number; t: number; v: number; zij: number; x: number; y: number; z: number; rot: number; fase: number; zaad: number; lading: number; aantal: number; schaal: number }
+export interface Staander { figuur: Figuur; x: number; y: number; z: number; rot: number; zaad: number; schaal: number; actief: number }
+export interface Dier { soort: 'schaap' | 'koe' | 'paard'; x: number; y: number; z: number; rot: number; zaad: number; r: number }
+export interface Boot { soort: 'sloep' | 'vissersboot' | 'kogge'; x: number; z: number; rot: number; kant: 1 | -1; van: number; tot: number; v: number; zaad: number; wacht: number; baan: number }
+
+/** Hoeveel mensen er op een uur buiten zijn (0-1). */
+export const DRUKTE = (u: number) => u < 5 ? .05 : u < 7 ? lerp(.1, .8, (u - 5) / 2) : u < 18 ? 1 : u < 21.5 ? lerp(1, .22, (u - 18) / 3.5) : .1;
+const KARREN: [GebouwType, GebouwType[], number][] = [['boerderij', ['molen', 'graanschuur', 'markt'], 1], ['molen', ['bakkerij', 'graanschuur'], 1], ['houthakker', ['timmerwerf', 'pakhuis', 'kasteel'], 2], ['steengroeve', ['pakhuis', 'kasteel', 'kathedraal'], 4], ['ijzermijn', ['smidse', 'pakhuis'], 4], ['brouwerij', ['herberg', 'markt'], 3], ['haven', ['pakhuis', 'markt'], 3], ['pakhuis', ['haven', 'markt'], 3], ['schaapskooi', ['weverij', 'markt'], 1]];
+
+export class Straat {
+  lopers: Loper[] = []; staanders: Staander[] = []; dieren: Dier[] = []; boten: Boot[] = []; max = 170; private rng: Rng; private perType = new Map<GebouwType, Gebouw[]>(); private v = -1; private vMid = { x: 1e9, z: 0 }; private vUur = -1; private botenV = -1; private klok = 0;
+  constructor(private w: Wereld) { this.rng = new Rng(w.seed ^ 0x77a1); }
+  private lijst(t: GebouwType) { return this.perType.get(t) ?? []; }
+
+  stap(dt: number, mid: { x: number; z: number }, straal: number, traag: number) {
+    const w = this.w; if (this.v !== w.versie) { this.v = w.versie; this.perType.clear(); for (const g of w.gebouwen.values()) if (g.staat === 'klaar') { let l = this.perType.get(g.type); if (!l) this.perType.set(g.type, l = []); l.push(g); } this.vMid.x = 1e9; }
+    const R = clamp(straal, 60, 420), doel = Math.round(this.max * DRUKTE(w.uur) * clamp(w.stat.bewoners / 420, .06, 1)); this.klok += dt;
+    // Nieuwe mensen: hooguit drie routes per beeld, zodat het nooit hapert.
+    for (let q = 0; q < 3 && this.lopers.length < doel; q++) this.nieuw(mid, R, this.klok < 3 || this.lopers.length < doel * .6);
+    const L = this.lopers; for (let i = L.length - 1; i >= 0; i--) { const l = L[i]; if (!this.beweeg(l, dt * traag) || Math.hypot(l.x - mid.x, l.z - mid.z) > R * 1.5 + 40) { L[i] = L[L.length - 1]; L.pop(); } }
+    if (Math.hypot(this.vMid.x - mid.x, this.vMid.z - mid.z) > R * .3 || Math.abs(this.vUur - w.uur) > .7) { this.vMid = { x: mid.x, z: mid.z }; this.vUur = w.uur; this.stil(mid, R); } this.vaar(dt * traag);
+  }
+
+  // ─── Wie gaat waarheen ───
+  private bestemming(i: number, h: Gebouw, b: Bezigheid): Gebouw | null {
+    const w = this.w; if (b === 'werkt') return w.gebouwen.get(w.burgers.werk[i]) ?? null; const t: GebouwType[] = b === 'markt' ? ['markt'] : b === 'kerk' ? ['kathedraal', 'kerk', 'kapel'] : b === 'herberg' ? ['herberg'] : b === 'school' ? ['school', 'universiteit'] : b === 'water' ? ['put', 'fontein'] : []; let best: Gebouw | null = null, bd = 620; for (const k of t) for (const g of this.lijst(k)) { const d = Math.hypot(g.x - h.x, g.z - h.z) * (.8 + .4 * hash01(i, g.id)); if (d < bd) { bd = d; best = g; } } return best;
+  }
+  private nieuw(mid: { x: number; z: number }, R: number, onderweg: boolean) {
+    const w = this.w, r = this.rng, kans = r.next(); if (kans < .07) return this.kar(mid, R); if (kans < .085 && w.soldaten > 20) return this.troep(mid, R);
+    const bij = w.gebouwenBij(mid.x + (r.next() - .5) * R, mid.z + (r.next() - .5) * R, R * .6); if (!bij.length) return; const h = bij[Math.floor(r.next() * bij.length)]; let i = 0; if (h.type === 'huis') { const l = w.burgers.leden.get(h.id); if (l?.length) i = l[Math.floor(r.next() * l.length)]; } else { const l = w.burgers.ploeg.get(h.id); if (l?.length) i = l[Math.floor(r.next() * l.length)]; } if (!i) return; const huis = w.gebouwen.get(w.burgers.huis[i]); if (!huis?.knoop) return;
+    let b = w.burgers.bezigheid(i, w.uur, w.dag); if (b === 'slaapt') return; if (b === 'thuis') b = r.next() < .5 ? 'markt' : r.next() < .5 ? 'water' : 'werkt'; const doel = this.bestemming(i, huis, b); if (!doel?.knoop || doel === huis) return; const heen = r.next() < .5, A = heen ? huis : doel, B = heen ? doel : huis; if (Math.hypot(A.x - B.x, A.z - B.z) > 900) return; const p = this.pad(A, B); if (!p) return;
+    const j = w.burgers.jaren(i), f: Figuur = doel.type === 'kazerne' || (doel.type === 'kasteel' && hash01(i, 5) < .6) || doel.type === 'wachttoren' ? 'soldaat' : ['kerk', 'kapel', 'kathedraal', 'hospitaal', 'school', 'universiteit'].includes(doel.type) && b === 'werkt' ? 'monnik' : j < 13 ? 'kind' : isVrouw(i, w.seed) ? 'vrouw' : 'man';
+    this.voeg({ soort: 'mens', figuur: f, burger: i, naar: heen ? b === 'werkt' ? `Naar het werk: ${info(doel.type).naam}` : BEZIGHEID[b] : 'Op weg naar huis', bezig: b, p, v: (j > 60 ? .85 : j < 13 ? 1.5 : 1.15) + hash01(i, 6) * .35, zij: (.45 + r.next() * .9), zaad: hash01(i, 31), lading: 0, aantal: 1, schaal: f === 'kind' ? .8 + j / 13 * .35 : .94 + hash01(i, 32) * .12 }, onderweg, mid, R);
+  }
+  private kar(mid: { x: number; z: number }, R: number) { const r = this.rng, k = KARREN[Math.floor(r.next() * KARREN.length)], A = this.lijst(k[0]).filter(g => Math.hypot(g.x - mid.x, g.z - mid.z) < R + 700), D = k[1].flatMap(t => this.lijst(t)); if (!A.length || !D.length) return; const a = A[Math.floor(r.next() * A.length)], d = D.reduce((p, q) => Math.hypot(q.x - a.x, q.z - a.z) < Math.hypot(p.x - a.x, p.z - a.z) ? q : p); if (!a.knoop || !d.knoop) return; const heen = r.next() < .6, p = heen ? this.pad(a, d) : this.pad(d, a); if (!p) return; this.voeg({ soort: 'kar', figuur: 'man', burger: 0, naar: `${info(a.type).naam} → ${info(d.type).naam}`, bezig: null, p, v: 1.25 + r.next() * .3, zij: 1.1, zaad: r.next(), lading: heen ? k[2] : 0, aantal: 1, schaal: 1 }, true, mid, R); }
+  private troep(mid: { x: number; z: number }, R: number) { if (this.lopers.some(l => l.soort === 'troep')) return; const r = this.rng, B = [...this.lijst('kasteel'), ...this.lijst('kazerne'), ...this.lijst('wachttoren')], K = B.filter(g => Math.hypot(g.x - mid.x, g.z - mid.z) < R + 500); if (K.length < 2) return; const a = K[Math.floor(r.next() * K.length)], b = K[Math.floor(r.next() * K.length)]; if (a === b || !a.knoop || !b.knoop) return; const p = this.pad(a, b); if (!p) return; this.voeg({ soort: 'troep', figuur: 'soldaat', burger: 0, naar: 'Wachtpatrouille', bezig: null, p, v: 1.3, zij: 0, zaad: r.next(), lading: 0, aantal: Math.min(24, 6 + Math.floor(this.w.soldaten / 40) * 2), schaal: 1 }, true, mid, R); }
+  /** Route van deur tot deur over het wegennet, met brugdekken op hoogte. */
+  private pad(a: Gebouw, b: Gebouw) { const w = this.w, r = w.net.route(a.knoop, b.knoop, 900); if (!r || r.length > 90) return null; const deur = (g: Gebouw) => { const m = w.maten(g.type, g.model), q = naarWereld(g, 0, m.d / 2 * (info(g.type).plek === 'oever' && g.type === 'haven' ? -1 : 1)); return { x: q.x, z: q.z, y: w.kaart.hoogte(q.x, q.z) }; }; const p = [deur(a)]; for (const k of r) { const n = w.net.knopen.get(k)!; p.push({ x: n.x, y: n.y, z: n.z }); } p.push(deur(b)); return p; }
+  private voeg(o: Omit<Loper, 'i' | 't' | 'x' | 'y' | 'z' | 'rot' | 'fase'>, onderweg: boolean, mid: { x: number; z: number }, R: number) { const l: Loper = { ...o, i: 0, t: 0, x: 0, y: 0, z: 0, rot: 0, fase: this.rng.next() * 6 }; if (onderweg) { const k: number[] = []; for (let i = 0; i + 1 < l.p.length; i++) if (Math.hypot(l.p[i].x - mid.x, l.p[i].z - mid.z) < R) k.push(i); if (!k.length) return; l.i = k[Math.floor(this.rng.next() * k.length)]; l.t = this.rng.next(); } this.zet(l, true); this.lopers.push(l); }
+
+  // ─── Beweging ───
+  private beweeg(l: Loper, dt: number): boolean {
+    let d = l.v * dt; l.fase += d * (l.figuur === 'kind' ? 5.6 : 4.3); while (d > 0) { const a = l.p[l.i], b = l.p[l.i + 1]; if (!b) return false; const L = Math.hypot(b.x - a.x, b.z - a.z) || .01, rest = L * (1 - l.t); if (d < rest) { l.t += d / L; break; } d -= rest; l.i++; l.t = 0; if (l.i + 1 >= l.p.length) return false; } this.zet(l, false); return true;
+  }
+  private zet(l: Loper, direct: boolean) {
+    const P = l.p, a = P[l.i], b = P[l.i + 1] ?? a, L = Math.hypot(b.x - a.x, b.z - a.z) || .01; let ux = (b.x - a.x) / L, uz = (b.z - a.z) / L; const na = l.t * L, tot = L - na, c = P[l.i + 2], o = P[l.i - 1]; const B = Math.min(3, L / 2); if (c && tot < B) { const m = Math.hypot(c.x - b.x, c.z - b.z) || 1, f = .5 * (1 - tot / B); ux = lerp(ux, (c.x - b.x) / m, f); uz = lerp(uz, (c.z - b.z) / m, f); } else if (o && na < B) { const m = Math.hypot(a.x - o.x, a.z - o.z) || 1, f = .5 * (1 - na / B); ux = lerp(ux, (a.x - o.x) / m, f); uz = lerp(uz, (a.z - o.z) / m, f); } const n = Math.hypot(ux, uz) || 1; ux /= n; uz /= n;
+    const deur = l.i === 0 || l.i + 2 >= P.length ? .3 : 1; l.x = lerp(a.x, b.x, l.t) - uz * l.zij * deur * 1.3; l.z = lerp(a.z, b.z, l.t) + ux * l.zij * deur * 1.3; const g = this.w.kaart.hoogte(l.x, l.z), dek = lerp(a.y, b.y, l.t); l.y = g < 1.5 || dek > g + 1.2 ? dek + .08 : g + .06; const r = Math.atan2(ux, uz); if (direct) l.rot = r; else { let d = r - l.rot; while (d > Math.PI) d -= 6.2832; while (d < -Math.PI) d += 6.2832; l.rot += d * .16; }
+  }
+
+  // ─── Marktvolk, werklui en vee ───
+  private stil(mid: { x: number; z: number }, R: number) {
+    const w = this.w, K = w.kaart, dag = DRUKTE(w.uur); this.staanders = []; this.dieren = []; const zet = (g: { x: number; z: number; rot: number }, lx: number, lz: number, rot: number, f: Figuur, z: number, actief = 0) => { const p = naarWereld(g, lx, lz); this.staanders.push({ figuur: f, x: p.x, y: K.hoogte(p.x, p.z) + .06, z: p.z, rot: g.rot + rot, zaad: z, schaal: f === 'kind' ? 1 : .95 + z * .1, actief }); };
+    for (const g of w.gebouwenBij(mid.x, mid.z, R + 60)) { const m = w.maten(g.type, g.model), h = (k: number) => hash01(g.id, k, Math.floor(w.uur * 1.4)); if (g.staat === 'bouw' && w.uur > 6 && w.uur < 19) { for (let i = 0; i < Math.min(5, 1 + m.b / 8); i++) zet(g, (h(i) - .5) * (m.b + 3), m.d / 2 + .8 + h(i + 9) * 2, h(i + 20) * 6, 'man', h(i + 30), 1); continue; } if (g.staat !== 'klaar') continue;
+      if (g.type === 'markt') { const n = Math.round(26 * dag * clamp(w.stat.bewoners / 600, .15, 1)); for (let i = 0; i < n; i++) { const rij = i % 3 ? (h(i) < .5 ? -7.1 : 7.1) + (h(i + 50) - .5) * 1.6 : (h(i) - .5) * 9, lz = (h(i + 100) - .5) * 20; zet(g, rij, lz, i % 3 ? (rij < 0 ? -1 : 1) * Math.PI / 2 + (h(i + 60) - .5) * 1.6 : h(i + 60) * 6.28, h(i + 70) < .5 ? 'vrouw' : h(i + 71) < .12 ? 'monnik' : 'man', h(i + 80), h(i + 81) < .3 ? 1 : 0); } }
+      else if (['kerk', 'kathedraal', 'raadhuis', 'herberg', 'school'].includes(g.type)) { const n = Math.round(5 * dag); for (let i = 0; i < n; i++) zet(g, (h(i) - .5) * m.b * .8, m.d / 2 + 1.4 + h(i + 5) * 2.4, h(i + 6) * 6.28, g.type === 'school' ? 'kind' : h(i + 7) < .5 ? 'vrouw' : 'man', h(i + 8)); } else if (g.type === 'kasteel') { for (const e of [-1, 1]) zet(g, e * 4.6, m.d / 2 + 1.6, 0, 'soldaat', .3); if (w.soldaten > 60) for (let i = 0; i < Math.min(48, w.soldaten / 12); i++) if (g.stand === 2) zet(g, -26 + (i % 12) * 1.5, m.d / 2 + 9 + Math.floor(i / 12) * 1.7, 0, 'soldaat', .3 + (i % 5) * .01); } else if (g.type === 'kazerne') for (let i = 0; i < 12; i++) zet(g, -5 + (i % 6) * 1.6, 2 + Math.floor(i / 6) * 2.2, i < 6 ? 0 : Math.PI, 'soldaat', .3, w.uur > 7 && w.uur < 17 ? 1 : 0); else if (['smidse', 'timmerwerf', 'houthakker', 'steengroeve', 'ijzermijn', 'boerderij', 'visserij', 'haven'].includes(g.type) && w.uur > 6 && w.uur < 19) for (let i = 0; i < Math.min(6, Math.ceil(g.werkers / 4)); i++) zet(g, (h(i) - .5) * m.b, m.d / 2 + (h(i + 5) - .2) * 3, h(i + 6) * 6.28, h(i + 7) < .25 ? 'vrouw' : 'man', h(i + 8), 1); if (g.type === 'put' && dag > .5) zet(g, 1.5, .8, 4, 'vrouw', h(3), 1);
+      if (g.type === 'schaapskooi' && g.akkers?.[0]) { const q = g.akkers[0]; for (let i = 0; i < 18; i++) { const p = naarWereld(q, (hash01(g.id, i) - .5) * (q.b - 6), (hash01(g.id, i, 2) - .5) * (q.d - 6)); this.dieren.push({ soort: 'schaap', x: p.x, y: K.hoogte(p.x, p.z), z: p.z, rot: hash01(g.id, i, 3) * 6.28, zaad: hash01(g.id, i, 4), r: 1.6 }); } } if (g.type === 'boerderij') for (let i = 0; i < 4; i++) { const p = naarWereld(g, 10 + hash01(g.id, i) * 9, -14 - hash01(g.id, i, 2) * 10); if (K.hoogte(p.x, p.z) > 1.4 && !w.gebouwOp(p)) this.dieren.push({ soort: i < 3 ? 'koe' : 'paard', x: p.x, y: K.hoogte(p.x, p.z), z: p.z, rot: hash01(g.id, i, 3) * 6.28, zaad: hash01(g.id, i, 4), r: 2.4 }); } if (this.staanders.length > this.max * 1.1) break; }
+  }
+
+  // ─── Rivier ───
+  private vaar(dt: number) {
+    const w = this.w, K = w.kaart; if (this.botenV !== w.versie + w.net.versie * 1e5) { this.botenV = w.versie + w.net.versie * 1e5; const br = [-HALF + 60, HALF - 60]; for (const g of w.net.wegen.values()) if (g.brug) { const a = w.net.knopen.get(g.a)!; br.push(a.x); } br.sort((a, b) => a - b); const vak = (x: number) => { let a = -HALF + 60, b = HALF - 60; for (const q of br) { if (q < x - 8) a = Math.max(a, q + 34); if (q > x + 8) { b = Math.min(b, q - 34); } } return [a, b]; }; const oud = this.boten; this.boten = []; const maak = (s: Boot['soort'], x: number, n: number, van: number, tot: number, baan: number) => { const o = oud.find(b => b.zaad === n); this.boten.push(o ? { ...o, van, tot } : { soort: s, x: clamp(x, van, tot), z: 0, rot: 0, kant: hash01(n) < .5 ? 1 : -1, van, tot, v: s === 'kogge' ? 1.9 : s === 'sloep' ? 1.2 : 1.5, zaad: n, wacht: 0, baan }); }; const [H, F] = [this.lijst('haven'), this.lijst('visserij')]; for (const g of H) { const [a, b] = vak(g.x); if (b - a > 160) { maak('kogge', g.x - 160, g.id + .1, a, b, .1); maak('kogge', g.x + 60, g.id + .4, a, b, -.25); } } for (const g of F) { const [a, b] = vak(g.x); maak('vissersboot', g.x + 30, g.id + .2, Math.max(a, g.x - 260), Math.min(b, g.x + 260), .3); maak('sloep', g.x - 40, g.id + .3, Math.max(-HALF + 60, g.x - 320), Math.min(HALF - 60, g.x + 320), -.4); } if (w.stat.bewoners > 40) for (let i = 0; i < 3; i++) maak('sloep', (i - 1) * 420, .5 + i * .01, -HALF + 80, HALF - 80, (i - 1) * .3); }
+    for (const b of this.boten) { if (b.wacht > 0) { b.wacht -= dt; continue; } b.x += b.v * b.kant * dt; if (b.x > b.tot) { b.x = b.tot; b.kant = -1; b.wacht = 6; } if (b.x < b.van) { b.x = b.van; b.kant = 1; b.wacht = 6; } const br = K.rivierBreedte(b.x), baan = b.baan * b.kant, dz = (K.rivierZ(b.x + 6) - K.rivierZ(b.x - 6)) / 12, n = Math.hypot(1, dz); b.z = K.rivierZ(b.x) + baan * br * .5; const r = Math.atan2(b.kant / n, dz * b.kant / n); let d = r - b.rot; while (d > Math.PI) d -= 6.2832; while (d < -Math.PI) d += 6.2832; b.rot += d * Math.min(1, dt * .5); }
+  }
+  /** Naam en bezigheid van een loper, voor het infopaneel. */
+  beschrijf(l: Loper) { const w = this.w; if (!l.burger) return { naam: l.soort === 'kar' ? 'Voerman' : 'Wachtpatrouille', regel: l.naar }; const b = l.burger; return { naam: `${voornaam(b, w.seed)} ${achternaam(w.burgers.huis[b], w.seed)}`, regel: `${Math.floor(w.burgers.jaren(b))} jaar · ${l.naar}` }; }
+}

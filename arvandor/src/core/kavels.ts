@@ -57,7 +57,7 @@ export class Kavels {
     if (w.brug || w.type === 'pad' && w.L < 5) return; const a = this.net.knopen.get(w.a)!, b = this.net.knopen.get(w.b)!, n = Math.max(1, Math.round(w.L / 7.2)), br = w.L / n; if (br < 4.6) return; const ux = (b.x - a.x) / w.L, uz = (b.z - a.z) / w.L;
     for (const kant of [1, -1] as const) for (let i = 0; i < n; i++) {
       const nx = -uz * kant, nz = ux * kant, t = (i + .5) / n, af = WEGEN[w.type].b / 2 + 1 + DIEP / 2, cx = lerp(a.x, b.x, t) + nx * af, cz = lerp(a.z, b.z, t) + nz * af, rot = Math.atan2(-nx, -nz);
-      const q: Blok = { x: cx, z: cz, rot, b: br, d: DIEP }; if (!this.kaart.binnen(cx, cz, 24) || this.kaart.nat(cx, cz, .9) || this.kaart.nat(cx + nx * 6, cz + nz * 6, .7)) continue; const hel = this.kaart.helling(cx, cz); if (hel > .42) continue;
+      const q: Blok = { x: cx, z: cz, rot, b: br, d: DIEP }; if (!this.kaart.binnen(cx, cz, 24) || this.kaart.nat(cx, cz, .9) || this.kaart.nat(cx + nx * 6, cz + nz * 6, .7)) continue; const hel = this.kaart.helling(cx, cz); if (hel > .5) continue;
       if (this.bij(cx, cz, 26).some(k => overlap(q, k, k.weg === w.id ? 1.6 : 1.1)) || !this.wegVrij(q, w.id) || !this.mag(q)) continue;
       const o = this.oud.find(v => Math.hypot(v.x - cx, v.z - cz) < 6); this.voeg({ id: this.volg++, ...q, weg: w.id, kant, s: t * w.L, zone: o?.zone ?? 'vrij', gebouw: 0, waarde: .2, helling: hel });
     }

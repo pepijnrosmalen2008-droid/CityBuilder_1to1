@@ -28,16 +28,19 @@ export class Kaart {
   /** Gewijzigde gebieden sinds de laatste keer ophalen. */
   private vuil: Rand[] = [];
   bosVersie = 0;
+  /** Het onbewerkte land, om bij opslaan alleen de verschillen te bewaren. */
+  readonly begin: Float32Array;
 
   constructor(readonly seed: number) {
     // De burchtheuvel ligt in de bocht van de rivier, op de noordoever.
     const bx = 150 + (hash01(seed, 1) - .5) * 160; const zr = this.rivierZ(bx);
-    this.burcht = { x: bx, z: zr - 330, h: 46 + hash01(seed, 2) * 10, r: 235, plat: 66 };
+    this.burcht = { x: bx, z: zr - 330, h: 45 + hash01(seed, 2) * 8, r: 300, plat: 66 };
     // De brede ruis (duur) op een raster van 16 m, daarna vloeiend uitgelezen; rivier en burcht precies.
     const G = 16, W = MAAT / G + 4, gl = new Float32Array(W * W), rg = new Float32Array(W * W); for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = (i - 1) * G - HALF, z = (j - 1) * G - HALF, k = j * W + i; gl[k] = this.breed(x, z); rg[k] = this.ruig(x, z); }
     const cub = (t: number) => { const a = t * t, b = a * t; return [-.5 * t + a - .5 * b, 1 - 2.5 * a + 1.5 * b, .5 * t + 2 * a - 1.5 * b, -.5 * a + .5 * b]; }, rijG = new Float32Array(W), rijR = new Float32Array(W);
     for (let j = 0; j < N; j++) { const fz = j * STAP / G + 1, jz = Math.min(W - 3, Math.floor(fz)), wz = cub(fz - jz); for (let i = 0; i < W; i++) { let a = 0, b = 0; for (let q = 0; q < 4; q++) { a += gl[(jz - 1 + q) * W + i] * wz[q]; b += rg[(jz - 1 + q) * W + i] * wz[q]; } rijG[i] = a; rijR[i] = b; }
       for (let i = 0; i < N; i++) { const fx = i * STAP / G + 1, ix = Math.min(W - 3, Math.floor(fx)), wx = cub(fx - ix); let a = 0, b = 0; for (let q = 0; q < 4; q++) { a += rijG[ix - 1 + q] * wx[q]; b += rijR[ix - 1 + q] * wx[q]; } this.h[j * N + i] = this.vorm(i * STAP - HALF, j * STAP - HALF, a, b); } }
+    this.begin = this.h.slice();
     for (let j = 0; j < BN; j++) for (let i = 0; i < BN; i++) {
       const x = (i + .5) * BSTAP - HALF, z = (j + .5) * BSTAP - HALF, y = this.hoogte(x, z), k = j * BN + i, hel = this.helling(x, z);
       this.bos[k] = Math.round(255 * this.bosKans(x, z, y));

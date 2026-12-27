@@ -18,6 +18,11 @@ export class StadCamera {
   /** Toetsen die het gereedschap nu zelf gebruikt (Move It: pijltjes, Q/E). */
   negeer: (toets: string) => boolean = () => false;
   private vingers = new Map<number, { x: number; y: number }>();
+  /** Bovenkant van een obstakel op deze plek (gebouw, muur). */
+  hinder: (x: number, z: number) => number = () => -1e3; private op = 0; /** Volgt een bewegend doel. */ volg: (() => { x: number; z: number } | null) | null = null; private vlucht: { x: number; z: number; a: number; t: number; x0: number; z0: number; a0: number } | null = null;
+  /** Vliegt in ruim een seconde naar een plek. */
+  naar(x: number, z: number, afstand = Math.min(this.afstand, 260)) { this.volg = null; this.vlucht = { x, z, a: afstand, t: 0, x0: this.doel.x, z0: this.doel.z, a0: this.afstand }; }
+  get stand() { return { x: this.doel.x, z: this.doel.z, afstand: this.afstand, yaw: this.yaw, pitch: this.pitch }; }
   /** Aantal vingers op het scherm (voor het gereedschap). */
   get aantalVingers() { return this.vingers.size; }
 
@@ -27,7 +32,7 @@ export class StadCamera {
     addEventListener('blur', () => this.toetsen.clear());
     dom.addEventListener('pointerdown', e => {
       if (e.pointerType === 'touch') { this.vingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); dom.setPointerCapture(e.pointerId); return; }
-      if (e.button === 1 || e.button === 2) { this.sleep = { knop: e.button, x: e.clientX, y: e.clientY }; dom.setPointerCapture(e.pointerId); }
+      if (e.button === 0 && this.eenVingerPannen()) { this.sleep = { knop: 0, x: e.clientX, y: e.clientY }; return; } if (e.button === 1 || e.button === 2) { this.sleep = { knop: e.button, x: e.clientX, y: e.clientY }; dom.setPointerCapture(e.pointerId); }
     });
     const los = (e: PointerEvent) => { if (e.pointerType === 'touch') { this.vingers.delete(e.pointerId); if (this.vingers.size < 2) this.gebaar = null; return; } if (this.sleep && e.button === this.sleep.knop) this.sleep = null; };
     dom.addEventListener('pointerup', los);
@@ -37,6 +42,7 @@ export class StadCamera {
       if (!this.sleep) return;
       const dx = e.clientX - this.sleep.x, dy = e.clientY - this.sleep.y;
       this.sleep.x = e.clientX; this.sleep.y = e.clientY;
+      if (this.sleep.knop === 0 && !(e.buttons & 1)) { this.sleep = null; return; }
       if (this.sleep.knop === 2) {
         this.yaw -= dx * 0.005;
         this.pitch = THREE.MathUtils.clamp(this.pitch + dy * 0.004, THREE.MathUtils.degToRad(10), THREE.MathUtils.degToRad(88));
@@ -117,6 +123,7 @@ export class StadCamera {
 
   /** Grijpen: het grondpunt onder (x0, y0) komt onder (x1, y1) te liggen. */
   private schuifScherm(x0: number, y0: number, x1: number, y1: number) {
+    this.volg = null;
     const a = this.grondOnder(x0, y0), b = this.grondOnder(x1, y1);
     if (a && b && a.distanceTo(b) < this.afstand * 3) { this.doel.x += a.x - b.x; this.doel.z += a.z - b.z; this.pasToe(); return; }
     this.schuif(x1 - x0, y1 - y0);
@@ -152,6 +159,9 @@ export class StadCamera {
     if (k.has('e')) this.yaw -= dt * 1.4;
     if (k.has('r')) this.pitch = Math.min(THREE.MathUtils.degToRad(88), this.pitch + dt * 0.8);
     if (k.has('f')) this.pitch = Math.max(THREE.MathUtils.degToRad(10), this.pitch - dt * 0.8);
+    if (v.lengthSq() > 0 || this.sleep || this.vingers.size) { this.vlucht = null; if (v.lengthSq() > 0) this.volg = null; }
+    if (this.vlucht) { const q = this.vlucht; q.t = Math.min(1, q.t + dt / 1.3); const e = q.t * q.t * (3 - 2 * q.t); this.doel.x = q.x0 + (q.x - q.x0) * e; this.doel.z = q.z0 + (q.z - q.z0) * e; this.doelAfstand = this.afstand = q.a0 + (q.a - q.a0) * e; if (q.t >= 1) this.vlucht = null; }
+    if (this.volg) { const p = this.volg(); if (p) { this.doel.x += (p.x - this.doel.x) * Math.min(1, dt * 4); this.doel.z += (p.z - this.doel.z) * Math.min(1, dt * 4); } else this.volg = null; }
     const g = 1500;
     this.doel.x = THREE.MathUtils.clamp(this.doel.x, -g, g); this.doel.z = THREE.MathUtils.clamp(this.doel.z, -g, g);
     this.doel.y += (Math.max(0, this.t.hoogte(this.doel.x, this.doel.z)) - this.doel.y) * Math.min(1, dt * 6);
@@ -162,8 +172,9 @@ export class StadCamera {
   private pasToe() {
     const cp = Math.cos(this.pitch);
     const pos = new THREE.Vector3(this.doel.x + Math.sin(this.yaw) * cp * this.afstand, this.doel.y + Math.sin(this.pitch) * this.afstand, this.doel.z + Math.cos(this.yaw) * cp * this.afstand);
-    const grond = Math.max(this.t.hoogte(pos.x, pos.z), 0) + 2;
-    if (pos.y < grond) pos.y = grond;
+    // Nooit in een gebouw of onder de grond: de camera schuift er soepel overheen.
+    const grond = Math.max(this.t.hoogte(pos.x, pos.z) + 2, 2, this.hinder(pos.x, pos.z) + 1.5), tekort = Math.max(0, grond - pos.y);
+    this.op += (tekort - this.op) * (tekort > this.op ? .35 : .12); if (Math.abs(tekort - this.op) < .05) this.op = tekort; pos.y = Math.max(pos.y + this.op, Math.max(this.t.hoogte(pos.x, pos.z), 0) + 1.6);
     this.cam.position.copy(pos);
     this.cam.lookAt(this.doel);
   }

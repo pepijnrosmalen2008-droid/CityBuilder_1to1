@@ -8,7 +8,7 @@ export const HEMEL_GLSL = /* glsl */`
 uniform vec3 uTop; uniform mediump sampler2D uWolk; uniform float uAzi;
 vec3 lucht(vec3 d, float schijf) {
   float h = max(d.y, 0.); vec3 k = mix(uNevel, uTop, pow(smoothstep(0., .62, h), .62)); float z = max(dot(d, uZon), 0.); k += uGloed * (pow(z, 6.) * .22 + pow(z, 40.) * .35) * (1. - .6 * h); k += uZonKl * smoothstep(.99965, .9999, z) * 14. * schijf;
-  float el = asin(clamp(d.y, 0., 1.)) / 1.5708, az = atan(d.x, d.z) / 6.2832 + uAzi + uTijd.x * .00005; vec4 w = texture(uWolk, vec2(az, 1. - max(el - .012, 0.)) * vec2(1., 1.)); float a = smoothstep(.04, .75, w.a) * smoothstep(.012, .06, el);
+  float el = asin(clamp(d.y, 0., 1.)) / 1.5708, az = atan(d.x, d.z) / 6.2832 + uAzi + uTijd.x * .00005; vec2 wu = vec2(az, 1. - max(el - .012, 0.)); vec4 w = schijf > .5 ? texture(uWolk, wu) : textureLod(uWolk, wu, 3.5); float a = smoothstep(.04, .75, w.a) * smoothstep(.012, .06, el);
   vec3 licht = uZonKl * .3 * (1. + pow(z, 4.) * 1.2) + uHemel * .55, donker = uHemel * .62 + uNevel * .22; vec3 wk = mix(donker, licht, smoothstep(.18, .95, w.r)); wk = mix(uNevel, wk, smoothstep(0., .16, el)); return mix(k, wk, a * .92);
 }
 `;
