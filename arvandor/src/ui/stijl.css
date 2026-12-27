@@ -84,6 +84,7 @@ button{transition:background-color .12s,color .12s,border-color .12s}@media(hove
 /* ─── Middelgroot scherm ─── */
 @media(max-width:1500px){#bronnen button{min-width:0;padding:6px 9px 6px 7px;gap:6px}#wapen{min-width:0}#bouw button{width:64px}}
 @media(max-width:1240px) and (min-width:860px){#bronnen button:nth-child(n+7){display:none}#bouw button{width:56px;font-size:12px}#rechts{width:236px}#paneel{left:calc(140px + var(--sal))}#stad{display:none}#kaartje{width:170px}}
+@media(max-width:1340px) and (min-width:860px) and (min-height:520px){#keus{bottom:calc(106px + var(--sab));max-height:calc(100% - 200px)}}
 @media(max-height:820px) and (min-width:860px){#stad{display:none}}
 @media(min-width:860px){.metpaneel #kaartje{z-index:1}}
 /* ─── Telefoon ─── */

@@ -1,0 +1,7 @@
+// Alle controles, naast elkaar: npm test  (met --scherm ook de bediening in een echte browser)
+import { spawn } from 'node:child_process';
+import { cpus } from 'node:os';
+const taken = [['kern los van beeld', ['scripts/check-kern.mjs']], ...['dorp', 'stad', 'zelfde', 'rijk'].map(d => [`simulatie: ${d}`, ['scripts/draai.mjs', 'scripts/test/kern.ts', d]])]; let vite = null;
+if (process.argv.includes('--scherm')) { vite = spawn('npx', ['vite', '--port', '5190', '--strictPort'], { stdio: 'ignore', detached: true }); process.env.POORT = '5190'; await new Promise(r => setTimeout(r, 2500)); for (const s of ['muis', 'vinger']) taken.push([`bediening: ${s}`, ['scripts/test/bediening.mjs', s]]); }
+let mis = 0; const rij = [...taken], een = () => new Promise(klaar => { const t = rij.shift(); if (!t) return klaar(); const t0 = Date.now(), p = spawn(process.execPath, t[1]); let uit = ''; p.stdout.on('data', d => uit += d); p.stderr.on('data', d => uit += d); p.on('close', c => { if (c) mis++; console.log(`${c ? 'MIS ' : 'GOED'} ${t[0]} (${((Date.now() - t0) / 1000).toFixed(1)} s)`); if (c || process.argv.includes('--alles')) console.log(uit.trimEnd()); klaar(een()); }); });
+await Promise.all(Array.from({ length: Math.min(3, cpus().length) }, een)); if (vite) try { process.kill(-vite.pid); } catch { /* al weg */ } console.log(mis ? `${mis} mislukt` : 'Alles goed'); process.exit(mis ? 1 : 0);

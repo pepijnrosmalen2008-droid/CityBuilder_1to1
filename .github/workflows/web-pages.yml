@@ -3,7 +3,7 @@ name: Webversie publiceren
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/web-pages.yml']
+    paths: ['web/**', 'arvandor/**', '.github/workflows/web-pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -29,9 +29,19 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            arvandor/package-lock.json
       - run: npm ci
       - run: npm run build
+      # Arvandor, het middeleeuwse spel, komt als eigen map naast Stadbouwer te staan.
+      - name: Arvandor bouwen
+        working-directory: arvandor
+        run: |
+          npm ci
+          npm run build
+          npm test
+          cp -r dist ../web/dist/arvandor
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist

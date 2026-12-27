@@ -19,12 +19,15 @@ export interface Staander { figuur: Figuur; x: number; y: number; z: number; rot
 export interface Dier { soort: 'schaap' | 'koe' | 'paard'; x: number; y: number; z: number; rot: number; zaad: number; r: number }
 export interface Boot { soort: 'sloep' | 'vissersboot' | 'kogge'; x: number; z: number; rot: number; kant: 1 | -1; van: number; tot: number; v: number; zaad: number; wacht: number; baan: number }
 
+/** Vijandelijk kamp buiten de muren tijdens een beleg. */
+export interface Kamp { x: number; z: number; rot: number; delen: { m: string; x: number; y: number; z: number; rot: number; s: number; zaad: number }[]; mannen: Staander[] }
+
 /** Hoeveel mensen er op een uur buiten zijn (0-1). */
 export const DRUKTE = (u: number) => u < 5 ? .05 : u < 7 ? lerp(.1, .8, (u - 5) / 2) : u < 18 ? 1 : u < 21.5 ? lerp(1, .22, (u - 18) / 3.5) : .1;
 const KARREN: [GebouwType, GebouwType[], number][] = [['boerderij', ['molen', 'graanschuur', 'markt'], 1], ['molen', ['bakkerij', 'graanschuur'], 1], ['houthakker', ['timmerwerf', 'pakhuis', 'kasteel'], 2], ['steengroeve', ['pakhuis', 'kasteel', 'kathedraal'], 4], ['ijzermijn', ['smidse', 'pakhuis'], 4], ['brouwerij', ['herberg', 'markt'], 3], ['haven', ['pakhuis', 'markt'], 3], ['pakhuis', ['haven', 'markt'], 3], ['schaapskooi', ['weverij', 'markt'], 1]];
 
 export class Straat {
-  lopers: Loper[] = []; staanders: Staander[] = []; dieren: Dier[] = []; boten: Boot[] = []; max = 170; private rng: Rng; private perType = new Map<GebouwType, Gebouw[]>(); private v = -1; private vMid = { x: 1e9, z: 0 }; private vUur = -1; private botenV = -1; private klok = 0;
+  lopers: Loper[] = []; staanders: Staander[] = []; dieren: Dier[] = []; boten: Boot[] = []; kamp: Kamp | null = null; /** Door het rijk gezet zolang er een vijand voor de poort staat. */ beleg: { huis: number; sterkte: number } | null = null; private kampV = ''; max = 170; private rng: Rng; private perType = new Map<GebouwType, Gebouw[]>(); private v = -1; private vMid = { x: 1e9, z: 0 }; private vUur = -1; private botenV = -1; private klok = 0;
   constructor(private w: Wereld) { this.rng = new Rng(w.seed ^ 0x77a1); }
   private lijst(t: GebouwType) { return this.perType.get(t) ?? []; }
 
@@ -35,6 +38,16 @@ export class Straat {
     for (let q = 0; q < 3 && this.lopers.length < doel; q++) this.nieuw(mid, R, this.klok < 3 || this.lopers.length < doel * .6);
     const L = this.lopers; for (let i = L.length - 1; i >= 0; i--) { const l = L[i]; if (!this.beweeg(l, dt * traag) || Math.hypot(l.x - mid.x, l.z - mid.z) > R * 1.5 + 40) { L[i] = L[L.length - 1]; L.pop(); } }
     if (Math.hypot(this.vMid.x - mid.x, this.vMid.z - mid.z) > R * .3 || Math.abs(this.vUur - w.uur) > .7) { this.vMid = { x: mid.x, z: mid.z }; this.vUur = w.uur; this.stil(mid, R); } this.vaar(dt * traag);
+    const b = this.beleg, kv = b ? `${b.huis}|${Math.ceil(b.sterkte / 150)}` : ''; if (kv !== this.kampV) { this.kampV = kv; this.kamp = b ? this.maakKamp(b.sterkte, b.huis) : null; }
+  }
+  /** Zoekt een vlak en droog veld net buiten de muren en zet daar tenten, belegeringstuigen en rijen soldaten neer. */
+  private maakKamp(sterkte: number, huis: number): Kamp | null {
+    const w = this.w, K = w.kaart, pt = w.muren.flatMap(m => m.punten), c = pt.length ? { x: pt.reduce((s, p) => s + p.x, 0) / pt.length, z: pt.reduce((s, p) => s + p.z, 0) / pt.length } : K.burcht; let best: { x: number; z: number; rot: number } | null = null, bs = 1e9;
+    for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, sx = Math.sin(a), sz = Math.cos(a); let r = 150; for (const p of pt) { const dx = p.x - c.x, dz = p.z - c.z, langs = dx * sx + dz * sz; if (Math.abs(dx * sz - dz * sx) < 90) r = Math.max(r, langs); } for (let d = r + 62; d < r + 260; d += 22) { const x = c.x + sx * d, z = c.z + sz * d; if (!K.binnen(x, z, 90)) break; let s = (d - r) * .05, y0 = 1e9, y1 = -1e9; for (const [u, v] of [[0, 0], [38, 30], [-38, 30], [38, -34], [-38, -34], [0, 36], [0, -40]]) { const q = naarWereld({ x, z, rot: a }, u, v), y = K.hoogte(q.x, q.z); y0 = Math.min(y0, y); y1 = Math.max(y1, y); s += K.bos[K.vakBij(q.x, q.z)] / 255 * 6; if (w.net.wegBij(q, 7)) s += 1.5; } if (y0 < 2) continue; s += (y1 - y0) * .8 + w.gebouwenBij(x, z, 62).length * 7; if (s < bs) { bs = s; best = { x, z, rot: a + Math.PI }; } } }
+    if (!best) return null; const k: Kamp = { ...best, delen: [], mannen: [] }, r = new Rng(w.seed + huis * 31), vrij = (x: number, z: number, m: number) => K.hoogte(x, z) > 1.2 && !w.gebouwenBij(x, z, 24).some(g => Math.hypot(g.x - x, g.z - z) < m) && !w.net.wegBij({ x, z }, 4); const zet = (m: string, lx: number, lz: number, rot: number, s = 1) => { const q = naarWereld(best!, lx, lz); if (vrij(q.x, q.z, m === 'banier' ? 7 : 12)) k.delen.push({ m, x: q.x, y: K.hoogte(q.x, q.z), z: q.z, rot: best!.rot + rot, s, zaad: (huis * .19 + .07) % 1 }); };
+    const n = clamp(sterkte / 900, .35, 1.4); for (let i = 0; i < Math.round(4 * n); i++) zet('belegering', (i - (4 * n - 1) / 2) * 17, 36 + r.next() * 4, (r.next() - .5) * .16); const kol = 7, rij = Math.max(2, Math.round(5 * n)); for (let j = 0; j < rij; j++) for (let i = 0; i < kol; i++) { if (i === 3) { if (j % 2 === 0) zet('banier', 0, -2 - j * 9, 0, 1.1); continue; } zet('tent', (i - 3) * 9.5 + (r.next() - .5) * 2, -4 - j * 9 + (r.next() - .5) * 2, (r.next() - .5) * .5 + (i < 3 ? .3 : -.3), .95 + r.next() * .25); if (r.next() < .16) zet(r.next() < .5 ? 'vaten' : 'kratten', (i - 3) * 9.5 + 4.6, -4 - j * 9, r.next() * 6); } for (let i = 0; i < 4; i++) zet('fakkel', (i - 1.5) * 15, 8, 0);
+    const blok = Math.max(2, Math.round(4 * n)); for (let b = 0; b < blok; b++) { zet('banier', (b - (blok - 1) / 2) * 15, 27, 0, 1); for (let i = 0; i < 20; i++) { const q = naarWereld(best, (b - (blok - 1) / 2) * 15 + (i % 5 - 2) * 1.5, 16 + Math.floor(i / 5) * 1.9); if (vrij(q.x, q.z, 9)) k.mannen.push({ figuur: 'soldaat', x: q.x, y: K.hoogte(q.x, q.z), z: q.z, rot: best.rot, zaad: (huis * .19 + .07 + (i % 3) * .01) % 1, schaal: .96 + r.next() * .08, actief: 0 }); } } for (let i = 0; i < 14; i++) { const q = naarWereld(best, (r.next() - .5) * 56, -2 - r.next() * rij * 9); if (vrij(q.x, q.z, 8)) k.mannen.push({ figuur: 'soldaat', x: q.x, y: K.hoogte(q.x, q.z), z: q.z, rot: r.next() * 6, zaad: (huis * .19 + .07) % 1, schaal: 1, actief: r.next() < .4 ? 1 : 0 }); }
+    return k;
   }
 
   // ─── Wie gaat waarheen ───

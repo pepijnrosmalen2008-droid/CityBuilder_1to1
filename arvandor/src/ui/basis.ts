@@ -24,5 +24,10 @@ export const schild = (kleur: string, teken: string, k = '') => `<span class="sc
 export function grafiek(p: number[], kleur: string, b = 260, h = 64, voet = '') { if (p.length < 2) return `<div class="leeg">Na de eerste maanden verschijnt hier een grafiek.</div>`; const lo = Math.min(...p), hi = Math.max(...p), s = hi - lo || 1, n = p.length, y = (v: number) => (h - 6 - (v - lo) / s * (h - 14)).toFixed(1), l = p.map((v, i) => `${(i / (n - 1) * b).toFixed(1)},${y(v)}`).join(' '); return `<figure class="grafiek"><svg viewBox="0 0 ${b} ${h}" preserveAspectRatio="none"><polygon points="0,${h} ${l} ${b},${h}" fill="${kleur}" opacity=".16"/><polyline points="${l}" fill="none" stroke="${kleur}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg><figcaption><span>${getal(lo)}</span><b>${voet}</b><span>${getal(hi)}</span></figcaption></figure>`; }
 /** Zet alleen nieuwe inhoud als er echt iets veranderde. */
 const vorige = new WeakMap<Element, string>();
-export function zet(el: Element, html: string) { if (vorige.get(el) === html) return false; vorige.set(el, html); el.innerHTML = html; return true; }
+export function zet(el: Element, html: string) { if (vorige.get(el) === html) return false; vorige.set(el, html); const t = document.createElement('template'); t.innerHTML = html; gelijk(el, t.content); return true; }
+/** Maakt de inhoud gelijk zonder knopen te vervangen: een knop onder je vinger blijft dezelfde knop, en scrollen blijft staan. */
+function gelijk(oud: Element, nieuw: ParentNode) {
+  const N = [...nieuw.childNodes]; for (let i = 0; i < N.length; i++) { const n = N[i], o = oud.childNodes[i]; if (!o) { oud.append(n); continue; } if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName || (o as Element).id !== (n as Element).id) { oud.replaceChild(n, o); continue; } if (n.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; continue; } const a = o as Element, b = n as Element; for (const x of [...a.attributes]) if (!b.hasAttribute(x.name)) a.removeAttribute(x.name); for (const x of b.attributes) if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); gelijk(a, b); }
+  while (oud.childNodes.length > N.length) oud.lastChild!.remove();
+}
 export const vergeet = (el: Element) => vorige.delete(el);

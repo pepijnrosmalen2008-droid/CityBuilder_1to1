@@ -77,7 +77,7 @@ function kapel(B: Bouwer, c: V, rot: number, b: number, h: number, diep: number,
   B.in(c, rot, () => { B.blok(0, 0, -diep / 2, b, h, diep, 'pleister', { zonder: 'oab', tint: 1 }); B.raam([0, .12, 0], 0, b * .78, h * .82, 'ruitjes', { diep: .02 }); B.zadel(b, diep, h, b * .62, 'z', dak, 'plank', { over: .18, kopover: .2, zak: 0, c: [0, -diep / 2] }); });
 }
 export function schoorsteen(B: Bouwer, x: number, y: number, z: number, h: number, dik = .75) {
-  B.blok(x, y, z, dik, h, dik * .85, 'breuk', { zonder: 'o' }); if (B.niv < 2) { B.blok(x, y + h - .1, z, dik + .22, .16, dik * .85 + .22, 'blok', { zonder: '' }); B.cil(x - dik * .18, y + h + .06, z, .13, .34, 6, 'stof', { ...B.kleur('terracotta') }); B.cil(x + dik * .18, y + h + .06, z, .13, .28, 6, 'stof', { ...B.kleur('terracotta') }); }
+  B.blok(x, y, z, dik, h, dik * .85, 'breuk', { zonder: 'o' }); if (B.niv < 2) { B.blok(x, y + h - .1, z, dik + .22, .16, dik * .85 + .22, 'blok', { zonder: '' }); B.cil(x - dik * .18, y + h + .06, z, .13, .34, 6, 'stof', { ...B.kleur('bruin') }); B.cil(x + dik * .18, y + h + .06, z, .13, .28, 6, 'stof', { ...B.kleur('bruin') }); }
 }
 function luifel(B: Bouwer, x: number, y: number, z: number, b: number, diep: number, kl: number) {
   const s = B.streep(kl), a: V = [x - b / 2, y, z], c: V = [x + b / 2, y, z], d: V = [x + b / 2, y - .5, z + diep], e: V = [x - b / 2, y - .5, z + diep];
