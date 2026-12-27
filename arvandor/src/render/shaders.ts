@@ -9,6 +9,7 @@ export const UNIFORMS_GLSL = /* glsl */`
 uniform vec3 uZon, uZonKl, uHemel, uGrond, uNevel, uGloed, uOog;
 uniform vec4 uMist;      // dichtheid, hoogteval, nevelsterkte zon, belichting
 uniform vec4 uSeizoen;   // sneeuw, herfst, nat, bloei
+uniform vec4 uZicht;     // waar de camera naar kijkt (xyz) en tot welke afstand daken en bomen wijken
 uniform vec4 uTijd;      // seconden, wind, nacht (0-1), wolkenschaduw
 uniform highp sampler2DShadow uDiepte0; uniform highp sampler2DShadow uDiepte1;
 uniform mat4 uSch0, uSch1; uniform vec4 uSchP; // texel0, texel1, sterkte, bias
@@ -20,6 +21,8 @@ vec3 stadslicht(vec3 w) { return uTijd.z < .02 ? vec3(0.) : vec3(1., .5, .17) * 
 `;
 
 export const LICHT_GLSL = /* glsl */`
+/** Wat vlak voor de camera hangt lost op, zodat je nooit tegen een dak aan kijkt. */
+bool inDeWeg(vec3 w) { float d = distance(w, uOog); return d < uZicht.w && w.y > uZicht.y + 2.5 && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) > smoothstep(uZicht.w * .62, uZicht.w, d); }
 float schLees(highp sampler2DShadow t, vec3 p, float tx) {
 #if SCHADUW_ZACHT == 1
   vec2 o = vec2(.75, .25) * tx; return (texture(t, vec3(p.xy + vec2(-o.x, -o.y), p.z)) + texture(t, vec3(p.xy + vec2(o.y, -o.x), p.z)) + texture(t, vec3(p.xy + vec2(o.x, o.y), p.z)) + texture(t, vec3(p.xy + vec2(-o.y, o.x), p.z))) * .25;

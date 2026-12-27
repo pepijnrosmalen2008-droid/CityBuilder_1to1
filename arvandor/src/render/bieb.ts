@@ -85,7 +85,7 @@ vec3 kledij(float s) { float k = floor(s * 9.); return k < 1. ? vec3(.36, .12, .
 void main() {
 #if MENS == 0
   // In aanbouw: het gebouw groeit van onder naar boven uit de steigers.
-  if (vL.y > vI.w) discard;
+  if (vL.y > vI.w || inDeWeg(vW)) discard;
 #endif
   float lg = vE.x; vec4 t = texture(uKl, vec3(vU, lg)); vec3 alb = t.rgb * t.rgb, ng = normalize(gl_FrontFacing ? vN : -vN), nn = ng; float glas = 0., ao = vAo, ruw = .82; vec3 em = vec3(0.);
 #if NORMAAL == 1
