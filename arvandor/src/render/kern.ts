@@ -11,7 +11,7 @@ export interface Kwaliteit { stand: Stand; dpr: number; aa: boolean; sch0: numbe
 export const STANDEN_K: Record<Stand, Kwaliteit> = {
   laag: { stand: 'laag', dpr: 1, aa: false, sch0: 1024, sch1: 0, zacht: 0, lod: .6, boomNabij: .5, mensen: 60, gras: 0, hdr: false, tex: 'laag', norm: 0, rook: .5, buitenbomen: 0 },
   midden: { stand: 'midden', dpr: 1.25, aa: true, sch0: 1024, sch1: 1024, zacht: 0, lod: 1, boomNabij: .8, mensen: 170, gras: .5, hdr: false, tex: 'laag', norm: 1, rook: 1, buitenbomen: .5 },
-  hoog: { stand: 'hoog', dpr: 2, aa: true, sch0: 2048, sch1: 2048, zacht: 1, lod: 1.9, boomNabij: 1.5, mensen: 420, gras: 1, hdr: false, tex: 'hoog', norm: 1, rook: 1, buitenbomen: 1 },
+  hoog: { stand: 'hoog', dpr: 2, aa: true, sch0: 2048, sch1: 2048, zacht: 1, lod: 1.9, boomNabij: 1.5, mensen: 420, gras: 1, hdr: true, tex: 'hoog', norm: 1, rook: 1, buitenbomen: 1 },
 };
 const kl = (r: number, g: number, b: number) => new THREE.Color(r, g, b);
 interface Licht { zon: THREE.Color; hemel: THREE.Color; grond: THREE.Color; nevel: THREE.Color; gloed: THREE.Color; top: THREE.Color; dicht: number; bel: number }

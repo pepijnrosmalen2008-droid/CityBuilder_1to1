@@ -42,6 +42,8 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 - Gescande foto's van echte materialen in gecomprimeerde textuurreeksen (KTX2), in twee maten.
 - Eigen modellen met ingebakken schaduw en drie detailniveaus, getekend als instanties: alle huizen van één soort zijn één tekenopdracht.
 - Bomen dichtbij als model, verder weg als opname uit 64 richtingen; veraf staan er minder en bredere bomen, zodat het bos even dicht oogt.
+- Mensen zijn echte figuren met gezicht, handen, plooien en gewrichten: man, vrouw, kind, monnik, soldaat, edelman en edelvrouw (`bak/mensen.ts`). Hoofddeksel, haar, baard, kleding, huidskleur en wat iemand draagt volgen uit het zaad; één model geeft zo honderden verschillende mensen in dezelfde tekenopdracht.
+- Op Hoog komt daar gloed bij rond zon, ramen, vuur en schittering op het water, plus zachte schaduw in hoeken (`src/render/effect.ts`). Laag en Midden tekenen rechtstreeks en betalen daar niets voor.
 - Lage gouden zon, blauwe nevel, wolkenschaduw, zachte schaduwen, seizoenen en nacht met verlichte ramen.
 
 ## Prestatiebudget
@@ -52,6 +54,6 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 | Hoog | losse videokaart, nieuwe Mac | tot 1,5 miljoen | tot 250 |
 
 `node scripts/meet.mjs "stand=midden&vast&speel"` meet dit per camerastand. Verdere maatregelen:
-- De scherpte daalt vanzelf tot 60% als beelden te lang duren en komt terug als er ruimte is. Blijft het traag, dan gaat het detail omlaag en daarna de stand.
+- De scherpte daalt vanzelf tot 60% als beelden te lang duren en komt terug als er ruimte is. Blijft het traag, dan vervalt op Hoog eerst de hoekschaduw, dan gaat het detail omlaag en daarna de stand.
 - Bij een stilstaande camera gaan er geen lijsten naar de videokaart; schaduwkaarten worden alleen vernieuwd als het nodig is, nooit twee in één beeld.
 - De simulatie van een stad met 30.000 inwoners kost ongeveer 1 ms per tel, dus 10 ms per seconde op normale snelheid.

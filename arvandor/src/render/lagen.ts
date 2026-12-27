@@ -22,7 +22,9 @@ export const STOF = {
   creme: 40, donkerhout: 41, hout: 42, lichthout: 43, nacht: 44, leiblauw: 45, vuur: 46, vlam: 47,
 } as const;
 /** Bewegende onderdelen in de shader. */
-export const DEEL = { vast: 0, wiek: 1, doek: 2, beenL: 3, beenR: 4, armL: 5, armR: 6, hoofd: 7 } as const;
+export const DEEL = { vast: 0, wiek: 1, doek: 2, beenL: 3, beenR: 4, armL: 5, armR: 6,
+  // Vanaf hier mensen: knieën en ellebogen buigen, het lijf draait mee, de rok volgt de benen (zie `beweeg` in bieb.ts).
+  lijf: 9, beenLm: 10, beenRm: 11, armLm: 12, armRm: 13, handL: 14, handR: 15, hoofd: 16, rok: 17, mantel: 18 } as const;
 
 export interface NivInfo { is: number; ic: number }
 export interface ModelInfo { niv: NivInfo[]; r: number; h: number; b: number; d: number; y0: number }

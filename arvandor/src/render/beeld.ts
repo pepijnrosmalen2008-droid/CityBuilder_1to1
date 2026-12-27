@@ -4,6 +4,7 @@ import { Straat } from '../simulatie/straat';
 import { Bieb, Emmers, bouwMaterialen } from './bieb';
 import { Bomen } from './bomen';
 import { Deklaag } from './dek';
+import { Effect } from './effect';
 import { Kern, Kwaliteit, STANDEN_K, Stand } from './kern';
 import { Leven } from './leven';
 import { Lucht } from './lucht';
@@ -14,12 +15,12 @@ import { Water } from './water';
 
 /** Het hele beeld: laadt wat nodig is, houdt alles gelijk met de wereld en tekent één frame. */
 export class Beeld {
-  k!: Kern; tex!: Texturen; bieb!: Bieb; terrein!: Terrein; water!: Water; lucht!: Lucht; stad!: Stad; bomen!: Bomen; dek!: Deklaag; leven!: Leven; straat!: Straat; wereld!: Wereld; kijk = new THREE.Vector3(); afstand = 600; hoofd!: Emmers; sch0!: Emmers; sch1!: Emmers; mats!: ReturnType<typeof bouwMaterialen>; r: THREE.WebGLRenderer; private laatste = new THREE.Matrix4(); private versies = ''; tijd = 0; schaal = 1; extra: ((dt: number, fr: THREE.Frustum) => void)[] = []; schaduwExtra: ((E: Emmers) => void)[] = []; altijdMiddag = true; stats = { ms: 0, opdrachten: 0, driehoeken: 0, bomen: 0 }; private frustum = new THREE.Frustum(); private schKlaar = false; hdr: { teken(k: Kern): void; maat(b: number, h: number): void } | null = null;
+  k!: Kern; tex!: Texturen; bieb!: Bieb; terrein!: Terrein; water!: Water; lucht!: Lucht; stad!: Stad; bomen!: Bomen; dek!: Deklaag; leven!: Leven; straat!: Straat; wereld!: Wereld; kijk = new THREE.Vector3(); afstand = 600; hoofd!: Emmers; sch0!: Emmers; sch1!: Emmers; mats!: ReturnType<typeof bouwMaterialen>; r: THREE.WebGLRenderer; private laatste = new THREE.Matrix4(); private versies = ''; tijd = 0; schaal = 1; extra: ((dt: number, fr: THREE.Frustum) => void)[] = []; schaduwExtra: ((E: Emmers) => void)[] = []; altijdMiddag = true; stats = { ms: 0, opdrachten: 0, driehoeken: 0, bomen: 0 }; private frustum = new THREE.Frustum(); private schKlaar = false; hdr: Effect | null = null;
   constructor(readonly doek: HTMLCanvasElement, readonly basis: string, public q: Kwaliteit) {
-    this.r = new THREE.WebGLRenderer({ canvas: doek, antialias: q.aa && !q.hdr, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.toneMapping = THREE.NoToneMapping; this.r.autoClear = false; this.r.info.autoReset = false; this.r.sortObjects = true;
+    if (q.hdr && !Effect.kan()) q.hdr = false; this.r = new THREE.WebGLRenderer({ canvas: doek, antialias: q.aa && !q.hdr, alpha: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false }); this.r.outputColorSpace = THREE.LinearSRGBColorSpace; this.r.toneMapping = THREE.NoToneMapping; this.r.autoClear = false; this.r.info.autoReset = false; this.r.sortObjects = true;
   }
   /** Laadt texturen en modellen (los van de wereld). */
-  async laad(voortgang: (f: number) => void) { this.tex = new Texturen(this.r, this.basis); this.k = new Kern(this.r, this.q, this.tex.ruis); const [b] = await Promise.all([Bieb.laad(this.basis), this.tex.laad('laag', voortgang)]); this.bieb = b; }
+  async laad(voortgang: (f: number) => void) { this.tex = new Texturen(this.r, this.basis); this.k = new Kern(this.r, this.q, this.tex.ruis); if (this.q.hdr) this.hdr = new Effect(this.k); const [b] = await Promise.all([Bieb.laad(this.basis), this.tex.laad('laag', voortgang)]); this.bieb = b; }
   /** Geeft het geheugen van de vorige wereld terug. */
   private ruim() { const mats = new Set<THREE.Material>(); for (const s of [this.k.scene, ...this.k.sch]) { s.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; this.bieb.los(m.geometry); for (const q of Array.isArray(m.material) ? m.material : [m.material]) mats.add(q); }); s.clear(); } for (const m of mats) { for (const u of Object.values((m as THREE.RawShaderMaterial).uniforms ?? {})) if ((u.value as THREE.DataTexture)?.isDataTexture) (u.value as THREE.DataTexture).dispose(); m.dispose(); } }
   /** Bouwt de scène voor een wereld. */

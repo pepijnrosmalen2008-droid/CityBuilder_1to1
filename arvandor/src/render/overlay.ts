@@ -7,7 +7,14 @@ import { PREC } from './shaders';
 /** Doorzichtige tekeningen op het land: kavels, voorbeelden, bereik en infokaarten. */
 export class Overlay {
   private p: number[] = []; private c: number[] = []; private i: number[] = []; readonly mesh: THREE.Mesh; private k: Kaart;
-  constructor(k: Kern, kaart: Kaart, orde = 70, lift = .22) { this.k = kaart; const m = k.mat({ vs: PREC + `in vec3 position; in vec4 kl; uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uOog; out vec4 vK; void main() { vec3 p = position; p.y += ${lift.toFixed(2)} + distance(p, uOog) * .004; vK = kl; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, fs: PREC + 'in vec4 vK; out vec4 uit; void main() { uit = vK; }', blend: true, kant: THREE.DoubleSide }); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = orde; this.mesh.visible = false; k.scene.add(this.mesh); }
+  constructor(k: Kern, kaart: Kaart, orde = 70, lift = .22) { this.k = kaart; const m = k.mat({ vs: PREC + `in vec3 position; in vec4 kl; uniform mat4 viewMatrix, projectionMatrix; uniform vec3 uOog; out vec4 vK; void main() { vec3 p = position; p.y += ${lift.toFixed(2)} + distance(p, uOog) * .004; vK = kl; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }`, fs: PREC + /* glsl */`in vec4 vK; out vec4 uit; uniform vec4 uMist;
+#if HDR == 1
+// De kleuren zijn schermkleuren; reken ze terug naar licht, zodat ze na belichting en kleuring hetzelfde ogen.
+vec3 terug(vec3 c) { vec3 y = min(pow(c, vec3(2.2)), vec3(.96)), a = 2.51 - 2.43 * y, b = .03 - .59 * y; vec3 k = (-b + sqrt(b * b + 4. * a * .14 * y)) / (2. * a) / (.72 * uMist.w); return k / (1. + max(k.r, max(k.g, k.b))); }
+#else
+vec3 terug(vec3 c) { return c; }
+#endif
+void main() { uit = vec4(terug(vK.rgb), vK.a); }`, blend: true, kant: THREE.DoubleSide }); this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); this.mesh.frustumCulled = false; this.mesh.renderOrder = orde; this.mesh.visible = false; k.scene.add(this.mesh); }
   begin() { this.p.length = this.c.length = this.i.length = 0; }
   private punt(x: number, z: number, k: number[], a = 1) { this.p.push(x, Math.max(this.k.hoogte(x, z), .15), z); this.c.push(k[0], k[1], k[2], k[3] * a); return this.p.length / 3 - 1; }
   /** Gedraaide rechthoek die de grond volgt. */

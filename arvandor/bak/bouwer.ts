@@ -75,7 +75,7 @@ export class Bouwer {
     const as = nrm(min(b, a)), L = len(min(b, a)), m = MAAT[laag]; let u: V = Math.abs(as[1]) > .95 ? [1, 0, 0] : [0, 1, 0]; const s = nrm(kruis(as, u)); u = kruis(s, as);
     const h = dik / 2, k = (o.dik2 ?? dik) / 2, r = this.rnd();
     const P = (q: V, x: number, y: number): V => plus(q, plus(maal(s, x * h), maal(u, y * k)));
-    const zijde = (x0: number, y0: number, x1: number, y1: number, i: number) => { const w = i * .23 + r; this.vier(P(a, x0, y0), P(a, x1, y1), P(b, x1, y1), P(b, x0, y0), laag, { ...o, uv: [[w, 0], [w + dik / m, 0], [w + dik / m, L / m / 1.6], [w, L / m / 1.6]] }); };
+    const zijde = (x0: number, y0: number, x1: number, y1: number, i: number) => { const w = i * .23 + r; this.vier(P(a, x0, y0), P(a, x1, y1), P(b, x1, y1), P(b, x0, y0), laag, laag === 'stof' && o.uv ? o : { ...o, uv: [[w, 0], [w + dik / m, 0], [w + dik / m, L / m / 1.6], [w, L / m / 1.6]] }); };
     zijde(-1, -1, 1, -1, 0); zijde(1, -1, 1, 1, 1); zijde(1, 1, -1, 1, 2); zijde(-1, 1, -1, -1, 3);
     if (o.kop !== false) { this.vier(P(b, -1, -1), P(b, 1, -1), P(b, 1, 1), P(b, -1, 1), laag, o); this.vier(P(a, 1, -1), P(a, -1, -1), P(a, -1, 1), P(a, 1, 1), laag, o); }
   }
@@ -216,13 +216,13 @@ class BVH {
   }
 }
 const RICHT: V[] = Array.from({ length: 40 }, (_, i) => { const y = Math.sqrt((i + .5) / 40), r = Math.sqrt(1 - y * y), a = i * 2.399963; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
-export function occlusie(doel: Bouwer, bron: Bouwer, bereik: number, grond = true): Float32Array {
+export function occlusie(doel: Bouwer, bron: { p: number[]; idx: number[] }, bereik: number, grond = true, los = .05, fijn = 40): Float32Array {
   const bvh = new BVH(bron.p, bron.idx), nv = doel.p.length / 3, uit = new Float32Array(nv), cache = new Map<string, number>();
   for (let i = 0; i < nv; i++) {
     if (doel.aoVast[i] >= 0) { uit[i] = doel.aoVast[i]; continue; }
     const p: V = [doel.p[i * 3], doel.p[i * 3 + 1], doel.p[i * 3 + 2]], n: V = [doel.n[i * 3], doel.n[i * 3 + 1], doel.n[i * 3 + 2]];
-    const s = [...p, ...n].map(x => Math.round(x * 40)).join(); const c = cache.get(s); if (c !== undefined) { uit[i] = c; continue; }
-    const t: V = nrm(Math.abs(n[1]) < .9 ? kruis([0, 1, 0], n) : kruis([1, 0, 0], n)), b = kruis(n, t); const o = plus(p, maal(n, .05)); let som = 0;
+    const s = [...p, ...n].map(x => Math.round(x * fijn)).join(); const c = cache.get(s); if (c !== undefined) { uit[i] = c; continue; }
+    const t: V = nrm(Math.abs(n[1]) < .9 ? kruis([0, 1, 0], n) : kruis([1, 0, 0], n)), b = kruis(n, t); const o = plus(p, maal(n, los)); let som = 0;
     for (const q of RICHT) { const d: V = [t[0] * q[0] + n[0] * q[1] + b[0] * q[2], t[1] * q[0] + n[1] * q[1] + b[1] * q[2], t[2] * q[0] + n[2] * q[1] + b[2] * q[2]]; let h = bvh.straal(o, d, bereik); if (grond && d[1] < -.02 && o[1] > 0) h = Math.min(h, Math.max(.6, -o[1] / d[1] * 1.8)); const x = Math.min(1, h / bereik); som += Math.pow(x, .7); }
     uit[i] = Math.min(1, .12 + .92 * som / RICHT.length); cache.set(s, uit[i]);
   }

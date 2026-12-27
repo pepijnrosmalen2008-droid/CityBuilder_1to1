@@ -3,8 +3,8 @@ import { DEEL, Laag, MAAT } from '../src/render/lagen';
 
 type Maker = (b: Bouwer) => void;
 /** Modellen: naam → [maker, bereik van de occlusie in m, zaad]. +z = straatkant, oorsprong = midden van het grondvlak. */
-export const MODELLEN: Record<string, { f: Maker; bereik?: number; grond?: boolean; niv?: number }> = {};
-export const M = (naam: string, f: Maker, o: { bereik?: number; grond?: boolean; niv?: number } = {}) => { MODELLEN[naam] = { f, ...o }; };
+export const MODELLEN: Record<string, { f: Maker; bereik?: number; grond?: boolean; niv?: number; mens?: boolean }> = {};
+export const M = (naam: string, f: Maker, o: { bereik?: number; grond?: boolean; niv?: number; mens?: boolean } = {}) => { MODELLEN[naam] = { f, ...o }; };
 
 // ─── Huizen ─────────────────────────────────────────────────────────────────────────────────
 interface Huis {

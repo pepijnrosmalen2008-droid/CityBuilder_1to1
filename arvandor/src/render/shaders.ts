@@ -22,7 +22,8 @@ vec3 stadslicht(vec3 w) { return uTijd.z < .02 ? vec3(0.) : vec3(1., .5, .17) * 
 
 export const LICHT_GLSL = /* glsl */`
 /** Wat vlak voor de camera hangt lost op, zodat je nooit tegen een dak aan kijkt. */
-bool inDeWeg(vec3 w) { float d = distance(w, uOog); return d < uZicht.w && w.y > uZicht.y + 2.5 && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) > smoothstep(uZicht.w * .62, uZicht.w, d); }
+float wijkGrens(vec3 w) { vec3 k = normalize(uZicht.xyz + vec3(0., 1., 0.) - uOog), v = w - uOog; return uZicht.w * mix(1., 1.75, smoothstep(22., 9., uZicht.w) * smoothstep(5.5, 2., length(v - k * dot(v, k)))); } // recht voor het kijkpunt wijkt meer
+bool inDeWeg(vec3 w) { float d = distance(w, uOog); if (d > uZicht.w * 1.75 || w.y < uZicht.y + 2.5) return false; float g = wijkGrens(w); return d < g && fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))) > smoothstep(g * .62, g, d); }
 float schLees(highp sampler2DShadow t, vec3 p, float tx) {
 #if SCHADUW_ZACHT == 1
   vec2 o = vec2(.75, .25) * tx; return (texture(t, vec3(p.xy + vec2(-o.x, -o.y), p.z)) + texture(t, vec3(p.xy + vec2(o.y, -o.x), p.z)) + texture(t, vec3(p.xy + vec2(o.x, o.y), p.z)) + texture(t, vec3(p.xy + vec2(-o.y, o.x), p.z))) * .25;
@@ -50,7 +51,7 @@ vec3 naarSrgb(vec3 c) { return mix(12.92 * c, 1.055 * pow(max(c, vec3(0.)), vec3
 // Toonwaarde en kleurzweem: warme lichten, koele schaduwen, lichte verzadiging.
 vec4 uitvoer(vec3 k) {
 #if HDR == 1
-  return vec4(min(k, vec3(60.)), 1.);
+  k = min(k, vec3(60.)); return vec4(k / (1. + max(k.r, max(k.g, k.b))), 1.); // samengedrukt; effect.ts vouwt het weer open
 #else
   k = aces(k * uMist.w); float l = dot(k, vec3(.2126, .7152, .0722)); k = mix(vec3(l), k, 1.09); k += (vec3(.012, .004, -.012) * smoothstep(.35, .9, l) + vec3(-.006, .0, .012) * (1. - smoothstep(0., .3, l))); return vec4(naarSrgb(clamp(k, 0., 1.)), 1.);
 #endif

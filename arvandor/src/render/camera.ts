@@ -12,7 +12,7 @@ export class StadCamera {
   private doelAfstand = 520;
   private toetsen = new Set<string>();
   private sleep: { knop: number; x: number; y: number } | null = null;
-  minAfstand = 9; maxAfstand = 1700;
+  minAfstand = 6; maxAfstand = 1700;
   /** Mag één vinger de kaart schuiven? (niet tijdens zones schilderen) */
   eenVingerPannen: () => boolean = () => true;
   /** Toetsen die het gereedschap nu zelf gebruikt (Move It: pijltjes, Q/E). */

@@ -1,7 +1,9 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Bouwer, occlusie } from './bouwer';
 import { MODELLEN } from './modellen';
 import './modellen2';
+import './mensen';
 import type { Bibliotheek, ModelInfo } from '../src/render/lagen';
 
 const f16 = (v: number) => { const s = v < 0 ? 0x8000 : 0; v = Math.abs(v); if (v < 6.1e-5) return s | Math.round(v / 5.96e-8); if (v > 65504) return s | 0x7bff; const e = Math.floor(Math.log2(v)); const m = Math.round((v / 2 ** e - 1) * 1024); return m === 1024 ? s | ((e + 16) << 10) : s | ((e + 15) << 10) | m; };
@@ -9,6 +11,8 @@ const f16 = (v: number) => { const s = v < 0 ? 0x8000 : 0; v = Math.abs(v); if (
  * Alle modellen in één bestand: positie int16 x4 (w = zwaaigewicht of draaihoogte), normaal int8 x3 + occlusie,
  * uv half-float x2, extra uint8 x4 (laag, bewegend deel, tint, gloed) = 20 bytes per hoekpunt. Index uint32.
  */
+/** Occlusie rekenen is het trage deel; ongewijzigde modellen komen uit de tussenopslag. */
+function bewaard(map: string, wat: unknown[], reken: () => Float32Array): Float32Array { const f = `${map}/${createHash('sha1').update(JSON.stringify(wat)).digest('hex')}.ao`; if (existsSync(f)) { const b = readFileSync(f); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); } const a = reken(); writeFileSync(f, new Uint8Array(a.buffer)); return a; }
 export async function pak(werk: string, uit: string) {
   const SCHAAL = 80, P: number[] = [], N: number[] = [], U: number[] = [], E: number[] = [], I: number[] = [], info: Record<string, ModelInfo> = {}; const t0 = Date.now(); const rap: string[] = [];
   const voeg = (naam: string, nivs: { p: number[]; n: number[]; uv: number[]; ex: number[]; w: number[]; ao: ArrayLike<number>; idx: number[]; flip: boolean }[]) => {
@@ -24,10 +28,12 @@ export async function pak(werk: string, uit: string) {
     });
     info[naam] = { niv, r: +r.toFixed(2), h: +h.toFixed(2), b: +b.toFixed(2), d: +d.toFixed(2), y0: +y0.toFixed(2) }; rap.push(`${naam} ${niv.map(q => q.ic / 3).join('/')}`);
   };
-  let zaad = 1;
+  let zaad = 1; const opslag = new URL('./ao', import.meta.url).pathname; mkdirSync(opslag, { recursive: true });
   for (const [naam, m] of Object.entries(MODELLEN)) {
     zaad++; const B = [0, 1, 2].map(n => { const b = new Bouwer(n, zaad); m.f(b); return b; });
-    voeg(naam, B.map(b => ({ p: b.p, n: b.n, uv: b.uv, ex: b.ex, w: b.w, ao: occlusie(b, B[0], m.bereik ?? 3, m.grond !== false), idx: b.idx, flip: true })));
+    // Mensen: wisselende spullen werpen geen ingebakken schaduw, want ze zijn er niet altijd.
+    const vast = (b: Bouwer) => ({ p: b.p, idx: b.idx.filter((_, i, a) => b.ex[a[i - i % 3] * 4 + 3] === 0) });
+    voeg(naam, B.map(b => { const bron = m.mens ? vast(b) : B[0]; return { p: b.p, n: b.n, uv: b.uv, ex: b.ex, w: b.w, ao: bewaard(opslag, ['v1', b.p, b.n, b.aoVast, bron.p, bron.idx, m.bereik, m.grond, m.mens], () => occlusie(b, bron, m.bereik ?? 3, m.grond !== false, m.mens ? .012 : .05, m.mens ? 160 : 40)), idx: b.idx, flip: true }; }));
   }
   const bomen: Record<string, unknown> = {};
   for (const naam of ['eik', 'linde', 'wilg', 'spar', 'den']) {
