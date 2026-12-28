@@ -103,6 +103,22 @@ uniform mediump sampler2DArray uKl; uniform mediump sampler2DArray uNo;
 vec3 leesN(vec4 t) { vec3 n; n.xy = vec2(t.g, t.a) * 2. - 1.; n.z = sqrt(max(.05, 1. - dot(n.xy, n.xy))); return n; }
 `;
 
+/** Afwisseling in de ondergrond die zich nergens herhaalt. uMacro ligt één keer over het hele rijk; de fijne ruis komt uit twee gedraaide lagen met maten die nooit op elkaar uitkomen. */
+export const MACRO_BREED = 40960;
+export const RUIS_GLSL = /* glsl */`
+uniform sampler2D uMacro;
+/** r droog, g licht, b tint, a waar sneeuw het langst blijft liggen. */
+vec4 macro(vec2 p) { return texture(uMacro, p / ${MACRO_BREED.toFixed(1)} + .5); }
+vec4 macroL(vec2 p) { return textureLod(uMacro, p / ${MACRO_BREED.toFixed(1)} + .5, 0.); }
+const mat2 Ra = mat2(.8480, .5299, -.5299, .8480), Rb = mat2(.4540, -.8910, .8910, .4540);
+vec4 meng2(vec4 a, vec4 b) { return clamp((a + b - 1.) * .74 + .5, 0., 1.); }
+vec4 ruisA(vec2 p) { return meng2(texture(uRuis, Ra * p / 171.), texture(uRuis, Rb * p / 283. + .37)); }
+vec4 ruisB(vec2 p) { return meng2(texture(uRuis, Rb * p / 22.3 + .11), texture(uRuis, Ra * p / 38.9)); }
+float droogte(vec4 ma, vec4 r, vec4 r2) { return smoothstep(.3, .72, r.r * .42 + ma.r * .36 + r2.g * .22); }
+/** Hoeveel van de grond onder de sneeuw ligt (0-1). Hellingen op het zuiden en lage, open grond komen het eerst bloot; elke plek op zijn eigen moment. */
+float sneeuwdek(vec4 ma, float grof, float fijn, vec3 n, float y, float bos) { float blijft = (ma.a - .5) * .62 + (grof - .5) * .42 + (fijn - .5) * .34 - n.z * .75 + smoothstep(24., 170., y) * .34 + bos * .1; return smoothstep(-.13, .15, uSeizoen.x * 1.9 - .92 + blijft * (1. - smoothstep(.82, 1., uSeizoen.x) * .75)) * smoothstep(0., .1, uSeizoen.x) * smoothstep(.42, .68, n.y + (fijn - .5) * .16); }
+`;
+
 /** Rechtstreekse zon + hemel + eenvoudige glans. */
 export const SHADE_GLSL = /* glsl */`
 #ifdef ULTRA

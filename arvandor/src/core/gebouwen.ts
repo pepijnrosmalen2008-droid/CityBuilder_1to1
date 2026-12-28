@@ -83,10 +83,10 @@ export const STANDEN = [
 export type Bestemming = 'vrij' | 'wonen' | 'ambacht';
 export const AMBACHTEN: GebouwType[] = ['bakkerij', 'smidse', 'weverij', 'brouwerij', 'timmerwerf'];
 
-export type Staat = 'bouw' | 'klaar' | 'brand' | 'leeg';
+export type Staat = 'bouw' | 'klaar' | 'brand' | 'leeg' | /** De vijand heeft de provincie: het ligt stil. */ 'bezet';
 export interface Gebouw {
   id: number; type: GebouwType; x: number; z: number; y: number; rot: number; model: string; schuur: string | null;
-  stand: number; staat: Staat; voortgang: number; kavel: number; knoop: number; jaar: number;
+  stand: number; staat: Staat; voortgang: number; kavel: number; knoop: number; /** Ligt aan een rijksweg of een straat van een stadje. */ langs?: boolean; jaar: number;
   bewoners: number; werkers: number; /** 0-1: hoe goed draait het (werkers, aanvoer, ligging). */ rendement: number;
   waarde: number; tevreden: number; conditie: number; vuur: number; dek: number; /** Bitmasker van dekkingen. */
   plek: number; aanvoer: number; akkers: { x: number; z: number; rot: number; b: number; d: number; gewas: number }[] | null; leegMnd: number;

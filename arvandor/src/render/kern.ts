@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep } from '../core/math';
 import { MAAT } from '../core/kaart';
+import { MACRO_BREED } from './shaders';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // RENDERKERN: gedeelde uniforms, licht per uur en seizoen, schaduwkaarten, kwaliteitsstand
@@ -26,6 +27,17 @@ const SFEER: [number, Licht][] = [
   [60, { zon: kl(4.5, 3.95, 3.1), hemel: kl(.42, .57, .82), grond: kl(.21, .19, .14), nevel: kl(.56, .71, .88), gloed: kl(1.1, 1.08, 1), top: kl(.12, .3, .68), dicht: .8, bel: .88 }],
 ];
 
+/** De macrokaart: vier lagen brede ruis over het hele rijk, één keer door de videokaart uitgerekend. Zonder herhaling, dus van hoog in de lucht is er geen patroon te zien. */
+function maakMacro(r: THREE.WebGLRenderer, n: number): THREE.Texture {
+  const t = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.MirroredRepeatWrapping, wrapT: THREE.MirroredRepeatWrapping }), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, vertexShader: 'in vec3 position; out vec2 v; void main() { v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: /* glsl */`precision highp float; precision highp int; in vec2 v; out vec4 uit;
+float h(ivec2 p, int s) { uint x = uint(p.x + 4096) * 374761393u + uint(p.y + 4096) * 668265263u + uint(s) * 1274126177u; x = (x ^ (x >> 13)) * 1274126177u; x ^= x >> 16; return float(x & 0xffffu) / 65535.; }
+float ruis(vec2 p, int s) { vec2 i = floor(p), f = p - i, u = f * f * f * (f * (f * 6. - 15.) + 10.); ivec2 q = ivec2(i); return mix(mix(h(q, s), h(q + ivec2(1, 0), s), u.x), mix(h(q + ivec2(0, 1), s), h(q + ivec2(1, 1), s), u.x), u.y); }
+float laag(vec2 p, float m, int s) { float a = .5, t = 0., som = 0.; mat2 d = mat2(.8, .6, -.6, .8); p /= m; for (int i = 0; i < 6; i++) { t += a * ruis(p, s + i * 31); som += a; a *= .62; p = d * p * 2.07 + 17.3; } return clamp((t / som - .5) * 1.9 + .5, 0., 1.); }
+void main() { vec2 p = (v - .5) * ${MACRO_BREED.toFixed(1)}; vec2 b = vec2(laag(p, 1700., 900), laag(p, 1700., 950)) * 900.; uit = vec4(laag(p + b, 2300., 1), laag(p - b, 1500., 200), laag(p + b.yx, 3100., 400), laag(p, 1100., 600)); }` });
+  const sc = new THREE.Scene(), q = new THREE.Mesh(g, m); q.frustumCulled = false; sc.add(q); const o = r.getRenderTarget(); r.setRenderTarget(t); r.render(sc, new THREE.Camera()); r.setRenderTarget(o); g.dispose(); m.dispose(); return t.texture;
+}
+
 export class Kern {
   /** Hoe hoog de camera boven het gewone uitzicht hangt; van daar kijk je door dunnere nevel. */ ver = 0;
   readonly scene = new THREE.Scene(); readonly sch = [new THREE.Scene(), new THREE.Scene()]; readonly cam = new THREE.PerspectiveCamera(42, 1, .5, 14000);
@@ -33,7 +45,7 @@ export class Kern {
   private rt: (THREE.WebGLRenderTarget | null)[] = [null, null]; private lc = [new THREE.OrthographicCamera(), new THREE.OrthographicCamera()]; schVuil = [true, true]; private schMid = [new THREE.Vector3(1e9, 0, 0), new THREE.Vector3(1e9, 0, 0)]; private schZon = [new THREE.Vector3(), new THREE.Vector3()]; private schR = [0, 0]; readonly licht: THREE.DataTexture; readonly lichtN = 256;
   constructor(readonly r: THREE.WebGLRenderer, public q: Kwaliteit, ruis: THREE.Texture) {
     this.licht = new THREE.DataTexture(new Uint8Array(this.lichtN * this.lichtN), this.lichtN, this.lichtN, THREE.RedFormat); this.licht.minFilter = this.licht.magFilter = THREE.LinearFilter; this.licht.needsUpdate = true;
-    this.U = { uZon: { value: new THREE.Vector3(.5, .5, .5) }, uZonKl: { value: new THREE.Color() }, uHemel: { value: new THREE.Color() }, uGrond: { value: new THREE.Color() }, uNevel: { value: new THREE.Color() }, uGloed: { value: new THREE.Color() }, uTop: { value: this.top }, uOog: { value: new THREE.Vector3() }, uMist: { value: new THREE.Vector4(.0002, .002, .5, 1) }, uSeizoen: { value: new THREE.Vector4() }, uTijd: { value: new THREE.Vector4(0, 1, 0, .4) }, uZicht: { value: new THREE.Vector4(0, -1e4, 0, 0) }, uWolk: { value: null }, uAzi: { value: 0 }, uDiepte0: { value: null }, uDiepte1: { value: null }, uBlok0: { value: null }, uBlok1: { value: null }, uSchB: { value: new THREE.Vector4(1, 1, 1, 1) }, uSch0: { value: new THREE.Matrix4() }, uSch1: { value: new THREE.Matrix4() }, uSchP: { value: new THREE.Vector4(.2, 1, 1, .001) }, uSchM: { value: new THREE.Vector4() }, uRuis: { value: ruis }, uLicht: { value: this.licht }, uKaart: { value: MAAT } };
+    this.U = { uZon: { value: new THREE.Vector3(.5, .5, .5) }, uZonKl: { value: new THREE.Color() }, uHemel: { value: new THREE.Color() }, uGrond: { value: new THREE.Color() }, uNevel: { value: new THREE.Color() }, uGloed: { value: new THREE.Color() }, uTop: { value: this.top }, uOog: { value: new THREE.Vector3() }, uMist: { value: new THREE.Vector4(.0002, .002, .5, 1) }, uSeizoen: { value: new THREE.Vector4() }, uTijd: { value: new THREE.Vector4(0, 1, 0, .4) }, uZicht: { value: new THREE.Vector4(0, -1e4, 0, 0) }, uWolk: { value: null }, uAzi: { value: 0 }, uDiepte0: { value: null }, uDiepte1: { value: null }, uBlok0: { value: null }, uBlok1: { value: null }, uSchB: { value: new THREE.Vector4(1, 1, 1, 1) }, uSch0: { value: new THREE.Matrix4() }, uSch1: { value: new THREE.Matrix4() }, uSchP: { value: new THREE.Vector4(.2, 1, 1, .001) }, uSchM: { value: new THREE.Vector4() }, uRuis: { value: ruis }, uMacro: { value: maakMacro(r, q.stand === 'laag' ? 512 : 1024) }, uLicht: { value: this.licht }, uKaart: { value: MAAT } };
     this.maakSchaduw();
   }
   /** Materiaal met de gedeelde uniforms. */
@@ -60,4 +72,9 @@ export class Kern {
   /** Leeg is oneindig ver: wit in de kleur (daar staat op Ultra ook de diepte in). */
   private wit(f: () => void) { const k = this.r.getClearColor(new THREE.Color()), a = this.r.getClearAlpha(); this.r.setClearColor(0xffffff, 1); f(); this.r.setClearColor(k, a); }
   schaduwCam(i: 0 | 1) { return { mid: this.schMid[i], r: this.schR[i] * 1.15 }; }
+}
+/** Zet alleen het gewijzigde stuk van een paar texturen op de videokaart. */
+export function naarGpu(R: THREE.WebGLRenderer, lijst: [THREE.DataTexture, Float32Array | Uint8Array][], rij: number, i0: number, j0: number, w: number, h: number) {
+  const gl = R.getContext() as WebGL2RenderingContext, P = (R as unknown as { properties: { get(t: THREE.Texture): { __webglTexture?: WebGLTexture } } }).properties; if (lijst.some(([t]) => !P.get(t).__webglTexture)) { for (const [t] of lijst) t.needsUpdate = true; return; }
+  for (const [t, d] of lijst) { const fl = d instanceof Float32Array; R.state.activeTexture(gl.TEXTURE0); R.state.bindTexture(gl.TEXTURE_2D, P.get(t).__webglTexture!); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, rij); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, i0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, j0); gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, w, h, fl ? gl.RED : gl.RGBA, fl ? gl.FLOAT : gl.UNSIGNED_BYTE, d as never); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); if (!fl) gl.generateMipmap(gl.TEXTURE_2D); }
 }

@@ -7,7 +7,7 @@ import { WEGEN } from '../core/wegen';
 import type { Wereld } from '../simulatie/wereld';
 import { Kern } from './kern';
 import { laagNr, MAAT as TM } from './lagen';
-import { LAGEN_GLSL, LICHT_GLSL, PREC, SHADE_GLSL, UNIFORMS_GLSL } from './shaders';
+import { LAGEN_GLSL, LICHT_GLSL, PREC, RUIS_GLSL, SHADE_GLSL, UNIFORMS_GLSL } from './shaders';
 import type { Texturen } from './texturen';
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -16,10 +16,10 @@ import type { Texturen } from './texturen';
 // ════════════════════════════════════════════════════════════════════════════════════
 
 const VS = PREC + UNIFORMS_GLSL + /* glsl */`in vec3 position; in vec4 e; uniform mat4 viewMatrix, projectionMatrix; out vec3 vW; out vec3 vE; flat out float vL; void main() { vW = position; float d = distance(position, uOog); vW.y += min(d * .0035, 2.5); vE = e.yzw; vL = e.x; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
-const FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + /* glsl */`
+const FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + RUIS_GLSL + /* glsl */`
 uniform mediump sampler2D uInfo; uniform vec4 uVeld; in vec3 vW; in vec3 vE; flat in float vL; out vec4 uit;
 void main() {
-  vec2 uv = (vW.xz - uVeld.xy) * uVeld.zw; vec4 i = texture(uInfo, uv), r = texture(uRuis, vW.xz / 17.), r3 = texture(uRuis, vW.xz / 140.); vec3 n; n.xz = i.rg * 2. - 1.; n.y = sqrt(max(.04, 1. - dot(n.xz, n.xz))); float ao = i.a, soort = vL, dw = vE.y, alf, ruw = .9; vec3 k, ng = n;
+  vec2 uv = (vW.xz - uVeld.xy) * uVeld.zw; vec4 i = texture(uInfo, uv), ma = macro(vW.xz), r = meng2(texture(uRuis, Rb * vW.xz / 17.), texture(uRuis, Ra * vW.xz / 29.3 + .2)), r3 = ruisA(vW.xz); vec3 n; n.xz = i.rg * 2. - 1.; n.y = sqrt(max(.04, 1. - dot(n.xz, n.xz))); float ao = i.a, soort = vL, dw = vE.y, alf, ruw = .9; vec3 k, ng = n;
   vec2 wU = vW.xz;
 #ifdef ULTRA
   /* Reliëf: bolle keien met diepe voegen, kiezels en wagensporen in zand. */ float bol = .7; if (soort < 2.5) { float dO = distance(vW, uOog), lm = soort > 1.5 ? ${TM.kassei.toFixed(2)} : ${TM.grind.toFixed(2)}, ll = soort > 1.5 ? ${laagNr('kassei')}.0 : soort > .5 ? ${laagNr('grind')}.0 : ${laagNr('aarde')}.0; if (dO < 70.) { vec3 V = normalize(uOog - vW); vec2 s = V.xz / max(V.y, .25) * .05 * smoothstep(70., 35., dO); float mp = clamp(log2(max(length(dFdx(vW.xz)), length(dFdy(vW.xz))) / lm * 1024.), 0., 6.), h = 1., H = 0.; for (int i = 0; i < 8; i++) { H = smoothstep(.12, .6, textureLod(uKl, vec3(wU / lm, ll), mp).g); if (h <= H) break; h -= .125; wU -= s * .125; } bol = mix(.7, H, smoothstep(70., 35., dO)); } }
@@ -31,7 +31,7 @@ void main() {
   } else { // akkers: 3 graan, 4 groen, 5 braak, 6 gerst
     float g = soort - 3., jt = uSeizoen.z; vec2 a2 = vec2(dw, vE.z); vec3 t = texture(uKl, vec3(a2 / ${TM.akker.toFixed(2)}, ${laagNr('akker')}.0)).rgb; vec3 bruin = t * t; float l = dot(bruin, vec3(.33)) / .07, rij = .5 + .5 * cos(dw * 5.1) * (1. - smoothstep(60., 420., distance(vW, uOog)) * .75); float groei = smoothstep(.14, .25, jt) * (1. - smoothstep(.66, .7, jt)), rijp = smoothstep(.32, .46, jt), stop = smoothstep(.66, .7, jt) * (1. - smoothstep(.86, .94, jt));
     vec3 groen = mix(vec3(.075, .115, .03), vec3(.12, .15, .045), r.b), goud = mix(vec3(.38, .25, .085), vec3(.47, .33, .13), r.b), gewas = g < .5 ? mix(groen, goud, rijp) : g < 1.5 ? mix(groen, groen * vec3(1.1, 1.05, .8), rijp) : g < 2.5 ? bruin : mix(groen * 1.1, goud * vec3(1.08, 1.06, 1.2), rijp); k = mix(bruin, gewas * mix(.62, 1.08, rij * .7 + l * .15), g > 1.5 && g < 2.5 ? 0. : groei * .93); k = mix(k, vec3(.26, .19, .09) * mix(.7, 1.1, rij) * (.6 + l * .25), g > 1.5 && g < 2.5 ? 0. : stop * .8); k *= mix(.8, 1.15, r3.r); alf = smoothstep(0., .1, vE.x - (r.r - .3) * .12); }
-  if (uSeizoen.x > .01) { float s = smoothstep(.3, .62, uSeizoen.x + (r.r - .5) * .5 - (soort < 2.5 ? exp(-pow((abs(dw) - .34) * 5., 2.)) * .3 + .12 : 0.)); k = mix(k, vec3(.72, .77, .85), s * .9); }
+  if (uSeizoen.x > .01) { float s = sneeuwdek(ma, r3.g, r.r - (soort < 2.5 ? exp(-pow((abs(dw) - .34) * 5., 2.)) * .9 + .3 : 0.), ng, vW.y, 0.); k = mix(k, vec3(.72, .77, .85), s * .9); }
 #if NORMAAL == 1
   if (soort > 1.5 && soort < 2.5) { vec3 tn = leesN(texture(uNo, vec3(wU / ${TM.kassei.toFixed(2)}, ${laagNr('kassei')}.0))); n = normalize(vec3(n.x + tn.x * .8, n.y, n.z + tn.y * .8)); }
 #endif
@@ -49,12 +49,14 @@ const vul = (D: Deel, o: number) => { const n = (D.p.length / 3 - o) / 4 - 1; fo
 export class Deklaag {
   mat: THREE.RawShaderMaterial; private mesh = new Map<string, THREE.Mesh>(); private vs = -1; private av = -1;
   constructor(private k: Kern, t: Texturen, info: THREE.IUniform, private w: Wereld | null, veld: THREE.Vector4, mat?: THREE.RawShaderMaterial) { this.mat = mat ?? k.mat({ vs: VS, fs: FS, blend: true, offset: -2, u: { uInfo: info, uVeld: { value: veld }, uKl: { value: t.kleur }, uNo: { value: t.norm } } }); }
+  /** Materiaal voor wat er buiten het speelveld ligt. */ buiten: THREE.RawShaderMaterial | null = null;
+  /** De grond eronder is verlegd: alles opnieuw leggen. */ opnieuw() { this.vs = this.av = -1; }
   /** Alles uit beeld halen en opruimen. */
   weg() { for (const m of this.mesh.values()) { this.k.scene.remove(m); m.geometry.dispose(); } this.mesh.clear(); }
   toon(aan: boolean) { for (const m of this.mesh.values()) m.visible = aan; }
   mesh_(d: Deel, orde: number) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(d.p), 3)); g.setAttribute('e', new THREE.BufferAttribute(new Float32Array(d.e), 4)); g.setIndex(d.i); g.computeBoundingSphere(); const m = new THREE.Mesh(g, this.mat); m.renderOrder = orde; m.matrixAutoUpdate = false; this.k.scene.add(m); return m; }
   werkBij() { if (!this.w) return; if (this.vs !== this.w.net.versie) { this.vs = this.w.net.versie; this.wegen(); } if (this.av !== this.w.versie) { this.av = this.w.versie; this.akkers(); } }
-  private bouw(pre: string, delen: Map<number, Deel>, orde: number) { for (const [k, m] of this.mesh) if (k.startsWith(pre)) { this.k.scene.remove(m); m.geometry.dispose(); this.mesh.delete(k); } for (const [c, d] of delen) this.mesh.set(pre + c, this.mesh_(d, orde)); }
+  private bouw(pre: string, delen: Map<number, Deel>, orde: number) { for (const [k, m] of this.mesh) if (k.startsWith(pre)) { this.k.scene.remove(m); m.geometry.dispose(); this.mesh.delete(k); } for (const [c, d] of delen) { const m = this.mesh_(d, orde), x = Math.floor(c / 128) - 64, z = c % 128 - 64, R = 1536 / CEL; if (this.buiten && (x < -R || x >= R || z < -R || z >= R)) m.material = this.buiten; this.mesh.set(pre + c, m); } }
   private deel(M: Map<number, Deel>, x: number, z: number) { return deelBij(M, x, z); }
   private wegen() {
     const M = new Map<number, { p: number[]; e: number[]; i: number[] }>(), net = this.w!.net, K: Kaart = this.w!.kaart; const y = (x: number, z: number, d: number, brug: boolean) => brug ? d + .07 : Math.max(K.hoogte(x, z), .4) + .05;

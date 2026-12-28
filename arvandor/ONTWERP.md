@@ -20,6 +20,7 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 | Economie | Ketens (graan, meel, brood; wol, laken; ijzer, gereedschap), belasting, handel met onder- en bovengrens | `core/goederen`, `simulatie/wereld` |
 | Omgeving | Vier seizoenen, sneeuw, oogst, bosgroei, brand, ziekte | `simulatie/wereld`, `render` |
 | Rijk | Provincies, verdragen, huwelijken, techniek, tijdperken, hofkeuzes, doelen | `simulatie/rijk`, `simulatie/gebeurtenissen` |
+| Andere vorsten | Schatkist, bouwplannen, groeiende steden, eigen tijdperk | `simulatie/stadsbouw`, `simulatie/nederzetting` |
 | Oorlog | Opleiding, legers, vloten, belegering, blokkade, oorlogen tussen alle huizen, veldslagen | `core/eenheden`, `simulatie/oorlog`, `simulatie/slag` |
 
 **Je ziet waarom.** Tik op een huis en het noemt wat het mist ("geen waterput in de buurt", "markt te ver lopen") en waarom het niet doorgroeit. Kaartlagen tonen bereik, grondwaarde, tevredenheid en vruchtbaarheid.
@@ -58,18 +59,28 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 
 **Een getal, twee manieren.** De snelle uitslag (`berekenSlag`) en het slagveld gebruiken dezelfde eigenschappen. `node scripts/draai.mjs scripts/test/slag.ts counters` vergelijkt ze per koppel.
 
+**Bevelen in de gewone weergave.** Je stuurt legers en vloten overal in de wereld, op elke zoom, met `Oorlog.beveel` (types `plek`, `prov`, `jaag`, `bij`):
+- Klik of sleep een kader met shift om te kiezen, rechtsklik om te sturen: naar een plek, een stad, achter een vijandelijk leger aan of samen met een eigen leger. Bij de muis staat vooraf wat er gebeurt, met de kans op winst.
+- Op een telefoon kies je een leger in de balk onderaan of in het veld en tik je de grond aan. Tik je een vijand aan, dan vraagt een kaartje eerst om je bevel.
+- Staan blijven, naar huis, splitsen en samenvoegen staan als knoppen op het kaartje van het leger. Treffen twee vijanden elkaar buiten een stad, dan is het een slag in het open veld.
+- `scripts/test/bevel.ts` bewaakt de regels, `scripts/test/leger.mjs` speelt het met echte muis- en vingerbewegingen na (`npm test -- --scherm`).
+
 **Andere huizen** voeren ook onderling oorlog, sluiten vrede en varen met eigen vloten. `scripts/test/oorlog.ts <zaad> <maanden>` speelt dat zonder beeld na.
 
 ## Open wereld
 Het hele land van de landkaart bestaat ook in 3D. Je zoomt van je eigen straat uit tot heel het rijk, zonder laadscherm.
 - **Land** (`core/continent.ts`): hoogte, kust, rivieren, bos en akkers voor alle provincies, afgeleid van dezelfde landkaart (`core/landkaart.ts`). Ligt de stad daar aan zee, dan ligt ze dat ook in het spel. Het speelveld van 3 bij 3 km sluit naadloos aan.
-- **Steden** (`simulatie/nederzetting.ts`): elke provincie heeft een eigen stadje dat past bij haar vesting, van palissade tot stadsmuur. Ze worden gebouwd zodra je in de buurt komt en verbonden door rijkswegen (karrenpaden met bruggen).
+- **Steden** (`simulatie/nederzetting.ts`): elke provincie heeft een eigen stadje, verbonden door rijkswegen (karrenpaden met bruggen). Een stadje is een rijtje stappen (`Provincie.bouw`, een letter per stap: huis, straat, boerderij, kazerne, muur, burcht). Wie dezelfde stappen herhaalt krijgt precies hetzelfde stadje, dus alleen dat rijtje hoeft bewaard te worden.
+- **Vorsten bouwen zelf** (`simulatie/stadsbouw.ts`): elk huis int belasting en zet die om in bouwwerken, per stadje één tegelijk. Je ziet de steigers, de muur die rondgroeit en het bedrijf buiten de poort. Kazernes, schietbanen, stallen en werkplaatsen bepalen hoe groot hun leger mag worden, muren hoe sterk een stad staat. Een volgroeid huis gaat een eigen tijdperk in, hooguit één voor op dat van jou. Bij een beleg ligt het werk stil, na een verovering brandt een deel van de huizen af en bouwt de nieuwe heer verder. In je eigen provincies groeit het dorp vanzelf en bouw je de vesting op jouw kosten.
+- **Overal bouwen** (`core/lappen.ts`, `simulatie/buurland.ts`): alles waar jouw banier wappert is bouwgrond. Rond een bouwplaats komt een lap fijne grond van 768 m, zodat funderingen en akkers daar net zo netjes liggen als in de stad. Wat je in een provincie bouwt gaat mee als die van eigenaar wisselt.
 - **Legers en vloten** (`simulatie/veldtocht.ts`, `render/legers.ts`): ze kamperen bij een stad, liggen voor anker en trekken zichtbaar over de weg of over zee. Schuift een kamp op, dan loopt het leger erheen. Tik een leger aan en tik of klik rechts op een stad, streek of zee om het te sturen.
 - **Slagen** krijgen een `Toneel`: opstelling, richting en doel in het echte landschap. Een beleg speelt rond de muren van die stad, een landing op het strand van die provincie, een zeeslag bij de ankerplaats.
+- **Aansluitingen.** Rijkswegen beginnen waar een straat van de stad echt de rand van het speelveld raakt, ze volgen het land en worden erin uitgevlakt. `scripts/test/land.ts` bewaakt dat er geen sprong in de grond, geen los wegeinde en geen klif langs een pad is.
+- **Grond zonder patroon** (`render/shaders.ts`). Eén grote vlekkenkaart ligt over 41 km en herhaalt zich dus nergens in het rijk: droog, licht, tint en waar sneeuw blijft liggen. De fijne ruis komt uit twee gedraaide lagen met maten die nooit op elkaar uitkomen. Sneeuw smelt eerst op zuidhellingen en op lage, open grond, en elke plek doet dat op zijn eigen moment.
 - **Beeld** (`render/wijd.ts`): ver land gebruikt een grover raster en vlakke blokken voor huizen; pas dichtbij verschijnen de echte gebouwen.
 - **Oude spellen** houden het land waarmee ze begonnen (`land: 1` in het opgeslagen spel); hun kust ligt net buiten het speelveld.
 
-`scripts/test/wereld.ts` bewaakt dat elke stad droog staat, elk leger op het land en elke vloot op zee is, niemand verspringt en elke slag in het echte landschap wordt beslist.
+`scripts/test/buren.ts` laat de vorsten acht jaar bouwen en bewaakt dat alles groeit, niets door elkaar of in het water staat en na laden alles op dezelfde plek terugkomt. `scripts/test/wereld.ts` bewaakt dat elke stad droog staat, elk leger op het land en elke vloot op zee is, niemand verspringt en elke slag in het echte landschap wordt beslist.
 
 ## Kroon: opdrachten, tijdperken en overwinning
 Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
@@ -97,11 +108,12 @@ Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
 | Hoog | gewone laptop, nieuwe telefoon | tot 1,5 miljoen | tot 250 |
 | Ultra | losse videokaart, nieuwe Mac; alleen als je hem zelf kiest | tot 1,8 miljoen | tot 250 |
 
-Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,5 miljoen en 180 opdrachten. Laag en Midden gebruiken daarvoor een grover landschap en minder bomen.
+Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,57 miljoen en 190 opdrachten (straatniveau in de hoofdstad). Laag en Midden gebruiken daarvoor een grover landschap en minder bomen.
 
 `node scripts/meet.mjs "stand=midden&vast&speel"` meet dit per camerastand. Verdere maatregelen:
 - De scherpte daalt vanzelf tot 60% als beelden te lang duren en komt terug als er ruimte is. Blijft het traag, dan vervalt op Hoog eerst de hoekschaduw, dan gaat het detail omlaag en daarna de stand.
 - Bij een stilstaande camera gaan er geen lijsten naar de videokaart; schaduwkaarten worden alleen vernieuwd als het nodig is, nooit twee in één beeld.
 - Een slag op Midden toont hooguit 440 figuren en blijft onder 100 opdrachten en 0,43 miljoen driehoeken, ook in je eigen stad. De slagsimulatie kost 1 tot 3 ms per tel.
-- De open wereld blijft lichter dan de hoofdstad zelf: op Midden een leger van dichtbij 127 opdrachten en 0,22 miljoen driehoeken, het hele land in beeld 120 en 0,23 miljoen, een belegering 91 en 0,27 miljoen.
+- De open wereld blijft lichter dan de hoofdstad zelf: op Midden een leger van dichtbij 127 opdrachten en 0,22 miljoen driehoeken, het hele land in beeld 108 en 0,25 miljoen, een belegering 91 en 0,27 miljoen. Een volgroeide stad van een andere vorst (125 bouwstappen, 93 gebouwen) kost van 300 tot 400 meter 60 tot 70 opdrachten en 0,08 miljoen driehoeken.
+- Een stad die groeit wordt hooguit één keer per zes beelden bijgewerkt en alleen als ze in de buurt is; ver weg rekent alleen de simulatie door (gemiddeld 0,03 tot 0,04 ms per tel voor het hele rijk).
 - De simulatie van een stad met 30.000 inwoners kost ongeveer 1 ms per tel, dus 10 ms per seconde op normale snelheid.
