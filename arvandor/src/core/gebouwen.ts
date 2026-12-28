@@ -59,6 +59,10 @@ export const TYPEN = {
   wachttoren: T({ naam: 'Wachttoren', groep: 'verdediging', uitleg: 'Houdt de wijk veilig en ziet brand vroeg.', b: 7, d: 7, goud: 120, mat: { steen: 45, hout: 10 }, onderhoud: 4, bouwtijd: 18, werk: 6, modellen: ['wachttoren'], dekt: { soort: 'veiligheid', bereik: 420, cap: 4200 }, hoog: true }),
   kazerne: T({ naam: 'Kazerne', groep: 'verdediging', uitleg: 'Leidt soldaten op en houdt de orde (+150 plaatsen).', b: 24, d: 20, goud: 420, mat: { steen: 90, hout: 60 }, onderhoud: 12, bouwtijd: 36, werk: 20, modellen: ['kazerne'], dekt: { soort: 'veiligheid', bereik: 620, cap: 7000 }, soldaten: 150 }),
   // Burcht.
+  schietbaan: T({ naam: 'Schietbaan', groep: 'verdediging', uitleg: 'Leidt boogschutters, kruisboogschutters en haakbusschutters op (+90 plaatsen).', b: 24, d: 21, goud: 300, mat: { hout: 90, steen: 20 }, onderhoud: 7, bouwtijd: 26, werk: 10, modellen: ['schietbaan'], soldaten: 90 }),
+  stal: T({ naam: 'Koninklijke stallen', groep: 'verdediging', uitleg: 'Leidt ruiters, ridders en bogenruiters op (+80 plaatsen).', b: 25, d: 20, goud: 460, mat: { hout: 110, steen: 40 }, onderhoud: 12, bouwtijd: 32, werk: 14, modellen: ['stal'], soldaten: 80 }),
+  werkplaats: T({ naam: 'Belegeringswerkplaats', groep: 'verdediging', uitleg: 'Bouwt stormrammen, katapulten, blijden en geschut (+60 plaatsen).', b: 25, d: 19, goud: 520, mat: { hout: 140, ijzer: 15 }, onderhoud: 12, bouwtijd: 36, werk: 18, modellen: ['werkplaats'], soldaten: 60 }),
+  scheepswerf: T({ naam: 'Scheepswerf', groep: 'verdediging', uitleg: 'Bouwt oorlogsschepen en transporten (+260 plaatsen voor bemanning).', b: 28, d: 28, goud: 620, mat: { hout: 200, steen: 40 }, onderhoud: 14, bouwtijd: 44, werk: 26, modellen: ['scheepswerf'], plek: 'oever', plekUitleg: 'Aan diep water', techniek: 'scheepsbouw', soldaten: 260 }),
   kasteel: T({ naam: 'Burcht', groep: 'burcht', uitleg: 'Zetel van de vorst. Breid uit van motte tot koningsburcht.', b: 100, d: 92, goud: 0, onderhoud: 20, bouwtijd: 60, werk: 60, modellen: ['kasteel1', 'kasteel2', 'kasteel3'], dekt: { soort: 'veiligheid', bereik: 500, cap: 6000 }, aanzien: 8, uniek: true, soldaten: 80 }),
   // Sier.
   fontein: T({ naam: 'Fontein', groep: 'sier', uitleg: 'Verhoogt de grondwaarde.', b: 7, d: 7, goud: 90, mat: { steen: 25 }, onderhoud: 1, bouwtijd: 8, modellen: ['fontein'], dekt: { soort: 'water', bereik: 220, cap: 1200 }, aanzien: 2 }),
@@ -66,6 +70,8 @@ export const TYPEN = {
   wegkruis: T({ naam: 'Wegkruis', groep: 'sier', uitleg: 'Klein teken van geloof langs de weg.', b: 2, d: 2, goud: 10, mat: { steen: 4 }, onderhoud: .1, bouwtijd: 3, modellen: ['wegkruis'], dekt: { soort: 'geloof', bereik: 90, cap: 250 } }),
 } satisfies Record<string, TypeInfo>;
 export const info = (t: GebouwType): TypeInfo => TYPEN[t] as TypeInfo;
+/** Gebouwen met de voorkant naar het water; de weg komt achterlangs. */
+export const opKade = (t: GebouwType) => t === 'haven' || t === 'scheepswerf';
 
 /** Standen van het woonhuis. */
 export const STANDEN = [

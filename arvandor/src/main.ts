@@ -14,6 +14,7 @@ import type { Aard } from './core/eenheden';
 import { SlagBeeld } from './render/slagbeeld';
 import { SlagSpel } from './slagspel';
 import { SlagPlan, maakSlag, proefLeger } from './simulatie/slag/opzet';
+import type { Strijd } from './simulatie/oorlog';
 import type { SlagSoort, Uitslag } from './simulatie/slag/slag';
 import { HUIZEN } from './simulatie/rijk';
 
@@ -43,7 +44,7 @@ function regel(ms: number) {
 function zetSpel(s: Spel, c?: Bewaard['camera']) {
   ui?.weg(); ui = null; tools?.ruimOp(); spel = s; B.begin(s.w); B.altijdMiddag = I.middag; if (cam) cam.t = s.w.kaart; else cam = new StadCamera(B.k.cam, doek, s.w.kaart); cam.volg = null; tools = new Gereedschap(s, B, cam, doek); if (c) cam.zet(c.x, c.z, c.afstand, c.yaw * 57.2958, c.pitch * 57.2958); else { const b = [...s.w.gebouwen.values()].find(g => g.type === 'kasteel') ?? s.begin; if (s.showcase) cam.zet(b.x * .55, b.z * .55 + 60, 540, 28, 24); else cam.zet(s.begin.x - 6, s.begin.z - 34, 250, 24, 25); }
 }
-function speel() { menu = false; $('#begin')?.classList.add('uit'); setTimeout(() => $('#begin')?.remove(), 500); ui = new UI(spel, tools, cam, foto, { bewaar, menu: () => { void bewaar('auto').catch(() => {}).then(() => { ui?.weg(); ui = null; tools.kies({ soort: 'kies' }); toonMenu(); }); }, instelling, geluid: n => G.speel(n), stand: () => ({ kwaliteit: I.kwaliteit, middag: I.middag, geluid: I.geluid, fps: 1000 / F.ms, schaal: B.schaal, opdrachten: B.stats.opdrachten, driehoeken: B.stats.driehoeken, telMs: spel.telMs }) }); ui.straat = l => B.straat.beschrijf(l); ui.kamp = () => B.straat.kamp; spel.pauze = false; cam.eenVingerPannen(); (window as unknown as Record<string, unknown>).A = { B, spel, cam, ui, tools }; }
+function speel() { menu = false; $('#begin')?.classList.add('uit'); setTimeout(() => $('#begin')?.remove(), 500); ui = new UI(spel, tools, cam, foto, { bewaar, menu: () => { void bewaar('auto').catch(() => {}).then(() => { ui?.weg(); ui = null; tools.kies({ soort: 'kies' }); toonMenu(); }); }, instelling, geluid: n => G.speel(n), slag: s => void rijksSlag(s), stand: () => ({ kwaliteit: I.kwaliteit, middag: I.middag, geluid: I.geluid, fps: 1000 / F.ms, schaal: B.schaal, opdrachten: B.stats.opdrachten, driehoeken: B.stats.driehoeken, telMs: spel.telMs }) }); ui.straat = l => B.straat.beschrijf(l); ui.kamp = () => B.straat.kamp; spel.pauze = false; cam.eenVingerPannen(); (window as unknown as Record<string, unknown>).A = { B, spel, cam, ui, tools }; }
 async function bewaar(p: Plek) { if (bezig) return; bezig = true; try { await spel.bewaar(p, cam.stand); laatsteBewaring = performance.now(); } finally { bezig = false; } }
 function instelling(n: string, v: string) {
   if (n === 'middag') { I.middag = v === 'ja'; B.altijdMiddag = I.middag; } else if (n === 'geluid') { I.geluid = v === 'ja'; G.zet(I.geluid); } else if (n === 'kwaliteit' && v !== I.kwaliteit) { I.kwaliteit = v as Stand; I.auto = null; bewaarI(); void bewaar('auto').then(() => { const u = new URL(location.href); u.search = '?verder'; location.href = u.href; }, () => ui?.toast('gevaar', 'nee', 'Bewaren lukte niet, dus het beeld blijft zoals het is')); return; } bewaarI();
@@ -55,6 +56,12 @@ let slag: SlagSpel | null = null; const FIG = { laag: 130, midden: 220, hoog: 34
 async function vecht(plan: SlagPlan, titel: string, klaar: (u: Uitslag) => void) {
   await wacht('De legers trekken op'); const bieb = await B.laadOorlog(); ui?.weg(); ui = null; tools?.ruimOp(); plan.figMax = FIG[stand]; const s = maakSlag(plan); if (plan.soort !== 'stad') { s.w.tel = spel.w.tel; s.w.uur = 15; } B.begin(s.w); cam.t = s.w.kaart; const b = new SlagBeeld(B, s, bieb); menu = false; $('#begin')?.remove();
   slag = new SlagSpel(B, cam, doek, s, b, { titel, geluid: (n, v) => G.strijd(n, v), klaar: u => { slag?.weg(); slag = null; klaar(u); } }); (window as unknown as Record<string, unknown>).A = { B, spel, cam, slag, s, beeld: b, tools }; cam.stap(.016); B.teken(s.w, .016, cam.doel, cam.afstand); $('#laden').classList.add('uit');
+}
+/** Tussen slagveld en stad staat het beeld even stil. */ let wissel = false;
+/** Een slag uit het rijk zelf leiden: eerst bewaren, dan vechten, dan met de uitslag terug naar de stad. */
+async function rijksSlag(s: Strijd) {
+  const c = cam.stand, o = spel.r.o; try { await bewaar('auto').catch(() => {}); await vecht(o.plan(s, FIG[stand]), o.titel(s), u => { wissel = true; const n = spel.w.meldingen[spel.w.meldingen.length - 1]?.id ?? 0; o.zelfGeleid(s, u.winnaar, u.begin, u.rest); $('#laden').classList.remove('uit'); $('#laden p').textContent = 'Terug naar de stad'; setTimeout(() => { zetSpel(spel, c); wissel = false; speel(); for (const m of spel.w.meldingen.filter(m => m.id > n).slice(-2)) ui?.toast(m.toon, m.icoon, m.kop, m.tekst); void bewaar('auto').catch(() => {}); $('#laden').classList.add('uit'); }, 60); }); }
+  catch (e) { console.error(e); slag?.weg(); slag = null; wissel = false; o.maarschalk(s); zetSpel(spel, c); speel(); $('#laden').classList.add('uit'); ui?.toast('let', 'nee', 'Het slagveld kon niet worden geladen', 'De maarschalk heeft het bevel overgenomen.'); }
 }
 interface Los { soort: SlagSoort; kant: 'aanval' | 'verdedig'; groot: 'klein' | 'middel' | 'groot'; tijdperk: 0 | 1 | 2; vijand: number }
 const L0: Los = { soort: 'veld', kant: 'aanval', groot: 'middel', tijdperk: 1, vijand: 1 };
@@ -83,7 +90,7 @@ async function kiesMenu(k: string, d: HTMLElement) {
 
 // ─── Hoofdlus ───
 function lus(nu: number) {
-  requestAnimationFrame(lus); const ms = Math.max(0, nu - laatst); laatst = nu; if (document.hidden) return; const dt = Math.min(.1, ms / 1000); tijd += dt; if (slag) { slag.stap(dt); if (!slag) return; const S = slag.s; cam.stap(dt); if (!(window as { STIL?: boolean }).STIL) B.teken(S.w, slag.pauze ? 0 : dt, cam.doel, cam.afstand); G.stap(dt, cam.afstand, 0, 0); regel(ms); return; }
+  requestAnimationFrame(lus); const ms = Math.max(0, nu - laatst); laatst = nu; if (document.hidden || wissel) return; const dt = Math.min(.1, ms / 1000); tijd += dt; if (slag) { slag.stap(dt); if (!slag) return; const S = slag.s; cam.stap(dt); if (!(window as { STIL?: boolean }).STIL) B.teken(S.w, slag.pauze ? 0 : dt, cam.doel, cam.afstand); G.stap(dt, cam.afstand, 0, 0); regel(ms); return; }
   const w = spel.w;
   if (menu) { cam.yaw += dt * .018; w.dagklok(dt * .5); } else if (ui?.dicht !== false) spel.stap(dt, stand === 'laag' ? 6 : 8);
   const loopt = menu || !spel.pauze; B.straat.beleg = spel.r.beleg; if (loopt) B.straat.stap(dt * (menu ? 1 : Math.min(2, spel.snelheid)), cam.doel, Math.min(420, Math.max(70, cam.afstand * 1.1)), 1);

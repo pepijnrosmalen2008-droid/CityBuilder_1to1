@@ -33,7 +33,7 @@ export class SlagSpel {
   weg() { this.uit.abort(); this.el.remove(); this.cam.rechtsVrij = false; this.cam.negeer = () => false; this.cam.eenVingerPannen = () => true; this.cam.minAfstand = 6; }
   private get kijkhoek() { const S = this.s, z = S.o.vloot && this.k === S.aanvaller ? S.o.vloot[this.k] : S.start[this.k]; return z; }
   /** Camera achter het eigen leger, met de vijand voor je. */
-  private kijkNaarLeger() { const S = this.s, m = midden(S.van(this.k).filter(v => v.leeft && !v.schip)), z = this.kijkhoek, w = S.soort === 'zee' || S.soort === 'landing', smal = innerWidth < innerHeight, L = smal ? 0 : w ? 22 : 10; this.cam.zet(m.x + Math.sin(z.rot) * L, m.z + Math.cos(z.rot) * L, w ? smal ? 230 : 180 : smal ? 170 : 118, (z.rot + Math.PI) * 57.2958, 34); }
+  private kijkNaarLeger() { const S = this.s, m = midden(S.van(this.k).filter(v => v.leeft && !v.schip)), z = this.kijkhoek, w = S.soort === 'zee' || S.soort === 'landing', smal = innerWidth < innerHeight, L = smal ? 0 : w ? 22 : 10; if (S.soort === 'stad' && this.k !== S.aanvaller) { const q = S.o.start[this.k]; this.cam.zet(q.x + Math.sin(z.rot) * 12, q.z + Math.cos(z.rot) * 12, smal ? 250 : 175, (z.rot + Math.PI) * 57.2958, 47); return; } this.cam.zet(m.x + Math.sin(z.rot) * L, m.z + Math.cos(z.rot) * L, w ? smal ? 230 : 180 : smal ? 170 : 118, (z.rot + Math.PI) * 57.2958, 34); }
 
   // ─── Elke beeldtel ───
   stap(dt: number) {

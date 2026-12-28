@@ -200,11 +200,20 @@ void main() {
   float sch = max(dot(ng, uZon), 0.) > 0. ? schaduw(vW, ng) * wolkSch(vW) : 0.; vec3 k = belicht(alb, nn, ng, ao, sch, ruw, vW) + em; uit = uitvoer(nevel(k, vW));
 }`;
 const DIEPTE_VS = PREC + UNIFORMS_GLSL + INST_VS + /* glsl */`
+#ifdef SCHIM
+flat out vec3 vKl;
+#endif
 void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
 #if MENS == 1
   if (!draagt(e.w)) q = vec3(0., .9, 0.); else
 #endif
-  beweeg(q, nn, e.y, p.w * 4.); q *= MAATVAN; float c = cos(iA.w), s = sin(iA.w); vec3 w = mat3(c, 0., -s, 0., 1., 0., s, 0., c) * q + iA.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`;
+  beweeg(q, nn, e.y, p.w * 4.); q *= MAATVAN; float c = cos(iA.w), s = sin(iA.w); vec3 w = mat3(c, 0., -s, 0., 1., 0., s, 0., c) * q + iA.xyz; vec4 z = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * z;
+#ifdef SCHIM
+  vKl = huisKleur(0); z.z += 1.6; vec4 v = projectionMatrix * z; gl_Position.z = v.z / v.w * gl_Position.w; // pas zichtbaar als er echt iets voor staat
+#endif
+}`;
+/** Silhouet in huiskleur, alleen waar een gebouw de figuur verbergt. */
+const SCHIM_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + `flat in vec3 vKl; out vec4 uit; void main() { uit = uitvoer(vKl * 1.5 + .16); uit.a = .62; }`;
 export const LEEG_FS = PREC + `out vec4 uit; void main() { uit = vec4(1.); }`;
 export function bouwMaterialen(k: Kern, t: Texturen, b: Bieb) {
   const u = { uKl: { value: t.kleur }, uNo: { value: t.norm } }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 0 };
@@ -214,6 +223,6 @@ export function bouwMaterialen(k: Kern, t: Texturen, b: Bieb) {
 /** Materialen voor soldaten, tuig en schepen; dezelfde belichting, eigen bewegingen en huiskleuren. */
 export function strijdMaterialen(k: Kern, t: Texturen, b: Bieb, uHuis: THREE.IUniform) {
   const u = { uKl: { value: t.kleur }, uNo: { value: t.norm }, uHuis }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 1 }, D = THREE.DoubleSide;
-  return { mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 }, kant: D }), tuig: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, u: { uHuis }, def: { ...def, MENS: 1 }, kant: D }), diepteTuig: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, u: { uHuis }, def: { ...def, MENS: 0 }, kant: D }) };
+  return { mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 }, kant: D }), tuig: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, u: { uHuis }, def: { ...def, MENS: 1 }, kant: D }), diepteTuig: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, u: { uHuis }, def: { ...def, MENS: 0 }, kant: D }), schim: [1, 0].map(MENS => { const m = k.mat({ vs: DIEPTE_VS, fs: SCHIM_FS, u: { uHuis }, def: { ...def, MENS, SCHIM: 1 }, kant: D }); m.depthFunc = THREE.GreaterDepth; m.depthWrite = false; m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; return m; }) };
 }
 export { DEEL, STOF };

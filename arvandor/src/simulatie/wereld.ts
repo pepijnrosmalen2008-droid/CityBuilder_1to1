@@ -1,5 +1,5 @@
 import { Burgers } from '../core/burgers';
-import { AMBACHTEN, Bestemming, DEKKINGEN, DEK_LIJST, Dekking, Gebouw, GebouwType, STANDEN, TYPEN, heeftDek, info } from '../core/gebouwen';
+import { AMBACHTEN, Bestemming, DEKKINGEN, DEK_LIJST, Dekking, Gebouw, GebouwType, STANDEN, TYPEN, heeftDek, info, opKade } from '../core/gebouwen';
 import { Bundel, ETEN, GOEDEREN, GOED_LIJST, Goed } from '../core/goederen';
 import { Kaart, VeldSoort } from '../core/kaart';
 import { Blok, DIEP, Kavel, Kavels, naarWereld, overlap } from '../core/kavels';
@@ -89,13 +89,13 @@ export class Wereld {
   }
   /** Zet het gebouw bij een weg tegen de rooilijn, of aan het water met de kade naar de rivier. */
   richt(t: GebouwType, p: V2, rot: number, vrij = false): { x: number; z: number; rot: number } {
-    const T = info(t), m = this.maten(t, t === 'kasteel' ? 'kasteel1' : ''); if (T.plek === 'oever') { let best = 0, bh = 1e9; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, h = this.kaart.hoogte(p.x + Math.sin(a) * 26, p.z + Math.cos(a) * 26) + this.kaart.hoogte(p.x + Math.sin(a) * 15, p.z + Math.cos(a) * 15); if (h < bh) { bh = h; best = a; } } return { ...p, rot: t === 'haven' ? best : best + Math.PI }; }
+    const T = info(t), m = this.maten(t, t === 'kasteel' ? 'kasteel1' : ''); if (T.plek === 'oever') { let best = 0, bh = 1e9; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, h = this.kaart.hoogte(p.x + Math.sin(a) * 26, p.z + Math.cos(a) * 26) + this.kaart.hoogte(p.x + Math.sin(a) * 15, p.z + Math.cos(a) * 15); if (h < bh) { bh = h; best = a; } } return { ...p, rot: opKade(t) ? best : best + Math.PI }; }
     if (vrij || T.groep === 'burcht') return { ...p, rot }; const w = this.net.wegBij(p, m.d / 2 + 16); if (!w) return { ...p, rot }; const a = this.net.knopen.get(w.weg.a)!, b = this.net.knopen.get(w.weg.b)!, ux = (b.x - a.x) / w.weg.L, uz = (b.z - a.z) / w.weg.L, kant = (p.x - w.p.x) * -uz + (p.z - w.p.z) * ux >= 0 ? 1 : -1, nx = -uz * kant, nz = ux * kant, af = WEGEN[w.weg.type].b / 2 + 1 + m.d / 2; return { x: w.p.x + nx * af, z: w.p.z + nz * af, rot: Math.atan2(-nx, -nz) };
   }
   keur(t: GebouwType, x: number, z: number, rot: number, behalve = 0): string | null {
     const T = info(t), m = this.maten(t, t === 'kasteel' ? 'kasteel1' : ''), q: Blok = { x, z, rot, ...m }; if (!this.kaart.binnen(x, z, m.d / 2 + 20)) return 'Buiten de grenzen van je land'; if (T.techniek && !this.technieken.has(T.techniek) && !this.vrijOntgrendeld) return 'Nog niet ontdekt'; if (T.uniek && [...this.gebouwen.values()].some(g => g.type === t && g.id !== behalve)) return `Je hebt al een ${T.naam.toLowerCase()}`;
     const b = this.botst(q, behalve); if (b && !(b.type === 'huis' && b.staat === 'leeg')) return 'Er staat al iets'; if (!this.kavels.wegVrij(q)) return 'Ligt op een weg'; if (this.muurRaakt(q, 1.6)) return 'Raakt de stadsmuur';
-    let lo = 1e9, hi = -1e9; for (const ex of [-1, 0, 1]) for (const ez of [-1, 0, 1]) { const p = naarWereld(q, ex * m.b / 2, ez * m.d / 2), h = this.kaart.hoogte(p.x, p.z); if (!(T.plek === 'oever' && (t === 'haven' ? ez > 0 : ez < 0))) lo = Math.min(lo, h); hi = Math.max(hi, h); } if (lo < .5) return T.plek === 'oever' ? 'Iets verder op de kant' : 'Te nat'; if (hi - lo > Math.max(5, m.b * .22) && T.groep !== 'burcht') return 'Te steil'; if (T.plek && this.plekWaarde(t, x, z) < .16) return `Zoek een betere plek: ${T.plekUitleg!.toLowerCase()}`; return null;
+    let lo = 1e9, hi = -1e9; for (const ex of [-1, 0, 1]) for (const ez of [-1, 0, 1]) { const p = naarWereld(q, ex * m.b / 2, ez * m.d / 2), h = this.kaart.hoogte(p.x, p.z); if (!(T.plek === 'oever' && (opKade(t) ? ez > 0 : ez < 0))) lo = Math.min(lo, h); hi = Math.max(hi, h); } if (lo < .5) return T.plek === 'oever' ? 'Iets verder op de kant' : 'Te nat'; if (hi - lo > Math.max(5, m.b * .22) && T.groep !== 'burcht') return 'Te steil'; if (T.plek && this.plekWaarde(t, x, z) < .16) return `Zoek een betere plek: ${T.plekUitleg!.toLowerCase()}`; return null;
   }
   /** Bouwt een gebouw (de speler). */
   plaats(t: GebouwType, x: number, z: number, rot: number, gratis = false): Uitslag {
@@ -104,7 +104,7 @@ export class Wereld {
   zet(t: GebouwType, x: number, z: number, rot: number, kavel: number, voortgang: number, stand = 0): Gebouw {
     const T = info(t), id = this.volg++, model = t === 'huis' ? this.kiesModel(stand, id, kavel) : t === 'kasteel' ? T.modellen[stand] : T.modellen[0], m = this.maten(t, model); let y = 0, n = 0, lo = 1e9; for (const ex of [-1, 0, 1]) for (const ez of [-1, 0, 1]) { const p = naarWereld({ x, z, rot }, ex * m.b / 2, ez * m.d / 2), h = this.kaart.hoogte(p.x, p.z); if (h > .8) { y += h; n++; lo = Math.min(lo, h); } } y = n ? T.plek === 'oever' ? Math.max(1.1, Math.min(lo, 2.2)) : y / n : 2;
     const g: Gebouw = { id, type: t, x, z, y, rot, model, schuur: null, stand, staat: voortgang >= 1 ? 'klaar' : 'bouw', voortgang, kavel, knoop: 0, jaar: this.jaar, bewoners: 0, werkers: 0, rendement: .5, waarde: .3, tevreden: .6, conditie: 1, vuur: 0, dek: 0, plek: T.plek ? this.plekWaarde(t, x, z) : 1, aanvoer: 1, akkers: null, leegMnd: 0 };
-    if (T.plek === 'oever') this.kaart.egaliseer(naarWereld(g, 0, t === 'haven' ? -m.d * .22 : m.d * .1).x, naarWereld(g, 0, t === 'haven' ? -m.d * .22 : m.d * .1).z, rot, m.b / 2, m.d * .3, y, 7); else this.kaart.egaliseer(x, z, rot, m.b / 2, m.d / 2, y, kavel ? 3 : 7); this.kaart.zetBos(x, z, Math.hypot(m.b, m.d) / 2 + 2, () => 0);
+    if (T.plek === 'oever') this.kaart.egaliseer(naarWereld(g, 0, opKade(t) ? -m.d * .22 : m.d * .1).x, naarWereld(g, 0, opKade(t) ? -m.d * .22 : m.d * .1).z, rot, m.b / 2, m.d * .3, y, 7); else this.kaart.egaliseer(x, z, rot, m.b / 2, m.d / 2, y, kavel ? 3 : 7); this.kaart.zetBos(x, z, Math.hypot(m.b, m.d) / 2 + 2, () => 0);
     this.gebouwen.set(id, g); const c = this.cel(x, z); let s = this.bCel.get(c); if (!s) this.bCel.set(c, s = new Set()); s.add(id); this.versie++; this.koppel(g); if (T.akkers) this.legAkkers(g, T.akkers); if (t === 'huis' && stand > 0 && hash01(id, 7) < .55) g.schuur = 'schuur' + (1 + hash32(id, 8) % 3); this.gebeurtenissen.push({ soort: 'gebouw+', id }); return g;
   }
   private kiesModel(stand: number, id: number, kavel: number) { const m = STANDEN[stand].modellen, b = this.kavels.alle.get(kavel)?.b ?? 7; const breed: Record<string, number> = { h2d: 8.4, h3b: 9, h3d: 9.4, h4a: 10.4, h4b: 9, h1c: 9.5, h2b: 7.8 }; const pas = m.filter(n => (breed[n] ?? 6.8) <= b + 1.2); return (pas.length ? pas : m)[hash32(id, 5) % (pas.length || m.length)]; }
@@ -118,7 +118,7 @@ export class Wereld {
     const g = this.gebouwen.get(id); if (!g) return false; for (const i of [...(this.burgers.leden.get(id) ?? [])]) this.burgers.weg(i); for (const i of [...(this.burgers.ploeg.get(id) ?? [])]) this.burgers.ontsla(i); this.gebouwen.delete(id); this.bCel.get(this.cel(g.x, g.z))?.delete(id); this.afst.delete(id); this.versie++;
     if (teruggave) { const T = info(g.type); if (T.goud) this.ontvang('Sloop', Math.round(T.goud * .25)); for (const m in T.mat) this.stop(m as Goed, T.mat[m as Goed]! * .3); } const b = this.blok(g); let vrij = false; for (const k of this.kavels.alle.values()) if (k.gebouw === id) { k.gebouw = 0; vrij = true; } if (!vrij) this.kavels.hersteld(g.x, g.z, Math.hypot(b.b, b.d) / 2 + 20); this.gebeurtenissen.push({ soort: 'gebouw-', id, x: g.x, z: g.z }); return true;
   }
-  private koppel(g: Gebouw) { const m = this.maten(g.type, g.model), p = info(g.type).plek === 'oever' && g.type === 'haven' ? naarWereld(g, 0, -m.d / 2) : naarWereld(g, 0, m.d / 2), w = this.net.wegBij(p, 34) ?? this.net.wegBij(g, Math.hypot(m.b, m.d) / 2 + 40); g.knoop = w ? w.t < .5 ? w.weg.a : w.weg.b : 0; }
+  private koppel(g: Gebouw) { const m = this.maten(g.type, g.model), p = opKade(g.type) ? naarWereld(g, 0, -m.d / 2) : naarWereld(g, 0, m.d / 2), w = this.net.wegBij(p, 34) ?? this.net.wegBij(g, Math.hypot(m.b, m.d) / 2 + 40); g.knoop = w ? w.t < .5 ? w.weg.a : w.weg.b : 0; }
 
   // ─── Wegen en muren ───
   legWeg(pts: V2[], type: WegType, gratis = false): Uitslag {
@@ -265,7 +265,7 @@ export class Wereld {
   }
   bouwtijdOver(g: Gebouw) { return (1 - g.voortgang) * info(g.type).bouwtijd * (g.type === 'huis' ? 1 + g.stand * .4 : 1) / (this.bouwtempo * this.mult.bouw); }
 }
-const VUURVAST = new Set<GebouwType>(['put', 'fontein', 'plantsoen', 'wegkruis', 'wachttoren', 'kasteel', 'kerk', 'kathedraal', 'kapel', 'steengroeve', 'ijzermijn', 'markt', 'raadhuis', 'universiteit', 'hospitaal', 'kazerne']);
+const VUURVAST = new Set<GebouwType>(['put', 'fontein', 'plantsoen', 'wegkruis', 'wachttoren', 'kasteel', 'kerk', 'kathedraal', 'kapel', 'steengroeve', 'ijzermijn', 'markt', 'raadhuis', 'universiteit', 'hospitaal', 'kazerne', 'schietbaan']);
 export const DREMPEL = [0, .3, .5, .72];
 export const OPHOUT = [{ hout: 6, steen: 0 }, { hout: 14, steen: 6 }, { hout: 26, steen: 22 }, { hout: 24, steen: 60 }];
 export const BELAST = [.1, .11, .13, .24];
@@ -274,6 +274,6 @@ const HUISWERK = [1, 4, 6, 6];
 /** Hofhouding per maand, naar grootte van de burcht. */
 const HOF = [8, 130, 460];
 const GEWICHT: Record<Dekking, number> = { water: 9, markt: 9, geloof: 8, vermaak: 6, zorg: 6, onderwijs: 5, veiligheid: 6 };
-const INVLOED: Partial<Record<GebouwType, [number, number]>> = { kerk: [.12, 110], kathedraal: [.24, 130], kapel: [.07, 70], markt: [.12, 90], fontein: [.14, 70], plantsoen: [.12, 70], universiteit: [.16, 120], raadhuis: [.16, 110], school: [.05, 60], herberg: [.05, 50], kasteel: [.16, 130], smidse: [-.1, 46], brouwerij: [-.05, 40], ijzermijn: [-.22, 120], steengroeve: [-.18, 110], schaapskooi: [-.05, 50], put: [.02, 40], wachttoren: [.03, 60], kazerne: [-.05, 60], wegkruis: [.03, 40] };
+const INVLOED: Partial<Record<GebouwType, [number, number]>> = { kerk: [.12, 110], kathedraal: [.24, 130], kapel: [.07, 70], markt: [.12, 90], fontein: [.14, 70], plantsoen: [.12, 70], universiteit: [.16, 120], raadhuis: [.16, 110], school: [.05, 60], herberg: [.05, 50], kasteel: [.16, 130], smidse: [-.1, 46], brouwerij: [-.05, 40], ijzermijn: [-.22, 120], steengroeve: [-.18, 110], schaapskooi: [-.05, 50], put: [.02, 40], wachttoren: [.03, 60], kazerne: [-.05, 60], schietbaan: [-.03, 50], stal: [-.05, 60], werkplaats: [-.1, 60], scheepswerf: [-.08, 80], wegkruis: [.03, 40] };
 export { puntTotLijnstuk };
 export const TYPES = TYPEN;
