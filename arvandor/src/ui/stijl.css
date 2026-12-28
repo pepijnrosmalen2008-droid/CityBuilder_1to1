@@ -204,3 +204,4 @@ body{font-size:15px}h2{font-size:19px}
 .huiskaart .redenen b{font:700 13px/1.25 "Alegreya Sans",sans-serif;color:inherit}.huiskaart .redenen i.goed b{color:var(--groen)}.huiskaart .redenen i.slecht b{color:var(--rood)}
 @media(max-width:859px),(max-height:519px){#keus.leger .proviand:not(.nood){display:none}#keus.leger .rij.mond.nood{display:flex}}
 .regel.rit b{width:auto;flex:none;text-align:right}
+@media(min-width:860px){.landkaart canvas.land{max-width:calc((100vh - 292px)*1.5625);margin:0 auto;display:block}}
