@@ -24,7 +24,7 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 | Levend rijk | Voorraden, karavanen, koopvaarders, belasting, onrust, opstand, proviand | `simulatie/handel`, `simulatie/staatkunde`, `simulatie/proviand` |
 | Oorlog | Opleiding, legers, vloten, belegering, blokkade, oorlogen tussen alle huizen, veldslagen | `core/eenheden`, `simulatie/oorlog`, `simulatie/slag` |
 
-**Je ziet waarom.** Tik op een huis en het noemt wat het mist ("geen waterput in de buurt", "markt te ver lopen") en waarom het niet doorgroeit. Kaartlagen tonen bereik, grondwaarde, tevredenheid en vruchtbaarheid.
+**Je ziet waarom.** Tik op een huis en je ziet het huishoudboekje, de bewoners, wat hun humeur drukt en waarom het niet doorgroeit. Kaartlagen tonen bereik, grondwaarde, humeur, huur, werk en ziekte.
 
 **Wegen en poorten.** Waar een weg de stadsmuur kruist komt een poort, en nergens anders. Regels die `scripts/test/wegen.ts` bewaakt:
 - Een poort staat recht op zijn weg en op een vlak stuk muur; wegen lopen nooit door een toren of muurhoek. Een muur die een weg te schuin of op een hoek raakt, mag je niet leggen en het spel zegt waarom.
@@ -105,6 +105,21 @@ Alles wat op de landkaart staat hangt economisch, politiek en militair aan elkaa
 ## Rivier en losse eenheden
 - **Varen op de rivier.** Vloten en koopvaarders varen van zee de rivier op, langs de havens. Bruggen halen het val op zodra een schip aankomt en sluiten daarna; voetgangers en legers wachten. Een vijandelijke brug blijft dicht tot de bemanning zich erdoor hakt. `scripts/test/rivier.ts` bewaakt dat elk schip in het water blijft en langs de oever kan landen.
 - **Elke eenheid los.** Klik één soldaat of schip, dubbelklik voor alles van die soort in beeld, sleep een kader met shift, bewaar groepen met Ctrl en een cijfer. Rechts slepen trekt een slaglinie. Wie een eigen bevel krijgt maakt zich los van het leger; Verzamelen roept iedereen terug. Op een telefoon staan soorten als knoppen en zet je met één knop slagveldbesturing aan. Regels in `simulatie/oorlog.ts`, bewaakt door `scripts/test/los.ts`.
+
+## Bewoners: werk, loon, huur, ziekte en humeur
+Alles staat in `simulatie/huishouden.ts`. Elk gezin (een huis) rekent één keer per maand af; elke inwoner komt elke 60 tellen langs voor werk, ziekte en humeur.
+
+**De kring.** Werk geeft loon. Van het loon gaan eerst eten, brandhout en kruiden af, dan belasting en huur, en wat overblijft is spaargeld. Komt een gezin tekort, dan loopt de huurschuld op. Schuld en honger drukken het humeur en de gezondheid, wie zwak is wordt eerder ziek, en wie ziek is verdient niets. Een zieke ploeg levert ook minder, dus een griepgolf is te merken in de voorraad.
+
+- **Loon** hangt af van het beroep, kennis, humeur en gezondheid. Thuis werken, moestuin en klussen (in de oogst meer dan in de winter) vullen aan. Wie werk zoekt weegt loon tegen afstand en gevaar; zijn de schuren leeg, dan trekt het voedselwerk.
+- **Huur** hangt af van het soort huis, de buurt en hoeveel kamers het gezin gebruikt. Rijke gezinnen kopen hun huis en betalen alleen nog grondrente. Bij een schuld van zeven maanden moet een gezin eruit: naar een kleiner huis, of de stad uit.
+- **Ziekten** hebben elk een oorzaak: koorts gaat van huis tot huis, buikloop komt van vuil water, longziekte van kou in de winter, gewond raak je in mijn en groeve, uitgeput van te weinig eten, en de pest. Een hospitaal verkort ze. Met de techniek Gilden krijgt een zieke half loon.
+- **Humeur** is een som van redenen met een naam. Paneel en simulatie gebruiken dezelfde functie, dus wat je leest is wat er gebeurt.
+- **Besluiten** (Bevolking, tab Wonen en Werk): huren laag, gewoon of hoog; schuld kwijtschelden, geduld of streng; armenzorg geen, brood, of brood en huur; werkdagen kort, gewoon of lang. Elk heeft een prijs. Drie hofbeslissingen (huurstaking, koorts, dagloon) komen vanzelf als het misgaat.
+
+**In beeld.** Bevolking heeft de tabs Overzicht, Werk, Wonen, Ziekte en Humeur. Een huis toont het huishoudboekje, een bewoner zijn werk, gezondheid en elke reden van zijn humeur (met een lijn van huis naar werk op de kaart), een werkplek wie er werkt en wie ziek thuis zit. Kaartlagen: huur, werk en ziekte.
+
+`scripts/test/bewoners.ts` bewaakt dit: een gezin zonder werk raakt achter, wordt somber en ziek en moet eruit; armen zijn vaker ziek; zonder waterput meer buikloop; elk besluit doet wat het belooft; en een oud spel laadt gewoon. `scripts/test/volk.mjs` klikt de panelen na op muis en telefoon.
 
 ## Kroon: opdrachten, tijdperken en overwinning
 Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.

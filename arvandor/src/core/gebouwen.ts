@@ -84,12 +84,15 @@ export type Bestemming = 'vrij' | 'wonen' | 'ambacht';
 export const AMBACHTEN: GebouwType[] = ['bakkerij', 'smidse', 'weverij', 'brouwerij', 'timmerwerf'];
 
 export type Staat = 'bouw' | 'klaar' | 'brand' | 'leeg' | /** De vijand heeft de provincie: het ligt stil. */ 'bezet';
+/** De beurs van een gezin, in penningen: spaargeld, achterstand bij de kroon, en hoe het ervoor staat. */
+export interface Beurs { kas: number; achter: number; /** Maanden die ze zonder loon vooruit kunnen. */ buffer: number; /** Deel van het inkomen dat naar huur en belasting gaat. */ last: number; /** Per hoofd over voor iets extra's. */ weelde: number; honger: number; /** Maanden op rij te weinig betaald. */ mis: number; /** 0 in nood, 1 krap, 2 rondkomen, 3 welgesteld. */ klas: number; /** Huis gekocht: geen huur meer. */ eigen: boolean }
 export interface Gebouw {
   id: number; type: GebouwType; x: number; z: number; y: number; rot: number; model: string; schuur: string | null;
   stand: number; staat: Staat; voortgang: number; kavel: number; knoop: number; /** Ligt aan een rijksweg of een straat van een stadje. */ langs?: boolean; jaar: number;
   bewoners: number; werkers: number; /** 0-1: hoe goed draait het (werkers, aanvoer, ligging). */ rendement: number;
   waarde: number; tevreden: number; conditie: number; vuur: number; dek: number; /** Bitmasker van dekkingen. */
   plek: number; aanvoer: number; akkers: { x: number; z: number; rot: number; b: number; d: number; gewas: number }[] | null; leegMnd: number;
+  /** Alleen bij een woonhuis. */ beurs?: Beurs; /** Zieken onder de bewoners of onder de werkers. */ ziek?: number;
 }
 export const heeftDek = (g: Gebouw, d: Dekking) => (g.dek & (1 << DEK_LIJST.indexOf(d))) !== 0;
 export const maakt = (t: GebouwType, goed: Goed) => (info(t).maakt?.[goed] ?? 0) > 0;
