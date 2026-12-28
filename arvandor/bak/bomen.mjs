@@ -1,11 +1,11 @@
-// Bomenbak: node bak/bomen.mjs <werkmap> [soort ...]. Werkmap bevat bomen/<bron>/… (Poly Haven, CC0).
+// Bomenbak: node bak/bomen.mjs <werkmap> [--fijn] [soort ...]; --fijn maakt alleen de modellen voor stand Ultra. Werkmap bevat bomen/<bron>/… (Poly Haven, CC0).
 import http from 'node:http';
 import { createReadStream, existsSync, mkdirSync, writeFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { fileURLToPath } from 'node:url';
-const [werk, ...kies] = process.argv.slice(2);
+const fijn = process.argv.includes('--fijn'), [werk, ...kies] = process.argv.slice(2).filter(x => x !== '--fijn');
 export const SOORTEN = [
   { naam: 'eik', bron: 'jacaranda_tree', knopen: null, blad: 'leaves', hoogte: 13, naald: false, K: [105, 34], kaart: .105, k: .5 },
   { naam: 'linde', bron: 'tree_small_02', knopen: null, blad: 'leaves', hoogte: 10.5, naald: false, K: [90, 30], kaart: .13, k: .5 },
@@ -37,7 +37,7 @@ const br = await chromium.launch({ executablePath: process.env.CHROMIUM ?? '/opt
 for (const s of SOORTEN.filter(s => !kies.length || kies.includes(s.naam))) {
   const pg = await br.newPage(); pg.on('console', m => console.log(m.text())); pg.on('pageerror', e => console.log('FOUT', e.message));
   await pg.goto(`http://localhost:${poort}/`); pg.setDefaultTimeout(0);
-  await pg.evaluate(o => window.bak(o), { ...s, url: `/${s.bron}/${s.bron}.gltf`, alfa: `/${s.bron}/alfa.png`, frame: 256 });
+  await pg.evaluate(o => window.bak(o), { ...s, url: `/${s.bron}/${s.bron}.gltf`, alfa: `/${s.bron}/alfa.png`, frame: 256, fijn, fijnK: s.fijnK ?? 420 });
   await pg.close();
 }
 await br.close(); srv.close();

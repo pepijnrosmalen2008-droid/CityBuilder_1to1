@@ -17,14 +17,47 @@ import { Texturen } from './texturen';
 // ════════════════════════════════════════════════════════════════════════════════════
 
 const BLAD_LICHT = /* glsl */`
-vec3 bladkleur(vec3 k, float soort, float z) { float loof = step(soort, 2.5); k = mix(k, dot(k, vec3(.3, .6, .1)) * vec3(.82, 1.2, .4), .4); k *= mix(vec3(.82, .92, .8), vec3(1.3, 1.14, .82), fract(z * 7.7)); if (uSeizoen.y > .01 && loof > .5) { float g = dot(k, vec3(.3, .6, .1)); vec3 h = z < .3 ? vec3(3.2, 1.25, .3) : z < .65 ? vec3(2.7, 1.7, .35) : vec3(1.7, 1.2, .4); k = mix(k, g * h, min(1., uSeizoen.y * 1.3) * (.55 + .45 * fract(z * 13.1))); } return k; }
+vec3 bladkleur(vec3 k, float soort, float z) { float loof = step(soort, 2.5);
+#ifdef ULTRA
+  k = mix(k, dot(k, vec3(.3, .6, .1)) * vec3(.86, 1.16, .52), .6) * mix(vec3(.86, .98, .9), vec3(1.18, 1.14, .86), fract(z * 7.7)) * 1.12;
+#else
+  k = mix(k, dot(k, vec3(.3, .6, .1)) * vec3(.82, 1.2, .4), .4); k *= mix(vec3(.82, .92, .8), vec3(1.3, 1.14, .82), fract(z * 7.7));
+#endif
+  if (uSeizoen.y > .01 && loof > .5) { float g = dot(k, vec3(.3, .6, .1)); vec3 h = z < .3 ? vec3(3.2, 1.25, .3) : z < .65 ? vec3(2.7, 1.7, .35) : vec3(1.7, 1.2, .4); k = mix(k, g * h, min(1., uSeizoen.y * 1.3) * (.55 + .45 * fract(z * 13.1))); } return k; }
+#ifdef ULTRA
+vec3 boomlicht(vec3 alb, vec3 n, float ao, float sch, vec3 w, float blad) {
+  vec3 v = normalize(w - uOog), h = normalize(uZon - v); float nl = dot(n, uZon), d = max(0., mix(nl, (nl + .5) / 1.5, blad)), door = blad * (pow(max(dot(v, uZon), 0.), 3.) * .7 + max(0., -nl) * .3); if (uSeizoen.x > .01) alb = mix(alb, vec3(.72, .77, .85), smoothstep(.25, .8, n.y) * uSeizoen.x * .8);
+  vec3 zon = uZonKl * sch; return alb * (zon * (d * .92 + door * vec3(.95, 1.2, .5)) * mix(1., ao, .5) + hemel(normalize(n + vec3(0., .5, 0.) * blad)) * mix(ao, 1., .22) * mix(ao, 1., .35) + stadslicht(w) * ao * .5) + (zon * pow(max(dot(n, h), 0.), 18.) * .05 + hemel(reflect(v, n)) * .03 * pow(1. - max(dot(-v, n), 0.), 2.)) * blad * ao;
+}
+#else
 vec3 boomlicht(vec3 alb, vec3 n, float ao, float sch, vec3 w, float blad) { vec3 v = normalize(w - uOog); float nl = dot(n, uZon), d = max(0., mix(nl, (nl + .35) / 1.35, blad)), door = blad * pow(max(dot(v, uZon), 0.), 4.) * .55 + blad * max(0., -nl) * .16; if (uSeizoen.x > .01) alb = mix(alb, vec3(.72, .77, .85), smoothstep(.25, .8, n.y) * uSeizoen.x * .8); return alb * (uZonKl * sch * (d + door * vec3(1.15, 1.2, .5)) * mix(1., ao, .55) + hemel(n) * ao * mix(ao, 1., .35) + stadslicht(w) * ao * .5); }
+#endif
 `;
 const VS = PREC + UNIFORMS_GLSL + INST_VS + /* glsl */`out vec3 vW; out vec3 vN; out vec2 vU; out float vAo; flat out vec3 vS;
-void main() { vec3 q = p.xyz * SCHAAL; float z = p.w * 4., t = uTijd.x, s = iB.y * 6.28; q *= iB.x; float ws = (sin(t * 1.1 + iA.x * .07 + s) + .5 * sin(t * 2.3 + iA.z * .11)) * .035; q.xz += vec2(ws, ws * .6) * q.y * q.y * .012; q += sin(t * 3.1 + vec3(q.y, q.z, q.x) * 2.1 + s) * z * .035; float c = cos(iA.w), sn = sin(iA.w); mat3 R = mat3(c, 0., -sn, 0., 1., 0., sn, 0., c); vW = R * q + iA.xyz; vN = R * n.xyz; vU = u; vAo = n.w * .5 + .5; vS = vec3(e.x, iB.z, iB.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
+#ifdef ULTRA
+out vec3 vL; out vec3 vLn;
+#endif
+void main() { vec3 q = p.xyz * SCHAAL;
+#ifdef ULTRA
+  vL = q * iB.x; vLn = n.xyz;
+#endif
+  float z = p.w * 4., t = uTijd.x, s = iB.y * 6.28; q *= iB.x; float ws = (sin(t * 1.1 + iA.x * .07 + s) + .5 * sin(t * 2.3 + iA.z * .11)) * .035; q.xz += vec2(ws, ws * .6) * q.y * q.y * .012; q += sin(t * 3.1 + vec3(q.y, q.z, q.x) * 2.1 + s) * z * .035; float c = cos(iA.w), sn = sin(iA.w); mat3 R = mat3(c, 0., -sn, 0., 1., 0., sn, 0., c); vW = R * q + iA.xyz; vN = R * n.xyz; vU = u; vAo = n.w * .5 + .5; vS = vec3(e.x, iB.z, iB.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + BLAD_LICHT + /* glsl */`uniform mediump sampler2DArray uBlad; uniform mediump sampler2DArray uBladN; in vec3 vW; in vec3 vN; in vec2 vU; in float vAo; flat in vec3 vS; out vec4 uit;
-void main() { if (inDeWeg(vW)) discard; vec3 ng = normalize(vN), n = ng, k; if (vS.x > .5) { vec4 t = texture(uBlad, vec3(vU, vS.y)); float weg = vS.y < 2.5 ? uSeizoen.x * .95 + step(.8, uSeizoen.y) * .0 : 0.; if (t.a < .42 || weg > texture(uRuis, vU * 3.7).a + .25) discard; k = bladkleur(t.rgb * t.rgb, vS.y, vS.z); } else { vec3 t = texture(uKl, vec3(vU, ${laagNr('schors')}.)).rgb; k = t * t * .9; } float sch = schaduw(vW, ng * .5) * wolkSch(vW); uit = uitvoer(nevel(boomlicht(k, n, vAo, sch, vW, vS.x), vW)); }`;
-const DFS = PREC + `uniform mediump sampler2DArray uBlad; in vec2 vU; flat in vec3 vS; out vec4 uit; void main() { if (vS.x > .5 && texture(uBlad, vec3(vU, vS.y)).a < .4) discard; uit = vec4(1.); }`;
+#ifdef ULTRA
+in vec3 vL; in vec3 vLn;
+#endif
+void main() { if (inDeWeg(vW)) discard; vec3 ng = normalize(vN), n = ng, k; if (vS.x > .5) { vec4 t = texture(uBlad, vec3(vU, vS.y)); float weg = vS.y < 2.5 ? uSeizoen.x * .95 + step(.8, uSeizoen.y) * .0 : 0.; if (t.a < .42 || weg > texture(uRuis, vU * 3.7).a + .25) discard; k = bladkleur(t.rgb * t.rgb, vS.y, vS.z); } else {
+#ifdef ULTRA
+    vec3 a = abs(vLn); vec2 ux = vL.zy / 1.5, uz = vL.xy / 1.5; float mx = smoothstep(.4, .6, a.x / (a.x + a.z + 1e-3)); vec3 t = mix(texture(uKl, vec3(uz, ${laagNr('schors')}.)).rgb, texture(uKl, vec3(ux, ${laagNr('schors')}.)).rgb, mx); k = t * t * .9 * mix(vec3(1.), vec3(.7, .95, .55), smoothstep(1.6, .1, vL.y) * smoothstep(.35, .7, texture(uRuis, vL.xz * .4 + vL.y * .3).g));
+#else
+    vec3 t = texture(uKl, vec3(vU, ${laagNr('schors')}.)).rgb; k = t * t * .9;
+#endif
+  } float sch = schaduw(vW, ng * .5) * wolkSch(vW);
+#ifdef ULTRA
+  if (vS.x > .5) sch = mix(sch, 1., .1);
+#endif
+  uit = uitvoer(nevel(boomlicht(k, n, vAo, sch, vW, vS.x), vW)); }`;
+const DFS = PREC + `uniform mediump sampler2DArray uBlad; in vec2 vU; flat in vec3 vS; out vec4 uit; void main() { if (vS.x > .5 && texture(uBlad, vec3(vU, vS.y)).a < .4) discard; uit = pakDiep(gl_FragCoord.z); }`;
 const IVS = PREC + UNIFORMS_GLSL + /* glsl */`in vec3 position; in vec4 iA; in vec4 iB; uniform mat4 viewMatrix, projectionMatrix; uniform vec4 uMaten[5]; uniform vec3 uKijk; out vec3 vW; out vec3 vU; flat out vec4 vS; out vec3 vMid;
 void main() {
   vec4 M = uMaten[int(iB.z + .5)]; float s = iB.x, c = cos(iA.w), sn = sin(iA.w); vec3 mid = iA.xyz + vec3(M.x * c + M.z * sn, M.y, -M.x * sn + M.z * c) * s; vec3 d = dot(uKijk, uKijk) > .1 ? uKijk : normalize(uOog - mid); d = vec3(d.x * c - d.z * sn, max(d.y, .0), d.x * sn + d.z * c); d /= abs(d.x) + abs(d.y) + abs(d.z);
@@ -32,11 +65,15 @@ void main() {
   float ws = sin(uTijd.x * 1.1 + iA.x * .07 + iB.y * 6.28) * .02; vec3 l = (rx * position.x + ry * position.y) * M.w * s; l.x += ws * (position.y + 1.) * s * 3.; vW = mid + vec3(l.x * c + l.z * sn, l.y, -l.x * sn + l.z * c); vMid = mid; vU = vec3((f + vec2(position.x * .5 + .5, .5 - position.y * .5)) / 8., iB.z); vS = vec4(iB.y, c, sn, M.w * s); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const IFS = PREC + UNIFORMS_GLSL + LICHT_GLSL + BLAD_LICHT + /* glsl */`uniform mediump sampler2DArray uImp; uniform mediump sampler2DArray uImpN; in vec3 vW; in vec3 vU; flat in vec4 vS; in vec3 vMid; out vec4 uit;
 void main() { vec4 t = texture(uImp, vU); if (t.a < .38) discard; vec3 k = t.rgb * t.rgb; float blad = smoothstep(.0, .03, k.g - k.r * .85); if (vU.z < 2.5 && uSeizoen.x > .4 && blad > .5 && fract(sin(dot(floor(vU.xy * 1400.), vec2(12.9, 78.2))) * 4375.5) < uSeizoen.x * .8) discard; vec4 nt = texture(uImpN, vU); vec3 n = nt.rgb * 2. - 1.; n = normalize(vec3(n.x * vS.y + n.z * vS.z, n.y, -n.x * vS.z + n.z * vS.y)); vec3 w = vMid + (vW - vMid) * .8 + uZon * vS.w * .85; float sch = schaduw(w, vec3(0.)) * wolkSch(vW); vec3 ko = vW - vMid; float ao = clamp(nt.a, .15, 1.) * mix(.72, 1., clamp(ko.y / vS.w * .5 + .6, 0., 1.)); uit = uitvoer(nevel(boomlicht(bladkleur(k * 1.1, vU.z, vS.x), n, ao, sch, vW, .85), vW)); }`;
-const IDFS = PREC + `uniform mediump sampler2DArray uImp; in vec3 vU; out vec4 uit; void main() { if (texture(uImp, vU).a < .45) discard; uit = vec4(1.); }`;
+const IDFS = PREC + `uniform mediump sampler2DArray uImp; in vec3 vU; out vec4 uit; void main() { if (texture(uImp, vU).a < .45) discard; uit = pakDiep(gl_FragCoord.z); }`;
 const KVS = PREC + UNIFORMS_GLSL + /* glsl */`in vec3 position; in vec4 iA; in vec4 iB; uniform mat4 viewMatrix, projectionMatrix; out vec3 vW; out vec3 vU; flat out float vZ; out float vR; uniform float uVer;
 void main() { float c = cos(iA.w), s = sin(iA.w), d = distance(iA.xyz, uOog), lim = iB.w > 1. ? uVer : min(uVer, 54.), k = (1. - smoothstep(lim * .7, lim, d)) * (iB.w > 1. ? 1. : smoothstep(.46, .26, (uOog.y - iA.y) / d)); vec3 q = vec3(position.x * iB.x * .5, position.y * iB.y * k, 0.); float w = (sin(uTijd.x * 1.7 + iA.x * .35 + iA.z * .2) + .4 * sin(uTijd.x * 4.1 + iA.x)) * .1 * position.y * iB.y; vW = vec3(q.x * c, q.y, -q.x * s) + iA.xyz; vW.x += w; vW.z += w * .5; float cel = floor(iB.z + .5); vU = vec3((vec2(mod(cel, 2.), floor(cel * .5)) + vec2(position.x * .49 + .5, 1. - position.y * .985)) * .5, 1. - position.y); vR = position.x; vZ = iB.w; if (k < .3) vW.y -= 9.; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const KFS = PREC + UNIFORMS_GLSL + LICHT_GLSL + /* glsl */`uniform mediump sampler2DArray uBlad; in vec3 vW; in vec3 vU; flat in float vZ; in float vR; out vec4 uit;
-void main() { vec4 t = texture(uBlad, vec3(vU.xy, 5.), -1.2); if (t.a < .4 || (vZ <= 1. && 1. - vU.z > 1.08 - vR * vR * 1.05 + (texture(uRuis, vU.xy * 5.).r - .5) * .35)) discard; vec3 k = t.rgb * t.rgb * mix(.8, 1.25, fract(vZ * 9.)); float jt = uSeizoen.z; if (vZ > 1.) { float rijp = smoothstep(.32, .46, jt); k = mix(dot(k, vec3(.33)) * vec3(.8, 1.35, .35), k * 1.15, rijp); } else { float l = clamp(dot(k, vec3(.33)) / .045, .5, 1.7); float dr = smoothstep(.3, .72, texture(uRuis, vW.xz / 190.).r * .7 + texture(uRuis, vW.xz / 23.).g * .3); vec3 gr = mix(vec3(.078, .112, .028), vec3(.126, .128, .043), dr) * mix(.8, 1.2, clamp(1.1 - vU.z, 0., 1.)) * mix(vec3(1.), vec3(1.3, 1.08, .8), fract(vZ * 5.3)) * mix(1., l, .6); float bl = smoothstep(.16, .3, max(k.r, k.b) - k.g * .6); k = mix(gr, k * 2.2, bl); k = mix(k, dot(k, vec3(.33)) * vec3(1.7, 1.2, .5), uSeizoen.y * .7); } float sch = schaduw(vW, vec3(0., .3, 0.)) * wolkSch(vW); vec3 v = normalize(vW - uOog); vec3 c = k * (uZonKl * sch * (.62 * max(uZon.y, .25) + .3 + (vZ > 1. ? .5 : .18) * pow(max(dot(v, uZon), 0.), 4.)) + mix(uGrond, uHemel, .7) * (1. - vU.z * .55)); uit = uitvoer(nevel(c, vW)); }`;
+void main() { vec4 t = texture(uBlad, vec3(vU.xy, 5.), -1.2); if (t.a < .4 || (vZ <= 1. && 1. - vU.z > 1.08 - vR * vR * 1.05 + (texture(uRuis, vU.xy * 5.).r - .5) * .35)) discard; vec3 k = t.rgb * t.rgb * mix(.8, 1.25, fract(vZ * 9.)); float jt = uSeizoen.z; if (vZ > 1.) { float rijp = smoothstep(.32, .46, jt); k = mix(dot(k, vec3(.33)) * vec3(.8, 1.35, .35), k * 1.15, rijp); } else { float l = clamp(dot(k, vec3(.33)) / .045, .5, 1.7); float dr = smoothstep(.3, .72, texture(uRuis, vW.xz / 190.).r * .7 + texture(uRuis, vW.xz / 23.).g * .3); vec3 gr = mix(vec3(.078, .112, .028), vec3(.126, .128, .043), dr) * mix(.8, 1.2, clamp(1.1 - vU.z, 0., 1.)) * mix(vec3(1.), vec3(1.3, 1.08, .8), fract(vZ * 5.3)) * mix(1., l, .6); float bl = smoothstep(.16, .3, max(k.r, k.b) - k.g * .6); k = mix(gr, k * 2.2, bl); k = mix(k, dot(k, vec3(.33)) * vec3(1.7, 1.2, .5), uSeizoen.y * .7); } float sch = schaduw(vW, vec3(0., .3, 0.)) * wolkSch(vW);
+#ifdef ULTRA
+  if (vZ <= 1.) k *= vec3(.5, .56, .5) * mix(.55, 1.15, 1. - vU.z);
+#endif
+  vec3 v = normalize(vW - uOog); vec3 c = k * (uZonKl * sch * (.62 * max(uZon.y, .25) + .3 + (vZ > 1. ? .5 : .18) * pow(max(dot(v, uZon), 0.), 4.)) + mix(uGrond, uHemel, .7) * (1. - vU.z * .55)); uit = uitvoer(nevel(c, vW)); }`;
 
 const C = 8; // bosvakken per bosdeel (96 m)
 const SOORT = Texturen.SOORTEN;
@@ -68,11 +105,14 @@ export class Bomen {
 
   /** Zichtbare bomen: modellen dichtbij, opnamen verder weg. */
   voorCamera(E: Emmers, fr: THREE.Frustum, oog: THREE.Vector3) {
-    const v = this.I[0]; let n = 0; const b = new THREE.Box3(), f = this.k.q.boomNabij, L0 = 34 * f, L1 = 105 * f, V0 = 620 * f, V1 = 1250 * f; for (const c of this.delen.values()) { const r = c.n && this.half(c); b.min.set(c.x - r - 6, c.y0, c.z - r - 6); b.max.set(c.x + r + 6, c.y1, c.z + r + 6); if (!fr.intersectsBox(b)) continue; const d = Math.hypot(Math.max(0, Math.abs(c.x - oog.x) - r), Math.max(0, oog.y - c.y1), Math.max(0, Math.abs(c.z - oog.z) - r)); this.groei(v, n + c.n); if (d > L1) { const q = c.n < 4 || d < V0 ? c.d : verre(c, d < V1 ? 0 : 1); v.d.set(q, n * STAP_I); n += q.length / STAP_I; continue; } for (let i = 0; i < c.n; i++) { const o = i * STAP_I, e = Math.hypot(c.d[o] - oog.x, c.d[o + 1] + 4 - oog.y, c.d[o + 2] - oog.z); if (e < L1) E.zet(this.modellen[c.d[o + 6]], e < L0 ? 0 : 1, c.d, o); else { v.d.set(c.d.subarray(o, o + STAP_I), n * STAP_I); n++; } } }
-    v.g.instanceCount = n; v.b.clearUpdateRanges(); v.b.addUpdateRange(0, n * STAP_I); v.b.needsUpdate = true; return n;
+    this.fijn?.begin(); const v = this.I[0]; let n = 0; const b = new THREE.Box3(), f = this.k.q.boomNabij, F = this.fijn, L0 = F ? 62 : 34 * f, L1 = F ? 150 : 105 * f, V0 = 620 * f, V1 = 1250 * f; for (const c of this.delen.values()) { const r = c.n && this.half(c); b.min.set(c.x - r - 6, c.y0, c.z - r - 6); b.max.set(c.x + r + 6, c.y1, c.z + r + 6); if (!fr.intersectsBox(b)) continue; const d = Math.hypot(Math.max(0, Math.abs(c.x - oog.x) - r), Math.max(0, oog.y - c.y1), Math.max(0, Math.abs(c.z - oog.z) - r)); this.groei(v, n + c.n); if (d > L1) { const q = c.n < 4 || d < V0 ? c.d : verre(c, d < V1 ? 0 : 1); v.d.set(q, n * STAP_I); n += q.length / STAP_I; continue; } for (let i = 0; i < c.n; i++) { const o = i * STAP_I, e = Math.hypot(c.d[o] - oog.x, c.d[o + 1] + 4 - oog.y, c.d[o + 2] - oog.z); if (e < L1) { if (F) F.zet(this.fijnNr[c.d[o + 6]], e < L0 ? 0 : 1, c.d, o); else E.zet(this.modellen[c.d[o + 6]], e < L0 ? 0 : 1, c.d, o); } else { v.d.set(c.d.subarray(o, o + STAP_I), n * STAP_I); n++; } } }
+    F?.eind(); v.g.instanceCount = n; v.b.clearUpdateRanges(); v.b.addUpdateRange(0, n * STAP_I); v.b.needsUpdate = true; return n;
   }
+  /** Stand Ultra: fijne modellen van dezelfde bomen, met eigen lijsten voor beeld en dichte schaduw. */
+  private fijn: Emmers | null = null; private fijnS: Emmers | null = null; private fijnNr: number[] = [];
+  zetFijn(b: Bieb) { this.fijn = new Emmers(b, this.k.scene, this.mat); this.fijnS = new Emmers(b, this.k.sch[0], this.diep); this.fijnNr = SOORT.map(s => b.nr.get(s)!); this.versie++; }
   private half(c: Deel) { return c.d.length && Math.abs(c.x) < HALF && Math.abs(c.z) < HALF ? 48 : 192; }
-  schaduw(i: 0 | 1, E: Emmers | null, mx: number, mz: number, R: number) { const v = this.I[i + 1]; let n = 0; for (const c of this.delen.values()) { const h = this.half(c); if (h > 50 || Math.hypot(c.x - mx, c.z - mz) > R + 70) continue; this.groei(v, n + c.n); if (E && R < 170) { for (let q = 0; q < c.n; q++) { const o = q * STAP_I; if (Math.hypot(c.d[o] - mx, c.d[o + 2] - mz) < Math.min(R + 10, 90)) E.zet(this.modellen[c.d[o + 6]], 1, c.d, o); else { v.d.set(c.d.subarray(o, o + STAP_I), n * STAP_I); n++; } } } else { v.d.set(c.d, n * STAP_I); n += c.n; } } v.g.instanceCount = n; v.b.clearUpdateRanges(); v.b.addUpdateRange(0, n * STAP_I); v.b.needsUpdate = true; }
+  schaduw(i: 0 | 1, E: Emmers | null, mx: number, mz: number, R: number) { const v = this.I[i + 1], F = i ? null : this.fijnS; F?.begin(); let n = 0; for (const c of this.delen.values()) { const h = this.half(c); if (h > 50 || Math.hypot(c.x - mx, c.z - mz) > R + 70) continue; this.groei(v, n + c.n); if (E && R < 170) { for (let q = 0; q < c.n; q++) { const o = q * STAP_I; if (Math.hypot(c.d[o] - mx, c.d[o + 2] - mz) < Math.min(R + 10, 90)) { if (F) F.zet(this.fijnNr[c.d[o + 6]], R < 70 ? 0 : 1, c.d, o); else E.zet(this.modellen[c.d[o + 6]], 1, c.d, o); } else { v.d.set(c.d.subarray(o, o + STAP_I), n * STAP_I); n++; } } } else { v.d.set(c.d, n * STAP_I); n += c.n; } } F?.eind(); v.g.instanceCount = n; v.b.clearUpdateRanges(); v.b.addUpdateRange(0, n * STAP_I); v.b.needsUpdate = true; }
 
   /** Gras, bloemen, riet en rijpend graan rond de camera. */
   gras(oog: THREE.Vector3, doel: THREE.Vector3, afstand: number) {
@@ -83,7 +123,7 @@ export class Bomen {
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const a = hash01(i, j, 1), x = (i + a) * S, z = (j + hash01(i, j, 2)) * S, d = Math.hypot(x - oog.x, z - oog.z); if (d > R || !K.binnen(x, z, 4)) continue; const c = hash01(i, j, 3); if (d > R * .5 && c > .45 + (1 - d / R) * 1.1) continue; const y = K.hoogte(x, z); if (y < .12) continue; if (y < 1.1) { if (c < .16 && a < .5) zet(x, z, a * 6, 1.6, 1.3 + c * 3, 3, c); continue; }
         const pol = Math.sin(x * .19 + 3) * Math.sin(z * .23) + Math.sin(x * .53) * Math.sin(z * .47 + 1) * .6, kaal = this.kaal(x, z); if (pol + c * 1.6 < -.25 + kaal * 2.6 || kaal > .6) continue; if (ak.some(q => { const dx = x - q.x, dz = z - q.z, k = Math.cos(q.rot), s = Math.sin(q.rot); return Math.abs(dx * k - dz * s) < q.b / 2 && Math.abs(dx * s + dz * k) < q.d / 2; })) continue;
-        const e = hash01(i, j, 4), g = 1 - kaal * .8; zet(x, z, a * 6, .8 + e * .5, (.26 + e * e * .42 + Math.max(0, pol) * .12) * g, e < .07 && jt > .28 && jt < .66 ? 2 : 1, c);
+        const e = hash01(i, j, 4), g = 1 - kaal * .8, bloem = e < .07 && jt > .28 && jt < .66; if (this.k.q.ultra && !bloem) continue; /* daar doen de sprieten van gras.ts het */ zet(x, z, a * 6, .8 + e * .5, (.26 + e * e * .42 + Math.max(0, pol) * .12) * g, bloem ? 2 : 1, c);
       }
     }
     v.g.instanceCount = n; v.b.clearUpdateRanges(); v.b.addUpdateRange(0, n * STAP_I); v.b.needsUpdate = true;

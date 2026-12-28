@@ -27,7 +27,7 @@ const I: Instel = { kwaliteit: 'auto', middag: true, geluid: true, auto: null };
 const bewaarI = () => { try { localStorage.setItem('arvandor', JSON.stringify(I)); } catch { /* idem */ } };
 /** Eerste schatting van wat dit apparaat aankan; de hoofdlus stelt daarna bij. */
 function schat(): Stand { if (I.auto) return I.auto; const c = document.createElement('canvas').getContext('webgl2'), x = c?.getExtension('WEBGL_debug_renderer_info'), g = String(c && x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''); c?.getExtension('WEBGL_lose_context')?.loseContext(); const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 4, k = navigator.hardwareConcurrency || 4; if (/SwiftShader|llvmpipe|Mali-(4|T|G5[12])|Adreno.*\b[345]\d\d\b|PowerVR/i.test(g) || mem <= 2 || k <= 3) return 'laag'; if (!tik && /NVIDIA|GeForce|RTX|Radeon (RX|Pro)|Apple M\d/i.test(g) && mem >= 8) return 'hoog'; return 'midden'; }
-const stand: Stand = (P.get('stand') as Stand | null) ?? (I.kwaliteit === 'auto' ? schat() : I.kwaliteit), Q: Kwaliteit = Beeld.kwaliteit(stand), vast = P.has('vast'); if (P.has('kaal')) Q.hdr = false; if (tik && stand !== 'hoog') Q.dpr = stand === 'laag' ? 1.1 : 1.6;
+const stand: Stand = (P.get('stand') as Stand | null) ?? (I.kwaliteit === 'auto' ? schat() : I.kwaliteit), Q: Kwaliteit = Beeld.kwaliteit(stand), vast = P.has('vast'); if (P.has('kaal')) Q.hdr = false; if (tik && !Q.hdr) Q.dpr = stand === 'laag' ? 1.1 : 1.6;
 const G = new Geluid(); G.aan = I.geluid;
 
 let B: Beeld, cam: StadCamera, spel: Spel, tools: Gereedschap, ui: UI | null = null, foto: Plaatjes, menu = true, laatst = 0, tijd = 0, bezig = false, laatsteBewaring = 0, maandBewaren = false;
@@ -37,7 +37,7 @@ function meet() { B.maat(innerWidth, innerHeight, devicePixelRatio || 1); }
 /** Houdt het spel vloeiend: eerst minder beeldpunten, dan minder detail ver weg. */
 function regel(ms: number) {
   if (ms > 200) return; F.ms += (ms - F.ms) * .06; if (vast || ++F.n < 45) return; if (F.ms > 31) { F.traag++; F.vlot = 0; } else if (F.ms < 19) { F.vlot++; F.traag = 0; } else F.traag = F.vlot = 0;
-  if (F.traag > 40) { F.traag = 0; F.n = 0; if (B.hdr?.hoek && B.schaal < .85) B.hdr.hoek = false; else if (B.schaal > .62) { B.schaal = Math.max(.6, B.schaal - .1); meet(); } else if (B.q.lod > .5) B.q.lod *= .84; else if (I.kwaliteit === 'auto' && stand !== 'laag') { I.auto = stand === 'hoog' ? 'midden' : 'laag'; bewaarI(); } }
+  if (F.traag > 40) { F.traag = 0; F.n = 0; if (B.hdr?.hoek && B.schaal < .85) B.hdr.hoek = false; else if (B.schaal > .62) { B.schaal = Math.max(.6, B.schaal - .1); meet(); } else if (B.q.lod > .5) B.q.lod *= .84; else if (I.kwaliteit === 'auto' && stand !== 'laag') { I.auto = stand === 'ultra' ? 'hoog' : stand === 'hoog' ? 'midden' : 'laag'; bewaarI(); } }
   else if (F.vlot > 240) { F.vlot = 0; F.n = 0; if (B.schaal < 1) { B.schaal = Math.min(1, B.schaal + .08); meet(); } else if (B.q.lod < Beeld.kwaliteit(stand).lod) B.q.lod *= 1.1; }
 }
 
@@ -51,7 +51,7 @@ function instelling(n: string, v: string) {
 }
 
 // ─── Slagveld ───
-let slag: SlagSpel | null = null; const FIG = { laag: 130, midden: 220, hoog: 340 };
+let slag: SlagSpel | null = null; const FIG = { laag: 130, midden: 220, hoog: 340, ultra: 420 };
 /** Verlaat stad of menu, speelt één slag en geeft de uitslag door. */
 async function vecht(plan: SlagPlan, titel: string, klaar: (u: Uitslag) => void) {
   await wacht('De legers trekken op'); const bieb = await B.laadOorlog(); ui?.weg(); ui = null; tools?.ruimOp(); plan.figMax = FIG[stand]; const s = maakSlag(plan); if (plan.soort !== 'stad') { s.w.tel = spel.w.tel; s.w.uur = 15; } B.begin(s.w); B.stad.beleg = true; cam.t = s.w.kaart; const b = new SlagBeeld(B, s, bieb); menu = false; $('#begin')?.remove();

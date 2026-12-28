@@ -17,8 +17,8 @@ const f16 = (v: number) => { const s = v < 0 ? 0x8000 : 0; v = Math.abs(v); if (
 function bewaard(map: string, wat: unknown[], reken: () => Float32Array): Float32Array { const f = `${map}/${createHash('sha1').update(JSON.stringify(wat)).digest('hex')}.ao`; if (existsSync(f)) { const b = readFileSync(f); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); } const a = reken(); writeFileSync(f, new Uint8Array(a.buffer)); return a; }
 /** Wat alleen op het slagveld nodig is, staat in een eigen pakket dat pas bij de eerste slag wordt geladen. */
 const strijd = (n: string) => /^[stv]-|^(pijl|kei|puin)$/.test(n);
-export async function pak(werk: string, uit: string) { await pakDeel(werk, uit, 'modellen', n => !strijd(n), true); await pakDeel(werk, uit, 'oorlog', strijd, false); }
-async function pakDeel(werk: string, uit: string, bestand: string, mee: (n: string) => boolean, metBomen: boolean) {
+export async function pak(werk: string, uit: string) { await pakDeel(werk, uit, 'modellen', n => !strijd(n), true); await pakDeel(werk, uit, 'oorlog', strijd, false); /* fijne bomen voor stand Ultra */ if (existsSync(`${werk}/bomen-uit/fijn-eik.json`)) await pakDeel(werk, uit, 'bomen', () => false, true, 'fijn-'); }
+async function pakDeel(werk: string, uit: string, bestand: string, mee: (n: string) => boolean, metBomen: boolean, voor = '') {
   const SCHAAL = 80, P: number[] = [], N: number[] = [], U: number[] = [], E: number[] = [], I: number[] = [], info: Record<string, ModelInfo> = {}; const t0 = Date.now(); const rap: string[] = [];
   const voeg = (naam: string, nivs: { p: number[]; n: number[]; uv: number[]; ex: number[]; w: number[]; ao: ArrayLike<number>; idx: number[]; flip: boolean }[]) => {
     let r = 0, h = 0, b = 0, d = 0, y0 = 0; const niv = nivs.map((m, k) => {
@@ -42,7 +42,7 @@ async function pakDeel(werk: string, uit: string, bestand: string, mee: (n: stri
   }
   const bomen: Record<string, unknown> = {};
   if (metBomen) for (const naam of ['eik', 'linde', 'wilg', 'spar', 'den']) {
-    const f = `${werk}/bomen-uit/${naam}.json`; if (!existsSync(f)) { console.log('ontbreekt', naam); continue; } const t = JSON.parse(readFileSync(f, 'utf8'));
+    const f = `${werk}/bomen-uit/${voor}${naam}.json`; if (!existsSync(f)) { console.log('ontbreekt', naam); continue; } const t = JSON.parse(readFileSync(f, 'utf8'));
     voeg(naam, t.niv.map((m: { pos: number[]; nor: number[]; uv: number[]; ex: number[]; idx: number[] }) => { const n = m.pos.length / 3, ex: number[] = [], w: number[] = [], ao: number[] = []; for (let i = 0; i < n; i++) { ex.push(m.ex[i * 3 + 1], 0, 0, 0); ao.push(Math.max(.08, m.ex[i * 3])); w.push(m.ex[i * 3 + 2]); } return { p: m.pos, n: m.nor, uv: m.uv, ex, w, ao, idx: m.idx, flip: false }; }));
     bomen[naam] = { R: t.R, cen: t.cen, hoogte: t.hoogte, breed: t.breed };
   }

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DEEL, LAGEN, ModelInfo, Bibliotheek, STOF, ZADEL, laagNr } from './lagen';
 import { STRIJD_FS, STRIJD_KL, STRIJD_VS } from './strijd';
 import { Kern } from './kern';
+import { HEMEL_GLSL } from './lucht';
 import { LAGEN_GLSL, LICHT_GLSL, PREC, SHADE_GLSL, UNIFORMS_GLSL } from './shaders';
 import type { Texturen } from './texturen';
 
@@ -148,7 +149,18 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
   vE = vec4(e.x, e.y, e.z / 255., e.w / 255.); vI = iB; vAo = n.w * .5 + .5; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const BOUW_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + /* glsl */`
 in vec3 vW; in vec3 vN; in vec2 vU; in vec3 vL; flat in vec4 vE; flat in vec4 vI; in float vAo; out vec4 uit;
+#ifdef ULTRA
+${HEMEL_GLSL}
+/** Hoe hoog een steen of pan uitsteekt, afgelezen uit de foto: voegen zijn donker. */
+float bult(vec2 u, float l, float m) { return smoothstep(.12, .62, dot(textureLod(uKl, vec3(u, l), m).rgb, vec3(.35, .45, .2))); }
+/** Reliëf: volgt de blik door het hoogteverloop van de foto, zodat voegen echt diep liggen. Geeft de verschoven plek en de hoogte daar. */
+vec3 relief(vec2 u, float l, vec3 n, float d) {
+  vec3 px = dFdx(vW), py = dFdy(vW), a = cross(py, n), b = cross(n, px); vec2 ux = dFdx(u), uy = dFdy(u); float dt = dot(px, a); if (abs(dt) < 1e-12) return vec3(u, .6); vec3 V = normalize(uOog - vW); vec3 gu = (a * ux.x + b * uy.x) / dt, gv = (a * ux.y + b * uy.y) / dt; vec2 s = vec2(dot(gu, V), dot(gv, V)) / max(dot(V, n), .3) * (l > 7.5 && l < 8.5 ? .018 : .042) * smoothstep(48., 26., d);
+  float mp = clamp(log2(max(length(ux), length(uy)) * 1024.), 0., 6.), h = 1., v = 1., H = bult(u, l, mp), w = H; vec2 q = u; for (int i = 0; i < 9; i++) { if (h <= H) break; w = H; v = h; h -= 1. / 9.; q -= s / 9.; H = bult(q, l, mp); } float t = clamp((v - w) / max((v - w) + (H - h), 1e-3), 0., 1.); return vec3(mix(q + s / 9., q, t), mix(w, H, t));
+}
+#else
 uniform vec3 uTop;
+#endif
 vec3 palet(float s) { return s < .2 ? vec3(1.04, .99, .9) : s < .4 ? vec3(1.02, .94, .8) : s < .55 ? vec3(.95, .97, .97) : s < .7 ? vec3(1.06, .96, .82) : s < .85 ? vec3(.98, .92, .84) : vec3(1.03, 1.01, .97); }
 #if MENS == 1
 flat in vec4 vK;
@@ -163,13 +175,27 @@ void main() {
   // In aanbouw: het gebouw groeit van onder naar boven uit de steigers.
   if (vL.y > vI.w || inDeWeg(vW)) discard;
 #endif
-  float lg = vE.x; vec4 t = texture(uKl, vec3(vU, lg)); vec3 alb = t.rgb * t.rgb;
+  float lg = vE.x; vec2 U = vU;
+#if defined(ULTRA) && MENS == 0
+  float dO = distance(vW, uOog); bool steen = lg < 8.5 && lg != ${L('riet')}; vec3 re = vec3(U, .6), nR = normalize(gl_FrontFacing ? vN : -vN); vec2 gx = dFdx(vU), gy = dFdy(vU); if (steen && dO < 48.) { re = relief(U, lg, nR, dO); U = re.xy; }
+  vec4 t = textureGrad(uKl, vec3(U, lg), gx, gy); vec2 U2 = U; float af = 0.;
+  if (lg == ${L('breuk')} || lg == ${L('veld')} || lg == ${L('blok')} || lg == ${L('pleister')}) { /* tweede stuk van dezelfde foto, met ruis gemengd: geen zichtbare herhaling */ af = smoothstep(.44, .56, texture(uRuis, vec2(dot(vW.xz, vec2(.73, .68)), vW.y) / 11.).b); U2 = U + (lg == ${L('blok')} ? vec2(.5, .5) : vec2(.37, .61)); if (af > .01) t = mix(t, textureGrad(uKl, vec3(U2, lg), gx, gy), af); }
+#else
+  vec4 t = texture(uKl, vec3(U, lg));
+#endif
+  vec3 alb = t.rgb * t.rgb;
 #if STRIJD == 1 && MENS == 0
   alb *= vH * roet;
 #endif
   vec3 ng = normalize(gl_FrontFacing ? vN : -vN), nn = ng; float glas = 0., ao = vAo, ruw = .82; vec3 em = vec3(0.);
 #if NORMAAL == 1
-  vec3 tn = leesN(texture(uNo, vec3(vU, lg))); vec3 T = abs(ng.y) > .97 ? vec3(1., 0., 0.) : normalize(vec3(ng.z, 0., -ng.x)); nn = normalize(T * tn.x * 1.25 + cross(ng, T) * tn.y * 1.25 + ng * tn.z);
+  
+#if defined(ULTRA) && MENS == 0
+  vec3 tn = leesN(mix(textureGrad(uNo, vec3(U, lg), gx, gy), textureGrad(uNo, vec3(U2, lg), gx, gy), step(.5, af)));
+#else
+  vec3 tn = leesN(texture(uNo, vec3(U, lg)));
+#endif
+   vec3 T = abs(ng.y) > .97 ? vec3(1., 0., 0.) : normalize(vec3(ng.z, 0., -ng.x)); nn = normalize(T * tn.x * 1.25 + cross(ng, T) * tn.y * 1.25 + ng * tn.z);
 #endif
 #if MENS == 1
   alb *= vK.rgb; vec3 kijk = normalize(uOog - vW); float rand = 1. - max(dot(kijk, ng), 0.); ruw = .95;
@@ -188,8 +214,22 @@ void main() {
   float s = vI.y, vlek = texture(uRuis, vW.xz / 37. + vW.y / 23.).g; alb *= mix(vec3(1.), palet(fract(s * 5.3)) * (.84 + .3 * fract(s * 17.7)), vE.z) * mix(.84, 1.12, vlek);
   // Opspattend vuil onderaan, mos en strepen naar beneden.
   float muur = 1. - abs(ng.y); alb *= mix(vec3(1.), vec3(.66, .61, .53), muur * (1. - smoothstep(.0, 1.5, vL.y)) * .75); float regen = texture(uRuis, vec2(dot(vW.xz, vec2(.71, .7)) / 5., vW.y / 60.)).a; alb *= mix(1., .8, muur * smoothstep(.5, .85, regen)); if (ng.y > .3) alb = mix(alb, alb * vec3(.72, .86, .5), smoothstep(.6, .85, vlek) * .55);
+#ifdef ULTRA
+  { // Verwering: optrekkend vocht en alg onderaan, lekstrepen, mos op de schaduwkant van daken, verbleekte nokken.
+    float r1 = texture(uRuis, vec2(dot(vW.xz, vec2(.71, .7)) / 2.1, vW.y / 9.)).r, r2 = texture(uRuis, vec2(dot(vW.xz, vec2(.71, .7)) / .9, vW.y / 26. + s)).g, no = .5 - .5 * dot(normalize(ng.xz + 1e-4), normalize(uZon.xz)); bool hout = lg > 9.5 && lg < 12.5;
+    if (lg < 13.) { float vocht = muur * smoothstep(1.9, .1, vL.y + (r1 - .5) * 2.2); alb *= mix(vec3(1.), vec3(.6, .62, .5), vocht * .7); ruw -= vocht * .12; alb *= mix(1., .72, muur * smoothstep(.52, .8, r2) * smoothstep(.35, .65, r1) * .8); alb = mix(alb, dot(alb, vec3(.33)) * vec3(.62, .98, .38), (vocht * .5 + .25 * muur) * no * smoothstep(.45, .7, r1) * .55); if (ng.y > .25 && !hout) { float mos = smoothstep(.5, .72, r1 * .55 + vlek * .45 + no * .12); alb = mix(alb, dot(alb, vec3(.4)) * vec3(.92, 1.02, .5), mos * (lg == ${L('riet')} ? .16 : .42)); ruw = mix(ruw, .95, mos); } alb *= .86 + .28 * texture(uRuis, vec2(dot(vW.xz, vec2(.71, .7)), vW.y) / 3.7).b; /* geverfd hout en baksteen verschieten in weer en wind */ alb = mix(alb, vec3(dot(alb, vec3(.3, .5, .2))) * vec3(1.08, 1., .92), .2 + .12 * vlek); }
+    if (steen) { ao *= mix(.62, 1.06, re.z); alb *= mix(.82, 1.05, re.z); }
+    if (lg == ${L('lei')} || lg == ${L('leien')}) ruw = min(ruw, .5); else if (lg == ${L('blok')}) ruw = min(ruw, .7); else if (lg == ${L('pannen')} || lg == ${L('rood')}) ruw = min(ruw, .66);
+  }
 #endif
-  if (lg == ${L('ramen')} || lg == ${L('ver')}) { glas = smoothstep(.02, .05, t.b - t.r); if (glas > 0.) { vec3 v = normalize(vW - uOog), r = reflect(v, normalize(mix(ng, nn, .25))); float fr = .06 + .94 * pow(1. - max(dot(-v, ng), 0.), 4.); vec3 hem = mix(uNevel, uTop * 1.6, smoothstep(0., .5, r.y)) + uGloed * pow(max(dot(r, uZon), 0.), 60.) * 3.; alb = mix(alb, alb * .3, glas); em = hem * glas * (fr * .85 + .07); vec2 vak = floor(vU * 4.); float aan = step(fract(s * 91.7 + vak.x * .37 + vak.y * .61 + floor(vL.y / 2.6) * .43 + floor(dot(vL.xz, vec2(.31, .27))) * .29), .62) * vI.z; em += vec3(1.5, .62, .15) * (.55 + .45 * smoothstep(.02, .3, t.g)) * glas * aan * uTijd.z * .95; ruw = mix(ruw, .3, glas); } }
+#endif
+  if (lg == ${L('ramen')} || lg == ${L('ver')}) { glas = smoothstep(.02, .05, t.b - t.r); if (glas > 0.) { vec3 v = normalize(vW - uOog), r = reflect(v, normalize(mix(ng, nn, .25))); float fr = .06 + .94 * pow(1. - max(dot(-v, ng), 0.), 4.); 
+#ifdef ULTRA
+    /* Oud glas is nooit vlak: elk ruitje spiegelt een ander stukje lucht, of de overkant van de straat. */ vec2 rt = floor(vU * 32.); vec3 sch = vec3(fract(sin(dot(rt, vec2(12.9, 78.2))) * 437.5), fract(sin(dot(rt, vec2(39.3, 11.1))) * 837.1), .5) - .5; r = normalize(reflect(v, normalize(ng + sch * .07 + (nn - ng) * .12))); vec3 hem = mix(uGrond * 1.4 + uZonKl * .05, lucht(normalize(vec3(r.x, max(r.y, .02), r.z)), 0.), smoothstep(-.04, .16, r.y + .14 + (texture(uRuis, r.xz * .7 + s).r - .5) * .22)) + uZonKl * pow(max(dot(r, uZon), 0.), 420.) * 6.; fr = .09 + .91 * pow(1. - max(dot(-v, ng), 0.), 4.);
+#else
+    vec3 hem = mix(uNevel, uTop * 1.6, smoothstep(0., .5, r.y)) + uGloed * pow(max(dot(r, uZon), 0.), 60.) * 3.;
+#endif
+     alb = mix(alb, alb * .3, glas); em = hem * glas * (fr * .85 + .07); vec2 vak = floor(vU * 4.); float aan = step(fract(s * 91.7 + vak.x * .37 + vak.y * .61 + floor(vL.y / 2.6) * .43 + floor(dot(vL.xz, vec2(.31, .27))) * .29), .62) * vI.z; em += vec3(1.5, .62, .15) * (.55 + .45 * smoothstep(.02, .3, t.g)) * glas * aan * uTijd.z * .95; ruw = mix(ruw, .3, glas); } }
   if (vE.w > .5) { float f = .75 + .25 * sin(uTijd.x * 9. + s * 40.) * sin(uTijd.x * 5.3); em += alb * vec3(3.2, 1.7, .7) * f * (.6 + 1.6 * uTijd.z); }
 #if STRIJD == 0
   if (vI.z < -.01) { alb *= .35; em += vec3(1.8, .55, .08) * smoothstep(.45, .8, texture(uRuis, vW.xz / 9. + vec2(0., -uTijd.x * .12)).b) * -vI.z; } // brand
@@ -214,7 +254,7 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
 }`;
 /** Silhouet in huiskleur, alleen waar een gebouw de figuur verbergt. */
 const SCHIM_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + `flat in vec3 vKl; out vec4 uit; void main() { uit = uitvoer(vKl * 1.5 + .16); uit.a = .62; }`;
-export const LEEG_FS = PREC + `out vec4 uit; void main() { uit = vec4(1.); }`;
+export const LEEG_FS = PREC + `out vec4 uit; void main() { uit = pakDiep(gl_FragCoord.z); }`;
 export function bouwMaterialen(k: Kern, t: Texturen, b: Bieb) {
   const u = { uKl: { value: t.kleur }, uNo: { value: t.norm } }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 0 };
   const uTint = { value: new THREE.Vector4(.6, 1, .5, .8) }; const SPOOK_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + `in vec3 vN; in vec2 vU; flat in vec4 vE; in float vAo; out vec4 uit; uniform vec4 uTint; void main() { vec3 t = texture(uKl, vec3(vU, vE.x)).rgb, n = normalize(vN); vec3 k = t * t * (uZonKl * max(dot(n, uZon), 0.) + hemel(n) * vAo); uit = uitvoer(mix(k, uTint.rgb * (dot(k, vec3(.33)) * 1.6 + .12), .62)); uit.a = uTint.a; }`;

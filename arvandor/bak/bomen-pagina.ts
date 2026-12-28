@@ -4,8 +4,9 @@
 // 3. twee lichte modellen: stam met takken plus bladkaarten op de zwaartepunten van het echte blad.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptSimplifier } from 'meshoptimizer';
 
-interface Opt { naam: string; url: string; alfa: string; knopen: string[] | null; blad: string; hoogte: number; naald: boolean; frame: number; K: [number, number]; kaart: number; k: number }
+interface Opt { naam: string; url: string; alfa: string; knopen: string[] | null; blad: string; hoogte: number; naald: boolean; frame: number; K: [number, number]; kaart: number; k: number; /** Alleen de fijne modellen voor stand Ultra maken. */ fijn?: boolean; fijnK?: number }
 const G = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false });
 const post = (naam: string, data: BodyInit) => fetch('/uit/' + naam, { method: 'POST', body: data });
 const log = (...a: unknown[]) => console.log(...a);
@@ -117,6 +118,7 @@ async function bak(o: Opt) {
   // 1. Impostor.
   const cen = doos.getCenter(new THREE.Vector3()); let R = 0;
   for (const d of delen) { const p = d.geo.attributes.position; for (let i = 0; i < p.count; i += 5) R = Math.max(R, Math.hypot(p.getX(i) - cen.x, p.getY(i) - cen.y, p.getZ(i) - cen.z)); }
+  if (o.fijn) { await fijn(o, delen, pts, ao, kroonMid, maat, cen, R); log(o.naam, 'fijn klaar', ((performance.now() - t0) / 1000).toFixed(0) + ' s'); return; }
   const F = 8, fr = o.frame, N = F * fr, atA = new Uint8ClampedArray(N * N * 4), atB = new Uint8ClampedArray(N * N * 4);
   const cam = new THREE.OrthographicCamera(-R, R, R, -R, .1, R * 4);
   const foto = (c: THREE.Camera, px: number, ss: number) => { mats.forEach(m => m.uniforms.uModus.value = 0); const k = teken(scene, c, px, ss); mats.forEach(m => m.uniforms.uModus.value = 1); const n = teken(scene, c, px, ss); return verklein(k.d, n.d, k.n, ss); };
@@ -208,5 +210,32 @@ async function bak(o: Opt) {
   const m0 = model(0), m1 = model(1);
   await post(`${o.naam}.json`, JSON.stringify({ naam: o.naam, R, cen: [cen.x, cen.y, cen.z], hoogte: maat.y, breed: Math.max(maat.x, maat.z), niv: [m0, m1] }));
   log(o.naam, 'klaar', ((performance.now() - t0) / 1000).toFixed(0) + ' s', 'tri', m0.idx.length / 3, m1.idx.length / 3, 'blad m2', area.toFixed(0));
+}
+/**
+ * Fijne modellen (Ultra): het gescande hout zelf, teruggebracht tot een paar duizend driehoeken, met honderden kleine
+ * bladkaarten op de plek van het echte blad. De kroon houdt zo de grillige vorm van de scan.
+ */
+async function fijn(o: Opt, delen: { geo: THREE.BufferGeometry; blad: boolean }[], pts: number[], ao: (x: number, y: number, z: number) => number, kroonMid: THREE.Vector3, maat: THREE.Vector3, cen: THREE.Vector3, R: number) {
+  await MeshoptSimplifier.ready; let zaad = 11; const rnd = () => { zaad = (zaad * 16807) % 2147483647; return zaad / 2147483647; };
+  // Hout: alle delen samen, gelijke punten aan elkaar.
+  const wp: number[] = [], wn: number[] = [], wi: number[] = [], pl = new Map<string, number>(); for (const d of delen) { if (d.blad) continue; const p = d.geo.attributes.position, n = d.geo.attributes.normal, ix = d.geo.index!, her = new Int32Array(p.count); for (let i = 0; i < p.count; i++) { const s = `${Math.round(p.getX(i) * 500)},${Math.round(p.getY(i) * 500)},${Math.round(p.getZ(i) * 500)}`; let j = pl.get(s); if (j === undefined) { j = wp.length / 3; pl.set(s, j); wp.push(p.getX(i), p.getY(i), p.getZ(i)); wn.push(0, 0, 0); } wn[j * 3] += n.getX(i); wn[j * 3 + 1] += n.getY(i); wn[j * 3 + 2] += n.getZ(i); her[i] = j; } for (let i = 0; i < ix.count; i += 3) { const a = her[ix.getX(i)], b = her[ix.getX(i + 1)], c = her[ix.getX(i + 2)]; if (a !== b && b !== c && a !== c) wi.push(a, b, c); } }
+  const model = (doel: number, K: number, lagen: number, ms: number) => {
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], ex: number[] = [], idx: number[] = [];
+    if (wi.length) { const [r, fout] = MeshoptSimplifier.simplify(new Uint32Array(wi), new Float32Array(wp), 3, doel * 3, .08, ['Prune']); const m = new Map<number, number>(); for (const v of r) { let j = m.get(v); if (j === undefined) { j = pos.length / 3; m.set(v, j); const x = wp[v * 3], y = wp[v * 3 + 1], z = wp[v * 3 + 2], l = Math.hypot(wn[v * 3], wn[v * 3 + 1], wn[v * 3 + 2]) || 1; pos.push(x, y, z); nor.push(wn[v * 3] / l, wn[v * 3 + 1] / l, wn[v * 3 + 2] / l); uv.push(0, 0); ex.push(Math.min(1, ao(x, y, z) * 1.1), 0, Math.max(0, (y / maat.y - .3) * .5)); } idx.push(j); } log(o.naam, 'hout', wi.length / 3, '->', r.length / 3, 'fout', fout.toFixed(4)); }
+    // Blad: groepen rond echte zwaartepunten; buitenste blad telt zwaarder, want dat zie je.
+    const n = Math.min(26000, K * 40), P: number[] = [], w: number[] = []; for (let i = 0; i < n; i++) { const q = Math.floor(rnd() * pts.length / 3) * 3; P.push(pts[q], pts[q + 1], pts[q + 2]); w.push(.3 + Math.pow(Math.min(1, ao(pts[q], pts[q + 1], pts[q + 2]) * 1.3), 1.5)); }
+    const c = P.slice(0, K * 3), van = new Int32Array(n); for (let it = 0; it < 9; it++) { const s = new Float64Array(K * 4); for (let i = 0; i < n; i++) { let b = 0, bd = 1e9; const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; for (let k = 0; k < K; k++) { const dx = c[k * 3] - x, dy = c[k * 3 + 1] - y, dz = c[k * 3 + 2] - z, d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; b = k; } } van[i] = b; s[b * 4] += x * w[i]; s[b * 4 + 1] += y * w[i]; s[b * 4 + 2] += z * w[i]; s[b * 4 + 3] += w[i]; } for (let k = 0; k < K; k++) if (s[k * 4 + 3]) for (let q = 0; q < 3; q++) c[k * 3 + q] = s[k * 4 + q] / s[k * 4 + 3]; }
+    const rr = Math.max(maat.x, maat.y) * o.kaart, sr = new Float32Array(K), sn = new Float32Array(K); for (let i = 0; i < n; i++) { const k = van[i]; sr[k] += Math.hypot(P[i * 3] - c[k * 3], P[i * 3 + 1] - c[k * 3 + 1], P[i * 3 + 2] - c[k * 3 + 2]); sn[k]++; }
+    for (let k = 0; k < K; k++) {
+      if (sn[k] < 3) continue; const mid = new THREE.Vector3(c[k * 3], c[k * 3 + 1], c[k * 3 + 2]), s = THREE.MathUtils.clamp(sr[k] / sn[k] * 2.1, rr * .42, rr * .85) * ms * (.9 + rnd() * .25), buiten = new THREE.Vector3(mid.x, 0, mid.z).normalize(), a0 = ao(mid.x, mid.y, mid.z);
+      for (let q = 0; q < lagen; q++) {
+        let u: THREE.Vector3, v: THREE.Vector3; if (o.naald) { const zij = new THREE.Vector3(-buiten.z, 0, buiten.x), uit = buiten.clone(); uit.y = -.25 - rnd() * .2; uit.normalize(); if (q === 0) { u = zij; v = uit.multiplyScalar(-1); } else { u = uit; v = new THREE.Vector3(0, 1, 0).addScaledVector(zij, q === 1 ? .45 : -.6).normalize(); } } else { const h = q * Math.PI / lagen + rnd() * 1.2; u = new THREE.Vector3(Math.cos(h), (rnd() - .5) * .9, Math.sin(h)).normalize(); v = new THREE.Vector3((rnd() - .5) * .9, 1, (rnd() - .5) * .9); v.addScaledVector(u, -v.dot(u)).normalize(); if (q === lagen - 1) v = new THREE.Vector3().crossVectors(u, v).addScaledVector(v, .5).normalize(); }
+        const vak = Math.floor(rnd() * 4), ux = (vak & 1) * .5, uy = (vak >> 1) * .5, sp = rnd() < .5, o0 = pos.length / 3, vl = u.clone().cross(v).normalize();
+        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const p = mid.clone().addScaledVector(u, a * s).addScaledVector(v, b * s); pos.push(p.x, p.y, p.z); const nk = p.clone().sub(kroonMid).normalize(), ng = p.clone().sub(mid).normalize(); if (vl.dot(nk) < 0) vl.negate(); nk.addScaledVector(ng, .45).addScaledVector(vl, .5); nk.y += .15; nk.normalize(); nor.push(nk.x, nk.y, nk.z); uv.push(ux + .5 * (sp ? (1 - a) / 2 : (1 + a) / 2), uy + .5 * (1 - (1 + b) / 2)); ex.push(Math.min(1, ao(p.x, p.y, p.z) * .55 + a0 * .6), 1, .35 + .65 * Math.min(1, p.length() / maat.y)); } idx.push(o0, o0 + 1, o0 + 2, o0, o0 + 2, o0 + 3);
+      }
+    }
+    return { pos, nor, uv, ex, idx };
+  };
+  const z = o.naald ? 1.25 : 1, niv = [model(2600, Math.round(o.fijnK! * z), 3, 1), model(700, Math.round(o.fijnK! * .36 * z), 2, 1.42)]; await post(`fijn-${o.naam}.json`, JSON.stringify({ naam: o.naam, R, cen: [cen.x, cen.y, cen.z], hoogte: maat.y, breed: Math.max(maat.x, maat.z), niv })); log(o.naam, 'driehoeken', niv.map(q => q.idx.length / 3).join('/'));
 }
 (window as unknown as { bak: typeof bak }).bak = bak;

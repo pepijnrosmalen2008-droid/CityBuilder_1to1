@@ -20,8 +20,12 @@ const FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + /* glsl
 uniform mediump sampler2D uInfo; in vec3 vW; in vec3 vE; flat in float vL; out vec4 uit;
 void main() {
   vec2 uv = (vW.xz + ${HALF.toFixed(1)}) / ${(MAAT + STAP).toFixed(1)} + ${(.5 / N).toFixed(6)}; vec4 i = texture(uInfo, uv), r = texture(uRuis, vW.xz / 17.), r3 = texture(uRuis, vW.xz / 140.); vec3 n; n.xz = i.rg * 2. - 1.; n.y = sqrt(max(.04, 1. - dot(n.xz, n.xz))); float ao = i.a, soort = vL, dw = vE.y, alf, ruw = .9; vec3 k, ng = n;
+  vec2 wU = vW.xz;
+#ifdef ULTRA
+  /* Reliëf: bolle keien met diepe voegen, kiezels en wagensporen in zand. */ float bol = .7; if (soort < 2.5) { float dO = distance(vW, uOog), lm = soort > 1.5 ? ${TM.kassei.toFixed(2)} : ${TM.grind.toFixed(2)}, ll = soort > 1.5 ? ${laagNr('kassei')}.0 : soort > .5 ? ${laagNr('grind')}.0 : ${laagNr('aarde')}.0; if (dO < 70.) { vec3 V = normalize(uOog - vW); vec2 s = V.xz / max(V.y, .25) * .05 * smoothstep(70., 35., dO); float mp = clamp(log2(max(length(dFdx(vW.xz)), length(dFdy(vW.xz))) / lm * 1024.), 0., 6.), h = 1., H = 0.; for (int i = 0; i < 8; i++) { H = smoothstep(.12, .6, textureLod(uKl, vec3(wU / lm, ll), mp).g); if (h <= H) break; h -= .125; wU -= s * .125; } bol = mix(.7, H, smoothstep(70., 35., dO)); } }
+#endif
   if (soort < 2.5) { // wegen: 0 pad, 1 landweg, 2 kassei
-    float lg = soort > 1.5 ? ${laagNr('kassei')}.0 : soort > .5 ? ${laagNr('grind')}.0 : ${laagNr('aarde')}.0, m = soort > 1.5 ? ${TM.kassei.toFixed(2)} : ${TM.grind.toFixed(2)}; vec3 t = texture(uKl, vec3(vW.xz / m, lg)).rgb; k = t * t; float kr = step(1.5, vE.x), spoor = exp(-pow((abs(dw) - .34) * 7., 2.)) * (1. - kr) + kr * .35, mid = exp(-pow(dw * 4.5, 2.)) * (1. - kr);
+    float lg = soort > 1.5 ? ${laagNr('kassei')}.0 : soort > .5 ? ${laagNr('grind')}.0 : ${laagNr('aarde')}.0, m = soort > 1.5 ? ${TM.kassei.toFixed(2)} : ${TM.grind.toFixed(2)}; vec3 t = texture(uKl, vec3(wU / m, lg)).rgb; k = t * t; float kr = step(1.5, vE.x), spoor = exp(-pow((abs(dw) - .34) * 7., 2.)) * (1. - kr) + kr * .35, mid = exp(-pow(dw * 4.5, 2.)) * (1. - kr);
     if (soort < 1.5) { vec3 a = texture(uKl, vec3(vW.zx / 4.3, ${laagNr('aarde')}.0)).rgb; a *= a; k = mix(k, a, .35 + spoor * .55); k *= 1. - spoor * .2; } else { vec3 a = texture(uKl, vec3(vW.xz / 4.1, ${laagNr('aarde')}.0)).rgb; k = mix(k * .92, a * a, smoothstep(.55, .8, r.g) * .4 + smoothstep(.7, 1., abs(dw)) * .45); k *= 1. - spoor * .13; ruw = .6; }
     k *= mix(.86, 1.12, r3.g); alf = smoothstep(1., soort > 1.5 ? .8 : .62, abs(dw) + (r.r - .5) * .34) * min(vE.x, 1.); if (soort < .5) alf *= .82 - mid * .35 * r.b;
   } else { // akkers: 3 graan, 4 groen, 5 braak, 6 gerst
@@ -29,7 +33,10 @@ void main() {
     vec3 groen = mix(vec3(.075, .115, .03), vec3(.12, .15, .045), r.b), goud = mix(vec3(.38, .25, .085), vec3(.47, .33, .13), r.b), gewas = g < .5 ? mix(groen, goud, rijp) : g < 1.5 ? mix(groen, groen * vec3(1.1, 1.05, .8), rijp) : g < 2.5 ? bruin : mix(groen * 1.1, goud * vec3(1.08, 1.06, 1.2), rijp); k = mix(bruin, gewas * mix(.62, 1.08, rij * .7 + l * .15), g > 1.5 && g < 2.5 ? 0. : groei * .93); k = mix(k, vec3(.26, .19, .09) * mix(.7, 1.1, rij) * (.6 + l * .25), g > 1.5 && g < 2.5 ? 0. : stop * .8); k *= mix(.8, 1.15, r3.r); alf = smoothstep(0., .1, vE.x - (r.r - .3) * .12); }
   if (uSeizoen.x > .01) { float s = smoothstep(.3, .62, uSeizoen.x + (r.r - .5) * .5 - (soort < 2.5 ? exp(-pow((abs(dw) - .34) * 5., 2.)) * .3 + .12 : 0.)); k = mix(k, vec3(.72, .77, .85), s * .9); }
 #if NORMAAL == 1
-  if (soort > 1.5 && soort < 2.5) { vec3 tn = leesN(texture(uNo, vec3(vW.xz / ${TM.kassei.toFixed(2)}, ${laagNr('kassei')}.0))); n = normalize(vec3(n.x + tn.x * .8, n.y, n.z + tn.y * .8)); }
+  if (soort > 1.5 && soort < 2.5) { vec3 tn = leesN(texture(uNo, vec3(wU / ${TM.kassei.toFixed(2)}, ${laagNr('kassei')}.0))); n = normalize(vec3(n.x + tn.x * .8, n.y, n.z + tn.y * .8)); }
+#endif
+#ifdef ULTRA
+  if (soort < 2.5) { ao *= mix(.6, 1.05, bol); k *= mix(.8, 1.06, bol); if (soort > 1.5) { /* platgelopen koppen glimmen, in de voegen groeit gras */ ruw = mix(.85, .42, bol * (1. - smoothstep(.5, 1., abs(dw)) * .6)); float gv = smoothstep(.5, .15, bol) * smoothstep(.35, .7, r3.b * .5 + abs(dw) * .55); k = mix(k, vec3(.05, .075, .022), gv * .75); } else if (soort > .5) { vec3 tg = leesN(texture(uNo, vec3(wU / ${TM.grind.toFixed(2)}, ${laagNr('grind')}.0))); n = normalize(vec3(n.x + tg.x * .7, n.y, n.z + tg.y * .7)); } }
 #endif
   if (alf < .01) discard; vec3 c = belicht(k, n, ng, ao, schaduw(vW, ng) * wolkSch(vW), ruw, vW); uit = uitvoer(nevel(c, vW)); uit.a = alf;
 }`;

@@ -10,7 +10,13 @@ import { LICHT_GLSL, PREC, UNIFORMS_GLSL } from './shaders';
 const ROOK_VS = PREC + UNIFORMS_GLSL + /* glsl */`in vec3 position; in vec4 iA; in vec4 iB; uniform mat4 viewMatrix, projectionMatrix; out vec2 vU; out vec3 vW; out vec3 vK;
 void main() { float t = fract(uTijd.x * .045 + iB.x), g = iA.w; vec3 c = iA.xyz + vec3(1.5, 0., .5) * (t * 9. + t * t * 9.) * g + vec3(sin(t * 9. + iB.x * 20.) * t, t * 15. * (1. - t * .32) * g, 0.); float s = (.5 + t * 3.8) * g; vec3 rx = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), ry = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); float a = iB.x * 40. + t * 1.4; vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy; vW = c + (rx * p.x + ry * p.y) * s; vU = position.xy; vK = vec3(smoothstep(0., .08, t) * (1. - t) * (1. - t), iB.y, iB.z); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const ROOK_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + /* glsl */`in vec2 vU; in vec3 vW; in vec3 vK; out vec4 uit;
-void main() { float r = dot(vU, vU); if (r > 1.) discard; float n = texture(uRuis, vU * .16 + vK.z).r; float a = (1. - r) * smoothstep(.2, .75, n + .28 * (1. - r)) * vK.x * mix(.5, .85, vK.y); vec3 k = mix(vec3(.62, .6, .58), vec3(.07, .06, .06), vK.y) * (uZonKl * .24 + uHemel * .75); uit = uitvoer(nevel(k, vW)); uit.a = a; }`;
+void main() { float r = dot(vU, vU); if (r > 1.) discard; 
+#ifdef ULTRA
+  float n = textureLod(uRuis, vU * .16 + vK.z, 1.6).r * .65 + textureLod(uRuis, vU * .34 + vK.z * 3. + uTijd.x * .01, 1.).g * .35; float a = (exp(-r * 2.6) - .074) * 1.05 * smoothstep(5., 22., distance(vW, uOog)) *
+#else
+  float n = texture(uRuis, vU * .16 + vK.z).r; float a = (1. - r) *
+#endif
+  smoothstep(.2, .75, n + .28 * (1. - r)) * vK.x * mix(.5, .85, vK.y); vec3 k = mix(vec3(.62, .6, .58), vec3(.07, .06, .06), vK.y) * (uZonKl * .24 + uHemel * .75); uit = uitvoer(nevel(k, vW)); uit.a = a; }`;
 /** Een meeuw: spits lijf, geknikte vleugels en een staart (24 driehoeken). */
 function meeuw(): Float32Array {
   const D: number[] = [], t = (...p: number[][]) => { for (const q of p) D.push(...q); }, ring = (z: number, r: number): number[][] => [[r, 0, z], [0, r * .9, z], [-r, 0, z], [0, -r, z]], A = ring(.2, .1), B = ring(-.16, .085), kop = [0, .02, .5], eind = [0, .02, -.42];
