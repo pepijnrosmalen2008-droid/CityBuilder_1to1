@@ -1,0 +1,20 @@
+import { berekenSlag } from '../../src/core/eenheden';
+import { Spel } from '../../src/spel';
+import { SMEEDLIJNEN } from '../../src/simulatie/kroon';
+import { MAAND, Wereld } from '../../src/simulatie/wereld';
+// Kroon: smederij, tijdperk, stormklok, relikwieën, punten, opslaan, en geen gebouw zonder weg in de hoofdstad.
+let fout = 0; const eis = (ok: boolean, t: string) => { if (!ok) { fout++; console.log('FOUT', t); } else console.log('ok  ', t); };
+const S = Spel.nieuw('stad', +(process.argv[2] || 7)), { w, r } = S, k = r.k, loop = (n: number) => { for (let i = 0; i < n; i++) { w.stap(); r.stap(); } }; loop(30);
+const los = [...w.gebouwen.values()].filter(g => !g.knoop && g.type !== 'kasteel'); eis(!los.length, `alle gebouwen aan een weg (${los.map(g => g.type)})`); eis(k.relieken.length === 5 && new Set(k.relieken).size === 5, 'vijf relikwieën'); eis(r.tijdperk === 1, 'de hoofdstad begint in de late middeleeuwen');
+// Smederij
+w.goud = 9e4; for (const g of ['ijzer', 'hout', 'gereedschap', 'wol', 'laken', 'steen'] as const) w.voorraad[g] = 1500; eis(!!k.smidse(), 'er is een smidse'); const voor = k.smid.pantser; eis(k.smeed('pantser') === null, 'smeden begint'); eis(!!k.smeed('wapens'), 'een werk tegelijk'); loop(MAAND * 1.1); eis(k.smid.pantser === voor + 1, 'smeedwerk komt klaar'); eis(k.smid.wapens === 1 && k.smeed('wapens') === null, 'tweede trap mag in tijdperk 2'); loop(MAAND * 1.7); w.goud = 9e4; eis(k.magSmeden('wapens') === 'Eerst een nieuw tijdperk', 'derde trap wacht op de renaissance');
+const T = { zwaard: 100, boog: 60 } as const, a = { troep: { ...T }, moreel: 70, mult: 1, dek: 1 }; const zonder = berekenSlag(a, a, null).kans, met = berekenSlag({ ...a, smid: k.smeedwerk(0) }, a, null).kans; eis(met > zonder + .05 && k.smeedwerk(1) === undefined, `smeedwerk helpt (${zonder.toFixed(2)} naar ${met.toFixed(2)})`);
+// Stormklok
+const wacht = r.o.burgerwacht(), rend = () => { const L = w.lijstGebouwen.filter(g => g.type === 'markt' || g.type === 'bakkerij'); return L.reduce((s, g) => s + g.rendement, 0) / L.length; }, r0 = rend(); w.uur = 12; eis(!w.poortDicht, 'poort open overdag'); w.zetAlarm(true); loop(120); eis(w.poortDicht && r.o.burgerwacht() > wacht * 2 && rend() < r0 * .3, `stormklok: poort dicht, burgerwacht ${wacht} naar ${r.o.burgerwacht()}, werk ${r0.toFixed(2)} naar ${rend().toFixed(2)}`); eis(!w.stilstand().length, 'geen klachten over stilstand tijdens het alarm'); w.zetAlarm(false); loop(200); eis(rend() > r0 * .7, `werk komt weer op gang (${rend().toFixed(2)})`);
+// Tijdperk
+eis(!!k.magOpweg(), `nog niet klaar voor de renaissance: ${k.magOpweg()}`); for (const t of ['gotiek', 'scholastiek', 'hanze', 'kruisboog', 'piekenhaag']) w.technieken.add(t); w.goud = 100; eis((k.magOpweg() ?? '').includes('goud'), 'kost goud'); w.goud = 9e4; w.voorraad.steen = w.voorraad.ijzer = 1500; eis(k.gaVerder() === null && k.voortgang > 0, 'op weg'); const bewaard = JSON.parse(JSON.stringify({ r: r.naarJson(), w: w.naarJson() })); loop(MAAND * 3.1); eis(r.tijdperk === 2 && k.feest?.soort === 'tijdperk', 'de renaissance begint'); eis(k.magOpweg() === 'Dit is het laatste tijdperk', 'verder gaat het niet');
+// Relikwieën, wonder en punten
+const P = k.punten(0); for (const p of k.relieken) r.prov[p].eigenaar = 0; eis(k.punten(0) > P + 250, 'relikwieën tellen mee'); loop(MAAND * 26); eis(k.gewonnen.includes('relieken') || k.eigenRelieken() < 5, `twee jaar bezit wint (${k.reliek} maanden, ${k.eigenRelieken()} over)`); const L = k.ranglijst(); eis(L.length === 6 && L.every((q, i) => !i || L[i - 1].n >= q.n) && L.every(q => q.n >= 0 && q.n < 1e5), `ranglijst ${L.map(q => `${q.h.naam} ${q.n}`).join(', ')}`);
+// Opslaan
+const w2 = Wereld.vanJson(bewaard.w); const s2 = Spel.nieuw('dorp', w2.seed); s2.r.vanJson(bewaard.r); eis(s2.r.k.smid.pantser === voor + 1 && s2.r.k.opweg > 0 && s2.r.k.relieken.join() === k.relieken.join(), 'opslaan en laden'); delete bewaard.r.kroon; s2.r.vanJson(bewaard.r); eis(SMEEDLIJNEN.every(l => s2.r.k.smid[l] >= 0), 'een oud spel zonder kroon laadt ook');
+if (fout) process.exit(1);

@@ -1,4 +1,5 @@
 import { Gebouw, GebouwType, STANDEN, info, opKade } from '../core/gebouwen';
+import { naarWereld } from '../core/kavels';
 import { V2, clamp, dist2, lerp, puntInPolygoon } from '../core/math';
 import { hash01, Rng } from '../core/rng';
 import { landweg, stadsplan } from './stadsplan';
@@ -33,6 +34,12 @@ export function begindorp(w: Wereld) {
   w.technieken.add('basis'); w.stap(); for (let i = 0; i < 3; i++) w.cijfers(); return e;
 }
 
+/** Legt een karrenspoor van de landzijde van een gebouw naar het dichtstbijzijnde punt van het wegennet, als dat er nog niet aan ligt. */
+function ontsluit(w: Wereld, g: Gebouw) {
+  if (g.knoop) return; const m = w.maten(g.type, g.model), kant = opKade(g.type) ? -1 : 1, deur = naarWereld(g, 0, kant * (m.d / 2 + 5)), uit = naarWereld(g, 0, kant * (m.d / 2 + 16)); const doelen = [...w.net.knopen.values()].map(k => ({ x: k.x, z: k.z, d: dist2(k, uit) })).filter(k => k.d < 190).sort((a, b) => a.d - b.d).slice(0, 14);
+  for (const k of doelen) { const n = Math.max(1, Math.round(k.d / 13)), pts: V2[] = [deur]; for (let i = 0; i <= n; i++) { const f = i / n, s = Math.sin(f * Math.PI) * Math.min(5, k.d * .05); pts.push({ x: uit.x + (k.x - uit.x) * f + (k.z - uit.z) / Math.max(1, k.d) * s, z: uit.z + (k.z - uit.z) * f - (k.x - uit.x) / Math.max(1, k.d) * s }); } if (w.legWeg(pts, 'pad', true).ok && g.knoop) return; }
+}
+
 /** De hoofdstad: kasteel, ringstraten op de heuvel, stadsmuur, bruggen, voorstad en boerenland. */
 export function hoofdstad(w: Wereld) {
   const K = w.kaart, b = K.burcht, C = { x: b.x, z: b.z }; w.goud = 5630; w.vrijOntgrendeld = true;
@@ -42,6 +49,7 @@ export function hoofdstad(w: Wereld) {
   zet('markt', { x: C.x + 30, z: C.z + 215 }, 120); zet('markt', punt(-1.4, 260)); zet('markt', punt(2.1, 260)); zet('markt', zuid(over.x + 40, 75)); zet('raadhuis', { x: C.x - 30, z: C.z + 190 }, 160); zet('fontein', { x: C.x + 40, z: C.z + 180 }); zet('kazerne', punt(3.1, 200)); zet('kazerne', punt(-2.4, 340)); zet('schietbaan', punt(2.5, 318)); zet('stal', punt(-2.9, 318)); zet('werkplaats', punt(-1.75, 335)); for (const a of [-1.9, .9, 2.7]) zet('hospitaal', punt(a, 300)); for (const a of [-.4, 1.5, -2.6, 3]) zet('school', punt(a, 280)); for (const a of [.2, -.7, 1.1, 2, -1.7, -2.6, 3.1]) zet('herberg', punt(a, 250)); zet('herberg', zuid(over.x - 40, 80)); for (const a of [-1.2, 1.9, .7]) zet('kapel', punt(a, 320)); zet('kapel', zuid(over.x + 110, 110)); zet('kapel', zuid(over.x - 130, 110)); for (const [a, r] of [[.5, 200], [-.6, 340], [1.7, 330], [2.9, 330], [-1.5, 210], [-2.7, 270], [3.6, 210]]) zet('wachttoren', punt(a, r));
   for (let r = 116; r < 350; r += 82) for (let i = 0; i < Math.round(r / 26); i++) zet('put', punt(i / Math.round(r / 26) * 6.283 + r, r), 60); for (let i = -2; i <= 2; i++) zet('put', zuid(over.x + i * 95, 100), 60); for (const a of [-.2, 1.4, -2.1]) zet('plantsoen', punt(a, 220));
   zet('haven', kx(.78), 220); zet('haven', zuid(over.x - 190, 12), 260); zet('scheepswerf', kx(.12), 220); for (const d of [-560, -420, 430, 560, 700]) zet('visserij', zuid(over.x + d, 20), 160); for (const p of [{ x: C.x + 170, z: C.z + 260 }, { x: C.x - 150, z: C.z + 260 }]) zet('pakhuis', p, 200); zet('pakhuis', zuid(over.x - 150, 60)); zet('pakhuis', zuid(over.x + 170, 60));
+  for (const g of [...w.gebouwen.values()]) if (g.type !== 'kasteel') ontsluit(w, g);
   // Boerenland rondom: boerderijen, schuren en molens langs de uitvalswegen.
   const buiten = (p: V2) => !puntInPolygoon(p, muur) && dist2(p, C) > 440; let nb = 0; for (const weg of uit) for (let i = 7; i < weg.length && nb < 26; i += 8) { const q = zoekPlek(w, 'boerderij', weg[i], 70, buiten); if (q && w.plekWaarde('boerderij', q.x, q.z) > .35) { const g = w.zet('boerderij', q.x, q.z, q.rot, 0, 1); w.kavels.ruim(w.blok(g)); nb++; } if (i % 3 === 0) { const m = zoekPlek(w, 'molen', weg[Math.min(weg.length - 1, i + 3)], 80, buiten); if (m) { const g = w.zet('molen', m.x, m.z, m.rot, 0, 1); w.kavels.ruim(w.blok(g)); } } if (i % 4 === 3) { const m = zoekPlek(w, nb % 2 ? 'schaapskooi' : 'graanschuur', weg[Math.min(weg.length - 1, i + 5)], 80, buiten); if (m) { const g = w.zet(nb % 2 ? 'schaapskooi' : 'graanschuur', m.x, m.z, m.rot, 0, 1); w.kavels.ruim(w.blok(g)); } } }
   for (const [t, n] of [['houthakker', 5], ['steengroeve', 3], ['ijzermijn', 3]] as const) { const kand: { x: number; z: number; rot: number; v: number }[] = []; for (const weg of uit) for (let i = 10; i < weg.length; i += 3) for (const sgn of [1, -1]) { const p = { x: weg[i].x + sgn * 26, z: weg[i].z + 8 }, r = w.richt(t, p, 0); if (buiten(r) && !w.keur(t, r.x, r.z, r.rot)) kand.push({ ...r, v: w.plekWaarde(t, r.x, r.z) }); } kand.sort((a, c) => c.v - a.v); let m = 0; for (const q of kand) if (m < n && !w.keur(t, q.x, q.z, q.rot)) { const g = w.zet(t, q.x, q.z, q.rot, 0, 1); w.kavels.ruim(w.blok(g)); m++; } }
