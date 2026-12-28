@@ -161,3 +161,18 @@ body{font-size:15px}h2{font-size:19px}
 @media(max-width:859px),(max-height:519px){.opdr{min-height:84px}.smeed button{min-height:58px}.kaart-g{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}}
 /* De uitlegregel ligt over de kaart: met de muis klik je er dwars doorheen, alleen de knoppen vangen de klik. */
 @media(pointer:fine){#hulp{pointer-events:none}#hulp .kn{pointer-events:auto}}
+/* ─── Borden in de wereld ─── */
+#borden{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.bord{position:absolute;left:0;top:0;display:flex;align-items:center;gap:6px;white-space:nowrap;color:#f6ecd2;font:700 14px/1 "Alegreya Sans",sans-serif;transition:opacity .22s;will-change:transform;text-shadow:0 1px 2px #000}
+.bord .ic{width:14px;height:14px}
+.bord.leger{padding:3px 8px 3px 3px;background:rgba(9,13,21,.86);border:1px solid #6d6a60;border-radius:3px}.bord.leger::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-5px;border:5px solid transparent;border-top-color:rgba(9,13,21,.86);border-bottom:0}
+.bord.leger i{display:grid;place-items:center;width:22px;height:22px;border-radius:2px;box-shadow:inset 0 0 0 1px rgba(255,235,190,.35)}.bord.leger i .ic{width:15px;height:15px;color:#fbf0d2}.bord.leger span{font:400 15px/1 Marcellus,serif}.bord.leger .staat{color:var(--oranje)}
+.bord.leger.ons{border-color:var(--goud)}.bord.leger.vijand{border-color:#c4492c}.bord.leger.gekozen{background:rgba(40,32,12,.94);border-color:#ffe3a0;box-shadow:0 0 0 1px #ffe3a0}
+.bord.strijd{padding:5px 9px 5px 6px;background:#8d2316;border:1px solid #ffd9a0;border-radius:3px;animation:klop 1s infinite alternate}@keyframes klop{to{background:#c43a20}}
+.bord.plaats{gap:5px}.bord.plaats .schild{width:21px;height:25px}.bord.plaats .schild .ic{width:13px;height:13px;margin-top:-3px}.bord.plaats b{display:block;font:400 16px/1.05 Marcellus,serif;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 9px rgba(0,0,0,.8)}.bord.plaats small{display:flex;align-items:center;gap:3px;font-size:12px;color:#e4d6b4;text-shadow:0 0 3px #000,0 1px 2px #000}.bord.plaats small .ic{width:11px;height:11px;filter:drop-shadow(0 1px 1px #000)}
+.bord.plaats.ons b{color:#ffe6a6}.bord.plaats.vijand b{color:#ffb39c}.bord.plaats.zetel b{font-size:19px}.bord.plaats.zetel .schild{width:27px;height:32px}.bord.plaats.zetel .schild .ic{width:17px;height:17px}
+.bord.zee{font:italic 400 16px/1 Marcellus,serif;color:rgba(205,228,236,.86);letter-spacing:.04em}
+#wijzer{position:absolute;left:0;top:0;padding:6px 10px;max-width:300px;background:rgba(9,13,21,.92);border:1px solid var(--goud);border-radius:3px;color:#f6ecd2;font:500 14px/1.2 "Alegreya Sans",sans-serif}#wijzer.val{border-color:#d4553a}#wijzer.nee{border-color:#666;color:#c5bda8}
+#keus header.metschild{grid-template-columns:46px 1fr 34px}#keus .sluit.los{position:absolute;right:10px;top:10px;z-index:1}#keus .held.klein{padding-right:36px}
+.voorstel{background:rgba(0,0,0,.28);border:1px solid var(--goud);border-radius:3px;padding:9px 11px;margin:8px 0}.voorstel.val{border-color:#c4492c}.voorstel b{display:block;font:400 17px/1.15 Marcellus,serif;color:var(--licht)}.voorstel span{font-size:14px;color:var(--tekst)}.voorstel .knoppen{margin-top:7px}
+@media(max-width:859px){.bord.plaats b{font-size:14px}.bord.plaats.zetel b{font-size:16px}.bord.zee{font-size:13px}.bord.plaats small{display:none}}

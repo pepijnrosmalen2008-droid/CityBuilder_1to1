@@ -25,5 +25,6 @@ void main() { uit = vec4(terug(vK.rgb), vK.a); }`, blend: true, kant: THREE.Doub
   ring(x: number, z: number, r: number, k: number[], dik = .8) { const n = Math.max(20, Math.min(96, Math.round(r / 3))), p: V2[] = []; for (let i = 0; i <= n; i++) p.push({ x: x + Math.cos(i / n * 6.2832) * r, z: z + Math.sin(i / n * 6.2832) * r }); this.lijn(p, dik, k); }
   schijf(x: number, z: number, r: number, k: number[]) { const n = 24, o = this.punt(x, z, k); for (let i = 0; i < n; i++) this.punt(x + Math.cos(i / n * 6.2832) * r, z + Math.sin(i / n * 6.2832) * r, k); for (let i = 0; i < n; i++) this.i.push(o, o + 1 + i, o + 1 + (i + 1) % n); }
   eind() { const g = this.mesh.geometry; g.dispose(); const n = new THREE.BufferGeometry(); if (this.i.length) { n.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3)); n.setAttribute('kl', new THREE.BufferAttribute(new Float32Array(this.c), 4)); n.setIndex(this.i); } this.mesh.geometry = n; this.mesh.visible = this.i.length > 0; }
+  weg() { this.mesh.parent?.remove(this.mesh); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
   leeg() { if (this.mesh.visible) { this.begin(); this.eind(); } }
 }

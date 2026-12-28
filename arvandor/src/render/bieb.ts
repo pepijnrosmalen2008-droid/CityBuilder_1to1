@@ -36,24 +36,25 @@ export class Emmers {
     const q = e.n++ * STAP_I, d = e.d; for (let i = 0; i < STAP_I; i++) d[q + i] = a[o + i];
   }
   eind() { this.driehoeken = this.opdrachten = 0; for (const [k, e] of this.em) { e.mesh.visible = e.n > 0; if (!e.n) continue; e.geo.instanceCount = e.n; e.b.clearUpdateRanges(); e.b.addUpdateRange(0, e.n * STAP_I); e.b.needsUpdate = true; const I = this.bieb.info[k >> 2]; this.driehoeken += I.niv[k & 3].ic / 3 * e.n; this.opdrachten++; } }
+  weg() { for (const e of this.em.values()) { this.scene.remove(e.mesh); this.bieb.los(e.geo); } this.em.clear(); }
   wissel(mat: THREE.Material[]) { this.mats = mat; for (const [k, e] of this.em) e.mesh.material = mat[this.kies(k >> 2)]; }
 }
 
 /** Vaste instanties in cellen van 64 m; kiest per keer wat zichtbaar is en in welk detail. */
 export class Verzameling {
-  static CEL = 64; private cel = new Map<number, { x: number; z: number; m: number[]; id: number[]; d: Float32Array; n: number; y0: number; y1: number }>(); versie = 0; aantal = 0;
+  static CEL = 64; private cel = new Map<number, { x: number; z: number; m: number[]; id: number[]; d: Float32Array; n: number; y0: number; y1: number; groot: boolean }>(); versie = 0; aantal = 0;
   constructor(readonly bieb: Bieb) {}
   private sl(x: number, z: number) { return (Math.floor(x / Verzameling.CEL) + 256) * 512 + Math.floor(z / Verzameling.CEL) + 256; }
   voeg(m: number, x: number, y: number, z: number, rot: number, schaal = 1, zaad = 0, gloed = 0, voort = 999, id = 0) {
-    const s = this.sl(x, z), C = Verzameling.CEL; let c = this.cel.get(s); if (!c) this.cel.set(s, c = { x: (Math.floor(x / C) + .5) * C, z: (Math.floor(z / C) + .5) * C, m: [], id: [], d: new Float32Array(STAP_I * 8), n: 0, y0: 1e9, y1: -1e9 }); if ((c.n + 1) * STAP_I > c.d.length) { const d = new Float32Array(c.d.length * 2); d.set(c.d); c.d = d; } const o = c.n * STAP_I; c.d.set([x, y, z, rot, schaal, zaad, gloed, voort], o); c.m[c.n] = m; c.id[c.n] = id; c.n++; c.y0 = Math.min(c.y0, y - 4); c.y1 = Math.max(c.y1, y + this.bieb.info[m].h * schaal); this.versie++; this.aantal++;
+    const s = this.sl(x, z), C = Verzameling.CEL; let c = this.cel.get(s); if (!c) this.cel.set(s, c = { x: (Math.floor(x / C) + .5) * C, z: (Math.floor(z / C) + .5) * C, m: [], id: [], d: new Float32Array(STAP_I * 8), n: 0, y0: 1e9, y1: -1e9, groot: false }); if (this.bieb.info[m].r > 21) c.groot = true; if ((c.n + 1) * STAP_I > c.d.length) { const d = new Float32Array(c.d.length * 2); d.set(c.d); c.d = d; } const o = c.n * STAP_I; c.d.set([x, y, z, rot, schaal, zaad, gloed, voort], o); c.m[c.n] = m; c.id[c.n] = id; c.n++; c.y0 = Math.min(c.y0, y - 4); c.y1 = Math.max(c.y1, y + this.bieb.info[m].h * schaal); this.versie++; this.aantal++;
   }
   /** Haalt alles met deze id weg uit de cel bij (x, z). */
   haal(id: number, x: number, z: number, r = 0) { for (let i = Math.floor((x - r) / 64); i <= Math.floor((x + r) / 64); i++) for (let j = Math.floor((z - r) / 64); j <= Math.floor((z + r) / 64); j++) { const c = this.cel.get((i + 256) * 512 + j + 256); if (!c) continue; for (let k = c.n - 1; k >= 0; k--) if (c.id[k] === id) { const l = --c.n; c.d.copyWithin(k * STAP_I, l * STAP_I, (l + 1) * STAP_I); c.m[k] = c.m[l]; c.id[k] = c.id[l]; this.aantal--; } } this.versie++; }
   leeg() { this.cel.clear(); this.aantal = 0; this.versie++; }
   /** Zichtbare instanties voor de camera. `f` schaalt de detailafstanden. */
   voorCamera(E: Emmers, fr: THREE.Frustum, oog: THREE.Vector3, f: number, ver: number) {
-    const b = new THREE.Box3(), L0 = LOD0 * f, L1 = LOD1 * f; for (const c of this.cel.values()) { if (!c.n) continue; const dx = c.x - oog.x, dz = c.z - oog.z; if (dx * dx + dz * dz > (ver + 60) ** 2) continue; b.min.set(c.x - 58, c.y0, c.z - 58); b.max.set(c.x + 58, c.y1, c.z + 58); if (!fr.intersectsBox(b)) continue;
-      for (let k = 0; k < c.n; k++) { const o = k * STAP_I, m = c.m[k], I = this.bieb.info[m], x = c.d[o] - oog.x, y = c.d[o + 1] - oog.y, z = c.d[o + 2] - oog.z, r = I.r * c.d[o + 4], d = Math.max(0, Math.sqrt(x * x + y * y + z * z) - r * .6), g = Math.max(.35, Math.min(2.4, r / 9)); if (r < 2.4 && d > r * 130 * f) continue; E.zet(m, d < L0 * g ? 0 : d < L1 * g ? 1 : 2, c.d, o); } }
+    const b = new THREE.Box3(), L0 = LOD0 * f, L1 = LOD1 * f; for (const c of this.cel.values()) { if (!c.n) continue; const dx = c.x - oog.x, dz = c.z - oog.z; const buiten = dx * dx + dz * dz > (ver + 60) ** 2; if (buiten && (!c.groot || dx * dx + dz * dz > 81e6)) continue; b.min.set(c.x - 58, c.y0, c.z - 58); b.max.set(c.x + 58, c.y1, c.z + 58); if (!fr.intersectsBox(b)) continue;
+      for (let k = 0; k < c.n; k++) { const o = k * STAP_I, m = c.m[k], I = this.bieb.info[m], x = c.d[o] - oog.x, y = c.d[o + 1] - oog.y, z = c.d[o + 2] - oog.z, r = I.r * c.d[o + 4], d = Math.max(0, Math.sqrt(x * x + y * y + z * z) - r * .6); if (buiten && I.r <= 21) continue; const g = Math.max(.35, Math.min(2.4, r / 9)); if (r < 2.4 && d > r * 130 * f) continue; E.zet(m, d < L0 * g ? 0 : d < L1 * g ? 1 : 2, c.d, o); } }
   }
   /** Alles binnen een cirkel, voor de schaduwkaarten. */
   binnen(E: Emmers, mx: number, mz: number, R: number, niv: number, min = 0, grof = false) { for (const c of this.cel.values()) { if (Math.hypot(c.x - mx, c.z - mz) > R + 90) continue; for (let k = 0; k < c.n; k++) { const m = c.m[k], I = this.bieb.info[m]; if (I.r < min) continue; E.zet(m, I.r > 24 && !grof ? Math.min(niv, 1) : niv, c.d, k * STAP_I); } } }
@@ -261,8 +262,8 @@ export function bouwMaterialen(k: Kern, t: Texturen, b: Bieb) {
   return { uTint, spook: k.mat({ vs: BOUW_VS, fs: SPOOK_FS, u: { ...u, uTint }, def: { ...def, MENS: 0 }, blend: true, diepte: true }), bouw: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), plaat: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0, HDR: 0 } }), mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 }, kant: THREE.DoubleSide }), diepte: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 0 }, kant: THREE.DoubleSide }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 1 }, kant: THREE.DoubleSide }), u };
 }
 /** Materialen voor soldaten, tuig en schepen; dezelfde belichting, eigen bewegingen en huiskleuren. */
-export function strijdMaterialen(k: Kern, t: Texturen, b: Bieb, uHuis: THREE.IUniform) {
-  const u = { uKl: { value: t.kleur }, uNo: { value: t.norm }, uHuis }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 1 }, D = THREE.DoubleSide;
+export function strijdMaterialen(k: Kern, t: Texturen, b: Bieb, uHuis: THREE.IUniform, kanten = 2) {
+  const u = { uKl: { value: t.kleur }, uNo: { value: t.norm }, uHuis }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 1, KANTEN: kanten }, D = THREE.DoubleSide;
   return { mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 }, kant: D }), tuig: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, u: { uHuis }, def: { ...def, MENS: 1 }, kant: D }), diepteTuig: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, u: { uHuis }, def: { ...def, MENS: 0 }, kant: D }), schim: [1, 0].map(MENS => { const m = k.mat({ vs: DIEPTE_VS, fs: SCHIM_FS, u: { uHuis }, def: { ...def, MENS, SCHIM: 1 }, kant: D }); m.depthFunc = THREE.GreaterDepth; m.depthWrite = false; m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; return m; }) };
 }
 export { DEEL, STOF };

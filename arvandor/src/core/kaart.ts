@@ -1,6 +1,7 @@
 import { fbm, perlin } from './noise';
 import { clamp, lerp, smoothstep, V2 } from './math';
 import { hash01 } from './rng';
+import type { Continent } from './continent';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // KAART: hoogteveld, rivier, bos en rots
@@ -19,7 +20,11 @@ export interface Rand { x0: number; z0: number; x1: number; z1: number }
 /** Landschap van een slagveld buiten de eigen stad. De aanvaller komt altijd uit het zuiden (+z). */
 export type VeldSoort = 'vlakte' | 'woud' | 'gebergte' | 'kust' | 'zee' | 'beleg' | 'kustbeleg';
 
+/** Laat het land naar zee aflopen: strand of rotskust, en daarna de zeebodem. sd: afstand tot de kust, zee negatief. */
+export function kustVorm(h: number, sd: number, x: number, z: number, s: number): number { if (sd >= 330) return h; if (sd <= 0) return Math.max(-15, -.2 + sd * .085); const kaap = smoothstep(.1, .34, perlin(x / 520, z / 520, 0, s + 91)); return Math.min(h, .02 + sd * lerp(.042, .3, kaap) + smoothstep(26, 330, sd) * 110); }
+
 export class Kaart {
+  /** Het hele rijk rond het speelveld; null op een los slagveld. */ wijd: Continent | null = null;
   readonly h = new Float32Array(N * N);
   /** Dichtheid van het bos (0-255) per vak van 12 m, na kap en aanplant. */
   readonly bos = new Uint8Array(BN * BN);
@@ -34,7 +39,8 @@ export class Kaart {
   /** Het onbewerkte land, om bij opslaan alleen de verschillen te bewaren. */
   readonly begin: Float32Array;
 
-  constructor(readonly seed: number, readonly veld: VeldSoort | null = null) {
+  /** @param land 1: rijken van voor de open wereld, met land tot aan de rand van het speelveld. 2: de zee ligt ten westen van de stad. */
+  constructor(readonly seed: number, readonly veld: VeldSoort | null = null, readonly land: 1 | 2 = 2) {
     // De burchtheuvel ligt in de bocht van de rivier, op de noordoever.
     const bx = 150 + (hash01(seed, 1) - .5) * 160; const zr = this.rivierZ(bx);
     this.burcht = !veld ? { x: bx, z: zr - 330, h: 45 + hash01(seed, 2) * 8, r: 300, plat: 66 } : veld === 'beleg' ? { x: 0, z: -205, h: 27 + hash01(seed, 2) * 5, r: 250, plat: 74 } : { x: 0, z: -205, h: 0, r: 1, plat: 0 };
@@ -58,7 +64,13 @@ export class Kaart {
   rivierZ(x: number) { const s = this.seed; if (this.veld) return this.veld === 'zee' || this.veld === 'kust' ? -9000 : -760 + 120 * Math.sin(x / 430 + hash01(s, 3) * 6) + 46 * Math.sin(x / 171 + hash01(s, 4) * 6); return 250 + 150 * Math.sin(x / 430 + hash01(s, 3) * 1.2) + 62 * Math.sin(x / 171 + hash01(s, 4) * 6) + 340 * smoothstep(900, 2600, x) - 260 * smoothstep(-900, -2800, x); }
   /** Afstand tot de rivieras (loodrecht benaderd). */
   rivierD(x: number, z: number) { const d = (this.rivierZ(x + 8) - this.rivierZ(x - 8)) / 16; return Math.abs(z - this.rivierZ(x)) / Math.sqrt(1 + d * d); }
-  rivierBreedte(x: number) { return 40 + 11 * Math.sin(x / 260 + this.seed) + 14 * smoothstep(200, 1500, x); }
+  rivierBreedte(x: number) { return 40 + 11 * Math.sin(x / 260 + this.seed) + 14 * smoothstep(200, 1500, x) + (this.land === 2 && !this.veld ? 58 * smoothstep(-430, -800, x) : 0); }
+  /** De kust ten westen van de stad: een baai rond de riviermonding, met kapen in het noorden en zuiden. */
+  kustX(z: number) { if (this.land === 1) return -2150; const s = this.seed, d = z - this.rivierZ(-820); return -800 - 210 * smoothstep(260, 900, Math.abs(d)) + 62 * Math.sin(z / 340 + hash01(s, 11) * 6) + 26 * Math.sin(z / 121 + hash01(s, 12) * 6); }
+  /** Afstand tot de kust in het speelveld (zee negatief). */
+  kustD(x: number, z: number) { return this.land === 1 ? 1200 : clamp((x - this.kustX(z)) * .92, -1200, 1200); }
+  /** Inhammen en landtongen, overal hetzelfde patroon zodat de kust doorloopt. */
+  kustRuis(x: number, z: number) { return perlin(x / 190, z / 190, 0, this.seed + 92) * 74 + perlin(x / 61, z / 61, 0, this.seed + 93) * 22; }
 
   /** Vallei, heuvels en bergen zonder rivierbedding: alleen brede golven. */
   /** Kustlijn van een zeeveld: ten zuiden hiervan (grotere z) is het water. */
@@ -82,14 +94,18 @@ export class Kaart {
     return h + perlin(x / 120, z / 120, 0, s + 5) * lerp(1.1, 5, ver);
   }
   private ruig(x: number, z: number) { return perlin(x / 46, z / 46, 0, this.seed + 8) * 11; }
+  /** Het land zonder rivier, burcht en kust: daar sluit de rest van het rijk op aan. */ basis(x: number, z: number) { return this.breed(x, z); }
   natuur(x: number, z: number): number { return this.vorm(x, z, this.breed(x, z), this.ruig(x, z)); }
   private vorm(x: number, z: number, h: number, ruig: number): number {
-    const d = this.rivierD(x, z), hb = this.rivierBreedte(x);
+    if (this.land === 2 && !this.veld && x < 0) { const sd = this.kustD(x, z); if (sd < 460) h = kustVorm(h, sd + this.kustRuis(x, z), x, z, this.seed); }
     // Burchtheuvel.
     const b = this.burcht; if (b && b.h) { const q = Math.hypot(x - b.x, (z - b.z) * 1.12) + ruig; const t = 1 - smoothstep(b.plat, b.r, q); h = lerp(h, Math.max(h, b.h), t); if (q < b.plat + 14) h = lerp(h, b.h, 1 - smoothstep(b.plat - 6, b.plat + 14, q)); }
     if (this.veld === 'zee' || this.veld === 'kust') return h;
-    // Rivierbedding met zandige oever.
-    const over = d - hb; h = lerp(-5.5, h, smoothstep(-hb * .8, 34, over)); if (over < 60 && over > -4) h = Math.min(h, lerp(.35, 7, smoothstep(-2, 60, over)) + (h > 12 ? (h - 12) * smoothstep(18, 60, over) : 0));
+    return this.rivierVorm(x, z, h);
+  }
+  /** Rivierbedding met zandige oever; in zee gaat de geul over in de zeebodem. */
+  rivierVorm(x: number, z: number, h: number): number { return Math.abs(z - this.rivierZ(x)) > 420 ? h : this.geul(h, this.rivierD(x, z), this.rivierBreedte(x)); }
+  geul(h: number, d: number, hb: number): number { const over = d - hb; if (over > 60) return h; h = lerp(Math.min(-5.5, h), h, smoothstep(-hb * .8, 34, over)); if (over < 60 && over > -4) h = Math.min(h, lerp(.35, 7, smoothstep(-2, 60, over)) + (h > 12 ? (h - 12) * smoothstep(18, 60, over) : 0));
     return h;
   }
   /** Natuurlijke kans op bos, ook buiten het speelveld. */
@@ -103,12 +119,13 @@ export class Kaart {
   // ─── Uitlezen ───
   binnen(x: number, z: number, m = 0) { return Math.abs(x) < HALF - m && Math.abs(z) < HALF - m; }
   hoogte(x: number, z: number): number {
+    if (this.wijd && (x > HALF || x < -HALF || z > HALF || z < -HALF)) return this.wijd.hoogte(x, z);
     const fx = clamp((x + HALF) / STAP, 0, N - 1.001), fz = clamp((z + HALF) / STAP, 0, N - 1.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * N + i, h = this.h;
     return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + N] * (1 - u) + h[k + N + 1] * u) * v;
   }
   helling(x: number, z: number) { const e = 4; return Math.hypot(this.hoogte(x + e, z) - this.hoogte(x - e, z), this.hoogte(x, z + e) - this.hoogte(x, z - e)) / (2 * e); }
   nat(x: number, z: number, marge = .5) { return this.hoogte(x, z) < WATER + marge; }
-  bosBij(x: number, z: number) { const i = Math.floor((x + HALF) / BSTAP), j = Math.floor((z + HALF) / BSTAP); return i < 0 || j < 0 || i >= BN || j >= BN ? 0 : this.bos[j * BN + i] / 255; }
+  bosBij(x: number, z: number) { const i = Math.floor((x + HALF) / BSTAP), j = Math.floor((z + HALF) / BSTAP); return i < 0 || j < 0 || i >= BN || j >= BN ? this.wijd?.bosBij(x, z) ?? 0 : this.bos[j * BN + i] / 255; }
   vakBij(x: number, z: number) { const i = clamp(Math.floor((x + HALF) / BSTAP), 0, BN - 1), j = clamp(Math.floor((z + HALF) / BSTAP), 0, BN - 1); return j * BN + i; }
   /** Gemiddelde van een bodemlaag binnen straal r (0-1). */
   gemiddeld(laag: Uint8Array, x: number, z: number, r: number) { let s = 0, n = 0; for (let dz = -r; dz <= r; dz += BSTAP) for (let dx = -r; dx <= r; dx += BSTAP) { if (dx * dx + dz * dz > r * r || !this.binnen(x + dx, z + dz)) continue; s += laag[this.vakBij(x + dx, z + dz)]; n++; } return n ? s / n / 255 : 0; }

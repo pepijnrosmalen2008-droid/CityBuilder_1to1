@@ -29,6 +29,7 @@ export const DRUKTE = (u: number) => u < 5 ? .05 : u < 7 ? lerp(.1, .8, (u - 5) 
 const KARREN: [GebouwType, GebouwType[], number][] = [['boerderij', ['molen', 'graanschuur', 'markt'], 1], ['molen', ['bakkerij', 'graanschuur'], 1], ['houthakker', ['timmerwerf', 'pakhuis', 'kasteel'], 2], ['steengroeve', ['pakhuis', 'kasteel', 'kathedraal'], 4], ['ijzermijn', ['smidse', 'pakhuis'], 4], ['brouwerij', ['herberg', 'markt'], 3], ['haven', ['pakhuis', 'markt'], 3], ['pakhuis', ['haven', 'markt'], 3], ['schaapskooi', ['weverij', 'markt'], 1]];
 
 export class Straat {
+  /** De belegeraar staat zelf al in de wereld; dan is een nagebootst kamp overbodig. */ zonderKamp = false;
   lopers: Loper[] = []; staanders: Staander[] = []; dieren: Dier[] = []; boten: Boot[] = []; kamp: Kamp | null = null; /** Door het rijk gezet zolang er een vijand voor de poort staat. */ beleg: { huis: number; sterkte: number } | null = null; private kampV = ''; private dicht = false; private alarm = false; private oefenV = 0; max = 170; private rng: Rng; private perType = new Map<GebouwType, Gebouw[]>(); private v = -1; private vMid = { x: 1e9, z: 0 }; private vUur = -1; private botenV = -1; private klok = 0;
   constructor(private w: Wereld) { this.rng = new Rng(w.seed ^ 0x77a1); }
   private lijst(t: GebouwType) { return this.perType.get(t) ?? []; }
@@ -45,7 +46,7 @@ export class Straat {
     this.lichting(mid, R); if (w.alarm) { if (this.klok > 1 && this.lopers.filter(l => l.soort === 'troep').length < 3) this.troep(mid, R, 3); } else for (let q = 0; q < 3 && this.lopers.length < doel; q++) this.nieuw(mid, R, this.klok < 3 || this.lopers.length < doel * .6);
     const L = this.lopers; for (let i = L.length - 1; i >= 0; i--) { const l = L[i]; if (!this.beweeg(l, dt * traag) || Math.hypot(l.x - mid.x, l.z - mid.z) > R * 1.5 + 40) { L[i] = L[L.length - 1]; L.pop(); } }
     if (Math.hypot(this.vMid.x - mid.x, this.vMid.z - mid.z) > R * .3 || Math.abs(this.vUur - w.uur) > .7) { this.vMid = { x: mid.x, z: mid.z }; this.vUur = w.uur; this.stil(mid, R); } this.vaar(dt * traag);
-    const b = this.beleg, kv = b ? `${b.huis}|${Math.ceil(b.sterkte / 150)}` : ''; if (kv !== this.kampV) { this.kampV = kv; this.kamp = b ? this.maakKamp(b.sterkte, b.huis) : null; }
+    const b = this.zonderKamp ? null : this.beleg, kv = b ? `${b.huis}|${Math.ceil(b.sterkte / 150)}` : ''; if (kv !== this.kampV) { this.kampV = kv; this.kamp = b ? this.maakKamp(b.sterkte, b.huis) : null; }
   }
   /** Zoekt een vlak en droog veld net buiten de muren en zet daar tenten, belegeringstuigen en rijen soldaten neer. */
   private maakKamp(sterkte: number, huis: number): Kamp | null {

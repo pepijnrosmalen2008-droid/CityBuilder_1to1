@@ -1,12 +1,14 @@
 import { info } from '../core/gebouwen';
 import type { Goed } from '../core/goederen';
-import { maakLandkaart, Vlak } from '../core/landkaart';
+import { Continent } from '../core/continent';
+import { kiesThuis, maakLandkaart, Vlak } from '../core/landkaart';
 import { lerp } from '../core/math';
 import { deel, troepLijst, troepTel } from '../core/eenheden';
 import { hash01, hash32, Rng } from '../core/rng';
 import { GEBEURTENISSEN, Gebeurtenis } from './gebeurtenissen';
 import { Kroon } from './kroon';
 import { Oorlog, ZEENAMEN } from './oorlog';
+import { Veldtocht } from './veldtocht';
 import { MAAND, Wereld } from './wereld';
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -82,15 +84,15 @@ export const HUIZEN: Omit<Huis, 'id' | 'relatie' | 'band' | 'huwelijk' | 'bestan
 const BASIS: Record<Huis['aard'], number> = { eigen: 0, krijgshaftig: -14, handelsgeest: 18, vroom: 6, sluw: -5 };
 
 export class Rijk {
-  prov: Provincie[] = []; huizen: Huis[] = []; o: Oorlog; k: Kroon; onderzoek: string | null = 'drieslag'; stand: Record<string, number> = {}; legerMult = 1; muurMult = 1; doelen: string[] = []; behaald = new Set<string>(); leer = true; beginWegen = 0; beginHuizen = 0; keuze: { g: Gebeurtenis; provincie?: number } | null = null; private laatsteKeuze = 0; gehad: string[] = []; rng: Rng; versie = 0; inkomsten = { provincies: 0, verdragen: 0 }; tijdperk = 0;
+  prov: Provincie[] = []; huizen: Huis[] = []; o: Oorlog; k: Kroon; /** Waar legers, vloten en steden staan in de wereld. */ v!: Veldtocht; onderzoek: string | null = 'drieslag'; stand: Record<string, number> = {}; legerMult = 1; muurMult = 1; doelen: string[] = []; behaald = new Set<string>(); leer = true; beginWegen = 0; beginHuizen = 0; keuze: { g: Gebeurtenis; provincie?: number } | null = null; private laatsteKeuze = 0; gehad: string[] = []; rng: Rng; versie = 0; inkomsten = { provincies: 0, verdragen: 0 }; tijdperk = 0;
   /** Vijand die voor de poorten ligt (voor beeld en paneel). */
   get beleg(): { huis: number; sterkte: number; dagen: number } | null { const t = this.huizen[0]?.hoofd, B = this.o.legers.filter(l => l.beleg && l.prov === t && l.huis); return B.length ? { huis: B[0].huis, sterkte: B.reduce((s, l) => s + troepTel(l.troep), 0), dagen: Math.floor(B[0].beleg!.dagen) } : null; }
   constructor(readonly w: Wereld, readonly showcase: boolean) {
     this.o = new Oorlog(this); this.k = new Kroon(this); this.rng = new Rng(w.seed ^ 0x9d3); const V = maakLandkaart(w.seed), land = V.filter(v => !v.zee), r = this.rng; this.prov = V.map(v => ({ ...v, naam: '', eigenaar: -1, bevolking: 0, welvaart: .5, garnizoen: 0, fort: 0, goed: 'graan', onrust: 0, bezetTot: 0 })); const nm = [...NAMEN]; for (const v of land) { const p = this.prov[v.id]; p.naam = nm.splice(Math.floor(r.next() * nm.length), 1)[0] ?? 'Grensland'; p.goed = p.aard === 'gebergte' ? (r.next() < .5 ? 'ijzer' : 'steen') : p.aard === 'woud' ? 'hout' : p.aard === 'kust' ? 'vis' : r.next() < .6 ? 'graan' : 'wol'; p.bevolking = Math.round(2600 + r.next() * 5200); p.welvaart = .35 + r.next() * .4; p.fort = r.next() < .3 ? 2 : r.next() < .6 ? 1 : 0; p.garnizoen = Math.round(70 + r.next() * 60 + p.fort * 55); } const zn = [...ZEENAMEN]; for (const p of this.prov) if (p.zee) p.naam = zn.shift() ?? 'Open zee';
     // De hoofdstad ligt centraal aan de kust; de andere huizen verspreid eromheen.
-    const mid = land.filter(v => v.aard === 'kust').sort((a, b) => Math.hypot(a.x - 430, a.y - 330) - Math.hypot(b.x - 430, b.y - 330))[0] ?? land[0], zetels = [mid]; for (let h = 1; h < HUIZEN.length; h++) { const k = land.filter(v => !zetels.includes(v)).sort((a, b) => Math.min(...zetels.map(z => Math.hypot(z.x - b.x, z.y - b.y))) - Math.min(...zetels.map(z => Math.hypot(z.x - a.x, z.y - a.y)))); zetels.push(k[Math.min(k.length - 1, h > 3 ? 1 : 0)]); }
+    const mid = kiesThuis(V, w.kaart.land), zetels = [mid]; for (let h = 1; h < HUIZEN.length; h++) { const k = land.filter(v => !zetels.includes(v)).sort((a, b) => Math.min(...zetels.map(z => Math.hypot(z.x - b.x, z.y - b.y))) - Math.min(...zetels.map(z => Math.hypot(z.x - a.x, z.y - a.y)))); zetels.push(k[Math.min(k.length - 1, h > 3 ? 1 : 0)]); }
     this.huizen = HUIZEN.map((h, i) => ({ ...h, id: i, relatie: i ? Math.round(BASIS[h.aard] + (r.next() - .5) * 16) : 100, band: 'vrede' as Band, huwelijk: false, bestandTot: 0, oorlogsstand: 0, hoofd: zetels[i].id })); zetels.forEach((z, i) => { const p = this.prov[z.id]; p.eigenaar = i; p.fort = 3; p.garnizoen = 330; p.bevolking += 5000; }); this.prov[mid.id].naam = 'Arvandor'; for (let ronde = 0; ronde < 40; ronde++) for (let h = 0; h < 6; h++) { if (h === 0 && this.landen(0).length >= (showcase ? 4 : 1)) continue; if (h && this.landen(h).length >= 5) continue; const rand = this.landen(h).flatMap(p => p.buren).filter(b => !V[b].zee && this.prov[b].eigenaar < 0); if (rand.length) this.prov[rand[Math.floor(r.next() * rand.length)]].eigenaar = h; } for (const v of land) if (this.prov[v.id].eigenaar < 0) this.prov[v.id].eigenaar = 1 + hash32(v.id, w.seed) % 5;
-    this.w.technieken.add('basis');
+    this.w.technieken.add('basis'); if (!w.kaart.wijd) w.kaart.wijd = new Continent(w.kaart, V, mid.id); this.v = new Veldtocht(this, w.kaart.wijd);
     if (showcase) { this.leer = false; this.huizen[2].band = 'handel'; this.huizen[2].relatie = 42; this.huizen[1].relatie = -30; for (const t of ['drieslag', 'gilden', 'steenbouw', 'malien', 'stijgbeugel', 'scheepsbouw', 'belegering']) w.technieken.add(t); this.onderzoek = 'rentmeester'; w.kennis = 8; w.vrijOntgrendeld = false; } this.o.begin(showcase); if (showcase) { this.tijdperk = 1; this.k.smid = { wapens: 1, pijlen: 0, pantser: 0, tuig: 0 }; } this.k.begin();
     this.beginWegen = w.net.wegen.size; this.beginHuizen = tel(w, 'huis', false); w.soldaten = Math.round(this.o.soldaten()); this.herreken(); this.kiesDoelen();
   }

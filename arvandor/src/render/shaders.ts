@@ -43,7 +43,7 @@ float schZacht(highp sampler2DShadow t, highp sampler2D b, vec3 p, float diep, f
   /* helemaal in de zon of diep in de schaduw: vijf metingen zijn genoeg, alleen de overgang krijgt er twintig */ int m = n < .5 || n > 8.5 ? 5 : 20; for (int i = 0; i < m; i++) { float a = float(i) * 2.39996 + draai; s += texture(t, vec3(p.xy + vec2(cos(a), sin(a)) * sqrt((float(i) + .5) / float(m)) * pen, z)); } return s / float(m);
 }
 #endif
-float schVer(vec3 w, vec3 n, float nl) { vec3 q = (uSch1 * vec4(w + n * uSchP.y * (1.1 + nl * 2.), 1.)).xyz; if (any(lessThan(q.xy, vec2(.002))) || any(greaterThan(q.xy, vec2(.998)))) return 1.;
+float schVer(vec3 w, vec3 n, float nl) { vec3 q = (uSch1 * vec4(w + n * uSchP.y * (1.1 + nl * 2.), 1.)).xyz; if (any(lessThan(q.xy, vec2(.002))) || any(greaterThan(q.xy, vec2(.998))) || q.z > .997) return 1.;
 #ifdef ULTRA
   return schZacht(uDiepte1, uBlok1, vec3(q.xy, q.z - uSchP.w), uSchB.y, uSchB.w, uSchP.y, nl);
 #endif

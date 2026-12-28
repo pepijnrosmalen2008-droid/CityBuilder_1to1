@@ -18,7 +18,7 @@ const LOOPT_DOOR = new Set(['plantsoen', 'markt', 'wegkruis', 'fontein', 'put', 
 export class Terrein {
   readonly n: number; readonly x0: number; readonly z0: number; /** 0 = dicht; anders kosten per vak. */ readonly laag: [Uint8Array, Uint8Array, Uint8Array]; readonly hoog: Float32Array; readonly bos: Uint8Array; muren: Muurdeel[] = []; versie = 0; private muurVak: Int32Array; private stromen = new Map<number, Stroom>(); private tel = 0; private emmers: number[][] = [];
   /** @param C vakmaat in meters. */
-  constructor(readonly w: Wereld, readonly mid: V2, readonly R: number, readonly C: number, verdediger: Kant, readonly zee: boolean) {
+  constructor(readonly w: Wereld, readonly mid: V2, readonly R: number, readonly C: number, verdediger: Kant, readonly zee: boolean, muurDicht = false) {
     const n = this.n = Math.ceil(2 * R / C), K = w.kaart, N = n * n; this.x0 = mid.x - R; this.z0 = mid.z - R; this.hoog = new Float32Array(N); this.bos = new Uint8Array(N); this.laag = [new Uint8Array(N), new Uint8Array(N), new Uint8Array(N)]; this.muurVak = new Int32Array(N).fill(-1);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) this.hoog[j * n + i] = K.hoogte(this.x0 + (i + .5) * C, this.z0 + (j + .5) * C);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, h = this.hoog[k], x = this.x0 + (i + .5) * C, z = this.z0 + (j + .5) * C; const hl = Math.hypot(K.hoogte(x + 3, z) - K.hoogte(x - 3, z), K.hoogte(x, z + 3) - K.hoogte(x, z - 3)) / 6, b = this.bos[k] = Math.round(K.bosBij(x, z) * 255); if (h > .35 && hl < 1.05) this.laag[0][k] = this.laag[1][k] = Math.round(10 + clamp(hl - .12, 0, 1) * 16 + (b > 110 ? 5 : 0)); }
@@ -30,6 +30,7 @@ export class Terrein {
     // Muren: elk vak hoort bij het dichtstbijzijnde deel; een poort laat de verdediger door.
     const dA = new Float32Array(N).fill(1e9); for (const m of this.muren) { const c = Math.cos(m.rot), s = -Math.sin(m.rot), h = m.b / 2; for (let t = -h; t <= h + .01; t += C * .35) for (const dik of m.soort === 'toren' ? [-3, 0, 3] : [-.9, .9]) { const x = m.x + c * t + s * -dik * 0 + Math.sin(m.rot) * dik, z = m.z + s * t + Math.cos(m.rot) * dik, k = this.vak(x, z); if (k < 0) continue; const d = Math.hypot(x - m.x, z - m.z) - (m.soort === 'poort' ? 3 : 0); if (d < dA[k]) { dA[k] = d; this.muurVak[k] = m.id; } } }
     this.muurKost = new Uint8Array(N); for (let k = 0; k < N; k++) if (this.muurVak[k] >= 0) { this.muurKost[k] = Math.max(12, this.laag[0][k]); this.zetMuur(k); }
+    if (muurDicht && this.muren.length) { for (let k = 0; k < N; k++) if (this.muurVak[k] >= 0) { this.muurVak[k] = -1; this.laag[0][k] = this.laag[1][k] = 0; } this.muren = []; }
   }
   private muurKost!: Uint8Array;
   private zetMuur(k: number) { const m = this.muren[this.muurVak[k]], vrij = m.stuk; for (const s of [0, 1] as const) this.laag[s][k] = vrij || (m.soort === 'poort' && s === m.kant && this.poortOpen) ? this.muurKost[k] + (vrij ? 10 : 0) : 0; }

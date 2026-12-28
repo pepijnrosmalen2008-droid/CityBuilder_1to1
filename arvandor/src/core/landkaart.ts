@@ -14,6 +14,13 @@ const knip = (p: P[], ax: number, ay: number, c: number): P[] => { const r: P[] 
 /** Middelpuntverschuiving: beide buren krijgen exact dezelfde kronkel. */
 function grillig(a: P, b: P, uit: number[], seed: number, d = 4) { const om = a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]), [p, q] = om ? [b, a] : [a, b]; const L: P[] = [p, q]; for (let k = 0; k < d; k++) for (let i = L.length - 1; i > 0; i--) { const u = L[i - 1], v = L[i], l = Math.hypot(v[0] - u[0], v[1] - u[1]); if (l < 7) continue; const h = (hash01(Math.round(u[0] * 9 + v[0] * 7), Math.round(u[1] * 9 + v[1] * 7), seed) - .5) * l * .34, nx = -(v[1] - u[1]) / l, ny = (v[0] - u[0]) / l; L.splice(i, 0, [(u[0] + v[0]) / 2 + nx * h, (u[1] + v[1]) / 2 + ny * h]); } if (om) L.reverse(); for (let i = 0; i + 1 < L.length; i++) uit.push(L[i][0], L[i][1]); }
 
+/** Het vlak voor de eigen hoofdstad: aan de kust, dicht bij het midden, met de zee pal in het westen (land 2). */
+export function kiesThuis(V: Vlak[], land: 1 | 2): Vlak {
+  const L = V.filter(v => !v.zee), k = L.filter(v => v.aard === 'kust').sort((a, b) => Math.hypot(a.x - 430, a.y - 330) - Math.hypot(b.x - 430, b.y - 330)); if (land === 1) return k[0] ?? L[0];
+  const in_ = (v: Vlak, x: number, y: number) => { let q = false; const p = v.vorm; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) q = !q; return q; };
+  return k.find(v => { for (let x = v.x; x > 2; x -= 2) { const q = V.find(o => in_(o, x, v.y)); if (q && q !== v) return q.zee; } return false; }) ?? k[0] ?? L[0];
+}
+
 export function maakLandkaart(seed: number, n = 24): Vlak[] {
   const r = new Rng(seed ^ 0x33c7), tot = n + 11; let pts: P[] = []; for (let i = 0; i < tot; i++) { const k = i / tot; pts.push([((k * 7.13 + r.next() * .3) % 1) * LK.b, ((k * 3.71 + r.next() * .4) % 1) * LK.h]); }
   const cel = (i: number): { v: P[]; b: number[] } => { let p: P[] = [[0, 0], [LK.b, 0], [LK.b, LK.h], [0, LK.h]]; const [x, y] = pts[i]; for (let j = 0; j < pts.length; j++) if (j !== i) { const [u, v] = pts[j], ax = u - x, ay = v - y; p = knip(p, ax, ay, (u * u + v * v - x * x - y * y) / 2); } const b: number[] = []; for (let j = 0; j < pts.length; j++) if (j !== i) { const [u, v] = pts[j], c = (u * u + v * v - x * x - y * y) / 2; let t = 0; for (const q of p) if (Math.abs(q[0] * (u - x) + q[1] * (v - y) - c) < 1e-3 * (Math.abs(c) + 1)) t++; if (t >= 2) b.push(j); } return { v: p, b }; };

@@ -13,7 +13,7 @@ import type { Terrein } from './terrein';
 /** Zet de toestand van de wereld om in vaste instanties: gebouwen, erven, muren, bruggen en straatmeubels. */
 export class Stad {
   vast: Verzameling; private gezien = new Map<number, string>(); private pos = new Map<number, { x: number; z: number; r: number }>(); private wv = -1; private mv = -1; private av = -1; rook: { x: number; y: number; z: number; s: number; id: number }[] = []; private rookV = -1; bouwers: Gebouw[] = [];
-  constructor(private k: Kern, readonly bieb: Bieb, private w: Wereld, t: Terrein) { this.vast = new Verzameling(bieb); t.schilder = (r, z, a) => this.schilder(r, z, a); }
+  constructor(private k: Kern, readonly bieb: Bieb, private w: Wereld, private t: Terrein | null) { this.vast = new Verzameling(bieb); if (t) t.schilder = (r, z, a) => this.schilder(r, z, a); }
   private m(n: string) { return this.bieb.nr.get(n)!; }
   private zet(id: number, n: string, x: number, y: number, z: number, rot: number, s = 1, zaad = hash01(id, 3), gloed = 0, voort = 999) { this.vast.voeg(this.m(n), x, y, z, rot, s, zaad, gloed, voort, id); }
 
@@ -45,6 +45,7 @@ export class Stad {
   beleg = false; private dicht = false;
   /** Muurdelen die in een slag zijn neergehaald. */
   readonly puin = new Set<string>(); breek(sleutel: string) { if (this.puin.has(sleutel)) return; this.puin.add(sleutel); this.mv = -1; }
+  /** Na de slag metselen de bouwlieden de bressen weer dicht. */ herstel() { if (this.puin.size) { this.puin.clear(); this.mv = -1; } }
   private muurPos: [number, number, number][] = []; private straatPos: [number, number, number][] = [];
   /** Bruggen, fakkels en kleine spullen langs de straat. */
   private straat() {
@@ -64,5 +65,5 @@ export class Stad {
     for (const m of w.muren) { const n = m.punten.length; for (let i = 0; i + (m.dicht ? 0 : 1) < n; i++) { const a = m.punten[i], b = m.punten[(i + 1) % n]; blok({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, rot: Math.atan2(-(b.z - a.z), b.x - a.x), b: dist2(a, b), d: 3 }, 6, (x, z, d) => { zet(x, z, 0, .75 * (1 - smoothstep(1, 6, d))); ao(x, z, .55 + .45 * smoothstep(0, 6, d)); }); } }
   }
   /** Kaart met warm schijnsel voor de nacht. */
-  licht() { const L = this.k.licht, d = L.image.data as Uint8Array, n = this.k.lichtN, f = new Float32Array(n * n), s = 3072 / n; for (const g of this.w.gebouwen.values()) { if (g.staat !== 'klaar') continue; const v = g.type === 'huis' ? .1 + g.stand * .035 : g.type === 'kasteel' ? 2.2 : g.type === 'markt' || g.type === 'herberg' ? .5 : .16, i = (g.x + HALF) / s, j = (g.z + HALF) / s, R = g.type === 'kasteel' ? 5 : 2; for (let b = Math.floor(j - R); b <= j + R; b++) for (let a = Math.floor(i - R); a <= i + R; a++) if (a >= 0 && b >= 0 && a < n && b < n) { const q = Math.hypot(a + .5 - i, b + .5 - j) / (R + .5); if (q < 1) f[b * n + a] += v * (1 - q) * (1 - q); } } for (let i = 0; i < n * n; i++) d[i] = clamp(f[i] * .5, 0, .55) * 255; L.needsUpdate = true; }
+  licht() { if (!this.t) return; const L = this.k.licht, d = L.image.data as Uint8Array, n = this.k.lichtN, f = new Float32Array(n * n), s = 3072 / n; for (const g of this.w.gebouwen.values()) { if (g.staat !== 'klaar') continue; const v = g.type === 'huis' ? .1 + g.stand * .035 : g.type === 'kasteel' ? 2.2 : g.type === 'markt' || g.type === 'herberg' ? .5 : .16, i = (g.x + HALF) / s, j = (g.z + HALF) / s, R = g.type === 'kasteel' ? 5 : 2; for (let b = Math.floor(j - R); b <= j + R; b++) for (let a = Math.floor(i - R); a <= i + R; a++) if (a >= 0 && b >= 0 && a < n && b < n) { const q = Math.hypot(a + .5 - i, b + .5 - j) / (R + .5); if (q < 1) f[b * n + a] += v * (1 - q) * (1 - q); } } for (let i = 0; i < n * n; i++) d[i] = clamp(f[i] * .5, 0, .55) * 255; L.needsUpdate = true; }
 }

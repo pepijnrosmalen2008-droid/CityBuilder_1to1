@@ -37,7 +37,7 @@ De klok staat los van het beeld: 10 tellen per seconde, 300 tellen per maand. Ee
 ## Opbouw van de code
 ```
 src/core        bouwstenen: kaart, wegen, kavels, gebouwen, inwoners, toeval met zaad
-src/simulatie   de wereld, het rijk, gebeurtenissen, leven op straat, beginsteden
+src/simulatie   de wereld, het rijk, steden en legers in het land, gebeurtenissen, leven op straat, beginsteden
 src/spel.ts     één lopend spel met vaste klok      src/opslag.ts  bewaren in de browser (IndexedDB)
 src/render      eigen shaders op three.js           src/ui         interface      src/gereedschap.ts  muis en vingers
 bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iets aan verandert)
@@ -45,7 +45,7 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 `core`, `simulatie`, `spel` en `opslag` mogen niets weten van three.js, het scherm of de interface. `scripts/check-kern.mjs` bewaakt dat bij elke build.
 
 ## Oorlog
-**Twee lagen.** Op de landkaart (`simulatie/oorlog.ts`) verplaats je legers en vloten. Ontmoeten twee vijanden elkaar, dan kies je: zelf het bevel voeren, de maarschalk laten beslissen, een vesting insluiten of wijken. Zelf vechten opent het slagveld (`simulatie/slag`); de uitslag gaat terug naar het rijk.
+**Eén wereld, twee rekenlagen.** `simulatie/oorlog.ts` beslist wie waarheen trekt en wie wie tegenkomt; `simulatie/veldtocht.ts` geeft elk leger en elke vloot een echte plek in het landschap. Ontmoeten twee vijanden elkaar, dan kies je: zelf het bevel voeren, de maarschalk laten beslissen, een vesting insluiten of wijken. Zelf vechten gebeurt op de plek zelf (`simulatie/slag`), met de stad, de velden en de zee eromheen; daarna loopt het spel daar gewoon door.
 
 **Eenheden** staan in `core/eenheden.ts`. Elke soort heeft een gebouw, prijs, tegenstander die hij verslaat en een die hem verslaat:
 - Burcht: speerdragers, garde, veldmonniken. Kazerne: zwaardvechters, piekeniers. Schietbaan: boog, kruisboog, haakbus.
@@ -59,6 +59,17 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 **Een getal, twee manieren.** De snelle uitslag (`berekenSlag`) en het slagveld gebruiken dezelfde eigenschappen. `node scripts/draai.mjs scripts/test/slag.ts counters` vergelijkt ze per koppel.
 
 **Andere huizen** voeren ook onderling oorlog, sluiten vrede en varen met eigen vloten. `scripts/test/oorlog.ts <zaad> <maanden>` speelt dat zonder beeld na.
+
+## Open wereld
+Het hele land van de landkaart bestaat ook in 3D. Je zoomt van je eigen straat uit tot heel het rijk, zonder laadscherm.
+- **Land** (`core/continent.ts`): hoogte, kust, rivieren, bos en akkers voor alle provincies, afgeleid van dezelfde landkaart (`core/landkaart.ts`). Ligt de stad daar aan zee, dan ligt ze dat ook in het spel. Het speelveld van 3 bij 3 km sluit naadloos aan.
+- **Steden** (`simulatie/nederzetting.ts`): elke provincie heeft een eigen stadje dat past bij haar vesting, van palissade tot stadsmuur. Ze worden gebouwd zodra je in de buurt komt en verbonden door rijkswegen (karrenpaden met bruggen).
+- **Legers en vloten** (`simulatie/veldtocht.ts`, `render/legers.ts`): ze kamperen bij een stad, liggen voor anker en trekken zichtbaar over de weg of over zee. Schuift een kamp op, dan loopt het leger erheen. Tik een leger aan en tik of klik rechts op een stad, streek of zee om het te sturen.
+- **Slagen** krijgen een `Toneel`: opstelling, richting en doel in het echte landschap. Een beleg speelt rond de muren van die stad, een landing op het strand van die provincie, een zeeslag bij de ankerplaats.
+- **Beeld** (`render/wijd.ts`): ver land gebruikt een grover raster en vlakke blokken voor huizen; pas dichtbij verschijnen de echte gebouwen.
+- **Oude spellen** houden het land waarmee ze begonnen (`land: 1` in het opgeslagen spel); hun kust ligt net buiten het speelveld.
+
+`scripts/test/wereld.ts` bewaakt dat elke stad droog staat, elk leger op het land en elke vloot op zee is, niemand verspringt en elke slag in het echte landschap wordt beslist.
 
 ## Kroon: opdrachten, tijdperken en overwinning
 Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
@@ -86,10 +97,11 @@ Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
 | Hoog | gewone laptop, nieuwe telefoon | tot 1,5 miljoen | tot 250 |
 | Ultra | losse videokaart, nieuwe Mac; alleen als je hem zelf kiest | tot 1,8 miljoen | tot 250 |
 
-Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,5 miljoen en 170 opdrachten. Laag en Midden gebruiken daarvoor een grover landschap en minder bomen.
+Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,5 miljoen en 180 opdrachten. Laag en Midden gebruiken daarvoor een grover landschap en minder bomen.
 
 `node scripts/meet.mjs "stand=midden&vast&speel"` meet dit per camerastand. Verdere maatregelen:
 - De scherpte daalt vanzelf tot 60% als beelden te lang duren en komt terug als er ruimte is. Blijft het traag, dan vervalt op Hoog eerst de hoekschaduw, dan gaat het detail omlaag en daarna de stand.
 - Bij een stilstaande camera gaan er geen lijsten naar de videokaart; schaduwkaarten worden alleen vernieuwd als het nodig is, nooit twee in één beeld.
 - Een slag op Midden toont hooguit 440 figuren en blijft onder 100 opdrachten en 0,43 miljoen driehoeken, ook in je eigen stad. De slagsimulatie kost 1 tot 3 ms per tel.
+- De open wereld blijft lichter dan de hoofdstad zelf: op Midden een leger van dichtbij 127 opdrachten en 0,22 miljoen driehoeken, het hele land in beeld 120 en 0,23 miljoen, een belegering 91 en 0,27 miljoen.
 - De simulatie van een stad met 30.000 inwoners kost ongeveer 1 ms per tel, dus 10 ms per seconde op normale snelheid.

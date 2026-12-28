@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kaart, HALF, MAAT, N, STAP } from '../core/kaart';
+import type { Kaart } from '../core/kaart';
 import { naarWereld } from '../core/kavels';
 import { clamp, lerp } from '../core/math';
 import { hash01 } from '../core/rng';
@@ -17,9 +17,9 @@ import type { Texturen } from './texturen';
 
 const VS = PREC + UNIFORMS_GLSL + /* glsl */`in vec3 position; in vec4 e; uniform mat4 viewMatrix, projectionMatrix; out vec3 vW; out vec3 vE; flat out float vL; void main() { vW = position; float d = distance(position, uOog); vW.y += min(d * .0035, 2.5); vE = e.yzw; vL = e.x; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + /* glsl */`
-uniform mediump sampler2D uInfo; in vec3 vW; in vec3 vE; flat in float vL; out vec4 uit;
+uniform mediump sampler2D uInfo; uniform vec4 uVeld; in vec3 vW; in vec3 vE; flat in float vL; out vec4 uit;
 void main() {
-  vec2 uv = (vW.xz + ${HALF.toFixed(1)}) / ${(MAAT + STAP).toFixed(1)} + ${(.5 / N).toFixed(6)}; vec4 i = texture(uInfo, uv), r = texture(uRuis, vW.xz / 17.), r3 = texture(uRuis, vW.xz / 140.); vec3 n; n.xz = i.rg * 2. - 1.; n.y = sqrt(max(.04, 1. - dot(n.xz, n.xz))); float ao = i.a, soort = vL, dw = vE.y, alf, ruw = .9; vec3 k, ng = n;
+  vec2 uv = (vW.xz - uVeld.xy) * uVeld.zw; vec4 i = texture(uInfo, uv), r = texture(uRuis, vW.xz / 17.), r3 = texture(uRuis, vW.xz / 140.); vec3 n; n.xz = i.rg * 2. - 1.; n.y = sqrt(max(.04, 1. - dot(n.xz, n.xz))); float ao = i.a, soort = vL, dw = vE.y, alf, ruw = .9; vec3 k, ng = n;
   vec2 wU = vW.xz;
 #ifdef ULTRA
   /* Reliëf: bolle keien met diepe voegen, kiezels en wagensporen in zand. */ float bol = .7; if (soort < 2.5) { float dO = distance(vW, uOog), lm = soort > 1.5 ? ${TM.kassei.toFixed(2)} : ${TM.grind.toFixed(2)}, ll = soort > 1.5 ? ${laagNr('kassei')}.0 : soort > .5 ? ${laagNr('grind')}.0 : ${laagNr('aarde')}.0; if (dO < 70.) { vec3 V = normalize(uOog - vW); vec2 s = V.xz / max(V.y, .25) * .05 * smoothstep(70., 35., dO); float mp = clamp(log2(max(length(dFdx(vW.xz)), length(dFdy(vW.xz))) / lm * 1024.), 0., 6.), h = 1., H = 0.; for (int i = 0; i < 8; i++) { H = smoothstep(.12, .6, textureLod(uKl, vec3(wU / lm, ll), mp).g); if (h <= H) break; h -= .125; wU -= s * .125; } bol = mix(.7, H, smoothstep(70., 35., dO)); } }
@@ -41,22 +41,30 @@ void main() {
   if (alf < .01) discard; vec3 c = belicht(k, n, ng, ao, schaduw(vW, ng) * wolkSch(vW), ruw, vW); uit = uitvoer(nevel(c, vW)); uit.a = alf;
 }`;
 
-const CEL = 384;
+const CEL = 384; type Deel = { p: number[]; e: number[]; i: number[] };
+const deelBij = (M: Map<number, Deel>, x: number, z: number, cel = CEL) => { const c = (Math.floor(x / cel) + 64) * 128 + Math.floor(z / cel) + 64; let d = M.get(c); if (!d) M.set(c, d = { p: [], e: [], i: [] }); return d; };
+/** Legt een doorlopende weg als strook over het land. soort: 0 pad, 1 landweg, 2 kassei. */
+export function lijnStrook(M: Map<number, Deel>, P: { x: number; z: number; y: number; brug: boolean; l: number }[], soort: number, hb: number, /** Laat ook de randen de grond volgen (op hellingen). */ grond?: (x: number, z: number) => number) { let D: Deel | null = null, o = 0; for (let i = 0; i < P.length; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L, zet = (d: Deel) => { for (const q of [-1, -.4, .4, 1]) { const x = P[i].x - uz * q * hb, z = P[i].z + ux * q * hb; d.p.push(x, (grond && !P[i].brug ? Math.max(1.2, grond(x, z)) : P[i].y) + .06, z); d.e.push(soort, 1, q, P[i].l); } }; const d = deelBij(M, P[i].x, P[i].z, 768); if (D && d !== D) { zet(D); vul(D, o); D = null; } if (!D) { D = d; o = D.p.length / 3; } zet(D); } if (D) vul(D, o); }
+const vul = (D: Deel, o: number) => { const n = (D.p.length / 3 - o) / 4 - 1; for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) { const k = o + i * 4 + q; D.i.push(k, k + 1, k + 5, k, k + 5, k + 4); } };
 export class Deklaag {
   mat: THREE.RawShaderMaterial; private mesh = new Map<string, THREE.Mesh>(); private vs = -1; private av = -1;
-  constructor(private k: Kern, t: Texturen, info: THREE.IUniform, private w: Wereld) { this.mat = k.mat({ vs: VS, fs: FS, blend: true, offset: -2, u: { uInfo: info, uKl: { value: t.kleur }, uNo: { value: t.norm } } }); }
-  werkBij() { if (this.vs !== this.w.net.versie) { this.vs = this.w.net.versie; this.wegen(); } if (this.av !== this.w.versie) { this.av = this.w.versie; this.akkers(); } }
-  private bouw(pre: string, delen: Map<number, { p: number[]; e: number[]; i: number[] }>, orde: number) { for (const [k, m] of this.mesh) if (k.startsWith(pre)) { this.k.scene.remove(m); m.geometry.dispose(); this.mesh.delete(k); } for (const [c, d] of delen) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(d.p), 3)); g.setAttribute('e', new THREE.BufferAttribute(new Float32Array(d.e), 4)); g.setIndex(d.i); g.computeBoundingSphere(); const m = new THREE.Mesh(g, this.mat); m.renderOrder = orde; m.matrixAutoUpdate = false; this.k.scene.add(m); this.mesh.set(pre + c, m); } }
-  private deel(M: Map<number, { p: number[]; e: number[]; i: number[] }>, x: number, z: number) { const c = (Math.floor(x / CEL) + 32) * 64 + Math.floor(z / CEL) + 32; let d = M.get(c); if (!d) M.set(c, d = { p: [], e: [], i: [] }); return d; }
+  constructor(private k: Kern, t: Texturen, info: THREE.IUniform, private w: Wereld | null, veld: THREE.Vector4, mat?: THREE.RawShaderMaterial) { this.mat = mat ?? k.mat({ vs: VS, fs: FS, blend: true, offset: -2, u: { uInfo: info, uVeld: { value: veld }, uKl: { value: t.kleur }, uNo: { value: t.norm } } }); }
+  /** Alles uit beeld halen en opruimen. */
+  weg() { for (const m of this.mesh.values()) { this.k.scene.remove(m); m.geometry.dispose(); } this.mesh.clear(); }
+  toon(aan: boolean) { for (const m of this.mesh.values()) m.visible = aan; }
+  mesh_(d: Deel, orde: number) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(d.p), 3)); g.setAttribute('e', new THREE.BufferAttribute(new Float32Array(d.e), 4)); g.setIndex(d.i); g.computeBoundingSphere(); const m = new THREE.Mesh(g, this.mat); m.renderOrder = orde; m.matrixAutoUpdate = false; this.k.scene.add(m); return m; }
+  werkBij() { if (!this.w) return; if (this.vs !== this.w.net.versie) { this.vs = this.w.net.versie; this.wegen(); } if (this.av !== this.w.versie) { this.av = this.w.versie; this.akkers(); } }
+  private bouw(pre: string, delen: Map<number, Deel>, orde: number) { for (const [k, m] of this.mesh) if (k.startsWith(pre)) { this.k.scene.remove(m); m.geometry.dispose(); this.mesh.delete(k); } for (const [c, d] of delen) this.mesh.set(pre + c, this.mesh_(d, orde)); }
+  private deel(M: Map<number, Deel>, x: number, z: number) { return deelBij(M, x, z); }
   private wegen() {
-    const M = new Map<number, { p: number[]; e: number[]; i: number[] }>(), net = this.w.net, K: Kaart = this.w.kaart; const y = (x: number, z: number, d: number, brug: boolean) => brug ? d + .07 : Math.max(K.hoogte(x, z), .4) + .05;
+    const M = new Map<number, { p: number[]; e: number[]; i: number[] }>(), net = this.w!.net, K: Kaart = this.w!.kaart; const y = (x: number, z: number, d: number, brug: boolean) => brug ? d + .07 : Math.max(K.hoogte(x, z), .4) + .05;
     for (const w of net.wegen.values()) { const a = net.knopen.get(w.a)!, b = net.knopen.get(w.b)!, D = this.deel(M, (a.x + b.x) / 2, (a.z + b.z) / 2), n = Math.max(1, Math.round(w.L / 4.8)), s = w.type === 'pad' ? 0 : w.type === 'weg' ? 1 : 2, hb = WEGEN[w.type].b / 2 + .35, ux = (b.x - a.x) / w.L, uz = (b.z - a.z) / w.L, o = D.p.length / 3; for (let i = 0; i <= n; i++) for (const q of [-1, -.4, .4, 1]) { const t = i / n, bb = w.brug ? hb * .96 : hb, x = lerp(a.x, b.x, t) - uz * q * bb, z = lerp(a.z, b.z, t) + ux * q * bb; D.p.push(x, y(x, z, lerp(a.y, b.y, t), w.brug), z); D.e.push(s, 1, q, t * w.L); } for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) { const k = o + i * 4 + q; D.i.push(k, k + 1, k + 5, k, k + 5, k + 4); } }
     for (const k of net.knopen.values()) { const W = k.wegen.map(i => net.wegen.get(i)!); if (!W.length || W.some(w => w.brug)) continue; if (W.length === 2 && W[0].type === W[1].type) { const r = W.map(w => { const o = net.knopen.get(w.a === k.id ? w.b : w.a)!; return Math.atan2(o.z - k.z, o.x - k.x); }); if (Math.cos(r[0] - r[1]) < -.996) continue; }
       const top = W.reduce((a, b) => WEGEN[b.type].b > WEGEN[a.type].b ? b : a), s = top.type === 'pad' ? 0 : top.type === 'weg' ? 1 : 2, R = WEGEN[top.type].b / 2 + (W.length > 2 ? .9 : .3), D = this.deel(M, k.x, k.z), o = D.p.length / 3; D.p.push(k.x, y(k.x, k.z, k.y, false) + .02, k.z); D.e.push(s, 2, 0, 0); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, x = k.x + Math.cos(a) * R, z = k.z + Math.sin(a) * R; D.p.push(x, y(x, z, k.y, false) + .02, z); D.e.push(s, 2, 1, 0); D.i.push(o, o + 1 + (i + 1) % 12, o + 1 + i); } }
     this.bouw('w', M, 11);
   }
   private akkers() {
-    const M = new Map<number, { p: number[]; e: number[]; i: number[] }>(), K = this.w.kaart; for (const g of this.w.gebouwen.values()) for (const q of g.akkers ?? []) { if (q.gewas > 3) continue; const D = this.deel(M, q.x, q.z), nx = Math.ceil(q.b / 6), nz = Math.ceil(q.d / 6), o = D.p.length / 3; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const lx = (i / nx - .5) * q.b, lz = (j / nz - .5) * q.d, p = naarWereld(q, lx, lz); D.p.push(p.x, K.hoogte(p.x, p.z) + .04, p.z); D.e.push(3 + q.gewas, clamp(Math.min(Math.min(i, nx - i) * q.b / nx, Math.min(j, nz - j) * q.d / nz) / 6, 0, 1), lx, lz + hash01(g.id) * 9); } for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = o + j * (nx + 1) + i; D.i.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2); } }
+    const M = new Map<number, { p: number[]; e: number[]; i: number[] }>(), K = this.w!.kaart; for (const g of this.w!.gebouwen.values()) for (const q of g.akkers ?? []) { if (q.gewas > 3) continue; const D = this.deel(M, q.x, q.z), nx = Math.ceil(q.b / 6), nz = Math.ceil(q.d / 6), o = D.p.length / 3; for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const lx = (i / nx - .5) * q.b, lz = (j / nz - .5) * q.d, p = naarWereld(q, lx, lz); D.p.push(p.x, K.hoogte(p.x, p.z) + .04, p.z); D.e.push(3 + q.gewas, clamp(Math.min(Math.min(i, nx - i) * q.b / nx, Math.min(j, nz - j) * q.d / nz) / 6, 0, 1), lx, lz + hash01(g.id) * 9); } for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = o + j * (nx + 1) + i; D.i.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2); } }
     this.bouw('a', M, 10);
   }
 }

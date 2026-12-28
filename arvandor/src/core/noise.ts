@@ -2,19 +2,17 @@ import { hash01, hash32 } from './rng';
 
 const fade = (t: number) => t * t * t * (t * (t * 6 - 15) + 10);
 
-function grad(ix: number, iy: number, seed: number, dx: number, dy: number) {
-  const h = hash32(ix, iy, seed) & 7;
-  const a = (h / 8) * Math.PI * 2;
-  return Math.cos(a) * dx + Math.sin(a) * dy;
-}
+// Acht vaste richtingen, vooraf uitgerekend (sinus en cosinus per punt kosten een halve seconde per kaart).
+const GX = new Float64Array(8), GY = new Float64Array(8); for (let h = 0; h < 8; h++) { const a = (h / 8) * Math.PI * 2; GX[h] = Math.cos(a); GY[h] = Math.sin(a); }
+function grad(ix: number, iy: number, seed: number, dx: number, dy: number) { const h = hash32(ix, iy, seed) & 7; return GX[h] * dx + GY[h] * dy; }
 
 /** Gradiëntruis; met periode > 0 naadloos herhalend (voor texturen). Uitkomst ~[-0.7, 0.7]. */
 export function perlin(x: number, y: number, periode = 0, seed = 0): number {
   const x0 = Math.floor(x), y0 = Math.floor(y);
   const fx = x - x0, fy = y - y0;
-  const w = (i: number) => (periode > 0 ? ((i % periode) + periode) % periode : i);
-  const a = grad(w(x0), w(y0), seed, fx, fy), b = grad(w(x0 + 1), w(y0), seed, fx - 1, fy);
-  const c = grad(w(x0), w(y0 + 1), seed, fx, fy - 1), d = grad(w(x0 + 1), w(y0 + 1), seed, fx - 1, fy - 1);
+  let ax = x0, bx = x0 + 1, ay = y0, by = y0 + 1; if (periode > 0) { ax = ((ax % periode) + periode) % periode; bx = ((bx % periode) + periode) % periode; ay = ((ay % periode) + periode) % periode; by = ((by % periode) + periode) % periode; }
+  const a = grad(ax, ay, seed, fx, fy), b = grad(bx, ay, seed, fx - 1, fy);
+  const c = grad(ax, by, seed, fx, fy - 1), d = grad(bx, by, seed, fx - 1, fy - 1);
   const u = fade(fx), v = fade(fy);
   return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
 }

@@ -21,8 +21,11 @@ export const UITERLIJK: Record<Eenheid, Uiterlijk> = {
 };
 
 export const STRIJD_VS = (zadel: number) => /* glsl */`
-uniform vec3 uHuis[4];
-vec3 huisKleur(int i) { return uHuis[int(mod(iB.y, 2.)) * 2 + i]; }
+#ifndef KANTEN
+#define KANTEN 2
+#endif
+uniform vec3 uHuis[KANTEN * 2];
+vec3 huisKleur(int i) { return uHuis[int(mod(iB.y, float(KANTEN))) * 2 + i]; }
 void wapper(inout vec3 q, inout vec3 nn, float w, float s) { float t = uTijd.x, f = sin(t * 2.6 + q.x * 1.7 + q.y * 1.1 + s) + .5 * sin(t * 4.3 + q.x * 3.1 + s * 2.); q.z += f * w * .16; q.x += f * w * .03; nn.x += f * w * .12; }
 #if MENS == 1
 // Stand van een arm: schouder naar voren, elleboog, en de helling van wat hij vasthoudt (nul = vlak vooruit).
@@ -47,7 +50,7 @@ vec3 armLi(int h, int d, float p, float s) {
   return vec3(.28, 1.15, 0.);
 }
 void strijder(inout vec3 q, inout vec3 nn, float deel, float w, float s) {
-  float t = uTijd.x; int h = int(iB.y * .5), d = int(iB.w * .5); float p = iB.w - float(d) * 2., f = iB.z, tem = d == 0 || d == 5 ? p : 0.; bool ruiter = deel > 28.5, beest = ruiter || (deel < 8.5 && h > 2 && !(deel > 1.5 && deel < 2.5));
+  float t = uTijd.x; int h = int(iB.y / float(KANTEN)), d = int(iB.w * .5); float p = iB.w - float(d) * 2., f = iB.z, tem = d == 0 || d == 5 ? p : 0.; bool ruiter = deel > 28.5, beest = ruiter || (deel < 8.5 && h > 2 && !(deel > 1.5 && deel < 2.5));
   float vecht = d == 0 || d == 3 || d == 4 ? 0. : 1. - tem, sp = sin(s * 40.) > 0. ? 1. : -1.;
   if (deel > 1.5 && deel < 2.5) { wapper(q, nn, w, s); return; }
   if (deel < 8.5) { // Paard: draf of galop, knikkende hals, wapperend dek.

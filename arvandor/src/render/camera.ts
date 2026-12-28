@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Kaart } from '../core/kaart';
+import { LK } from '../core/landkaart';
 
 /** Stadscamera zoals in Cities: Skylines: draaipunt op het maaiveld, zoomen tot op straatniveau,
  *  pannen sneller naarmate je verder weg bent. WASD/pijlen of middelste knop = pannen,
@@ -139,6 +140,9 @@ export class StadCamera {
   }
 
 
+  /** Hoe ver je mag kijken: het hele rijk, of op een los slagveld alleen dat veld. */
+  private binnenGrens() { const C = this.t.wijd, g = 1500, k = THREE.MathUtils.clamp; this.maxAfstand = C ? 8200 : 1700; this.doel.x = C ? k(this.doel.x, C.wx(4), C.wx(LK.b - 4)) : k(this.doel.x, -g, g); this.doel.z = C ? k(this.doel.z, C.wz(4), C.wz(LK.h - 4)) : k(this.doel.z, -g, g); }
+
   zet(x: number, z: number, afstand: number, yawGraden?: number, pitchGraden?: number) {
     this.doel.set(x, this.t.hoogte(x, z), z);
     this.afstand = this.doelAfstand = afstand;
@@ -156,7 +160,7 @@ export class StadCamera {
     if (k.has('s') || k.has('arrowdown')) v.add(f);
     if (k.has('d') || k.has('arrowright')) v.add(r);
     if (k.has('a') || k.has('arrowleft')) v.sub(r);
-    if (v.lengthSq() > 0) this.doel.addScaledVector(v.normalize(), dt * THREE.MathUtils.clamp(this.afstand * 1.1, 25, 1600));
+    if (v.lengthSq() > 0) this.doel.addScaledVector(v.normalize(), dt * THREE.MathUtils.clamp(this.afstand * 1.1, 25, 5200));
     if (k.has('q')) this.yaw += dt * 1.4;
     if (k.has('e')) this.yaw -= dt * 1.4;
     if (k.has('r')) this.pitch = Math.min(THREE.MathUtils.degToRad(88), this.pitch + dt * 0.8);
@@ -164,8 +168,7 @@ export class StadCamera {
     if (v.lengthSq() > 0 || this.sleep || this.vingers.size) { this.vlucht = null; if (v.lengthSq() > 0) this.volg = null; }
     if (this.vlucht) { const q = this.vlucht; q.t = Math.min(1, q.t + dt / 1.3); const e = q.t * q.t * (3 - 2 * q.t); this.doel.x = q.x0 + (q.x - q.x0) * e; this.doel.z = q.z0 + (q.z - q.z0) * e; this.doelAfstand = this.afstand = q.a0 + (q.a - q.a0) * e; if (q.t >= 1) this.vlucht = null; }
     if (this.volg) { const p = this.volg(); if (p) { this.doel.x += (p.x - this.doel.x) * Math.min(1, dt * 4); this.doel.z += (p.z - this.doel.z) * Math.min(1, dt * 4); } else this.volg = null; }
-    const g = 1500;
-    this.doel.x = THREE.MathUtils.clamp(this.doel.x, -g, g); this.doel.z = THREE.MathUtils.clamp(this.doel.z, -g, g);
+    this.binnenGrens(); if (this.afstand > 1500) { const min = THREE.MathUtils.degToRad(10 + 46 * Math.min(1, (this.afstand - 1500) / 4200)); if (this.pitch < min) this.pitch += (min - this.pitch) * Math.min(1, dt * 5); }
     this.doel.y += (Math.max(0, this.t.hoogte(this.doel.x, this.doel.z)) - this.doel.y) * Math.min(1, dt * 6);
     this.afstand += (this.doelAfstand - this.afstand) * Math.min(1, dt * 10);
     this.pasToe();

@@ -47,12 +47,13 @@ export class Leven {
     for (const a of S.dieren) if (zicht(a.x, a.y, a.z, 3) && (!oog || Math.hypot(a.x - oog.x, a.z - oog.z) < ver)) { const u = t * .05 + a.zaad * 40, x = a.x + Math.sin(u) * a.r, z = a.z + Math.cos(u * .8) * a.r, dx = Math.cos(u), dz = -Math.sin(u * .8) * .8; this.zet(E, a.soort, x, this.B.terrein.kaart.hoogte(x, z), z, Math.atan2(dx, dz), 1, a.zaad, t * 2 + a.zaad * 9, .25, oog); }
     for (const b of S.boten) { if (!zicht(b.x, 4, b.z, b.soort === 'kogge' ? 24 : 9)) continue; const y = Math.sin(t * .9 + b.zaad * 9) * .06; this.zet(E, b.soort, b.x, y + (b.soort === 'sloep' ? .1 : 0), b.z, b.rot, b.soort === 'kogge' ? .86 : 1, b.zaad % 1, 0, 999, oog); if (b.soort === 'sloep') this.zet(E, 'man', b.x, y - .35, b.z, b.rot, 1, b.zaad % 1, t * 1.6, .7, oog); }
   }
+  /** Tijdens een slag om de eigen stad zit iedereen binnen. */ binnen = false;
   private teken(dt: number, fr: THREE.Frustum) {
-    void dt; const B = this.B, oog = B.k.cam.position; this.E.begin(); if (oog.y - B.terrein.kaart.hoogte(oog.x, oog.z) < 420 * B.q.lod) this.vul(this.E, fr, oog); else for (const b of this.s.boten) if (b.soort !== 'sloep') this.zet(this.E, b.soort, b.x, 0, b.z, b.rot, .86, b.zaad % 1, 0, 999, oog); this.E.eind();
+    void dt; const B = this.B, oog = B.k.cam.position; this.E.begin(); if (this.binnen) { this.E.eind(); return; } if (oog.y - B.terrein.kaart.hoogte(oog.x, oog.z) < 420 * B.q.lod) this.vul(this.E, fr, oog); else for (const b of this.s.boten) if (b.soort !== 'sloep') this.zet(this.E, b.soort, b.x, 0, b.z, b.rot, .86, b.zaad % 1, 0, 999, oog); this.E.eind();
     const sl = `${B.stad.rookVersie}|${Math.round(oog.x / 40)}|${Math.round(oog.z / 40)}|${B.stad.vast.versie}`; if (sl !== this.rookSleutel) { this.rookSleutel = sl; const max = Math.floor(1400 / 5 * B.q.rook * .6), l = B.stad.rook.map(r => ({ r, d: Math.hypot(r.x - oog.x, r.z - oog.z) })).filter(q => q.d < 1300).sort((a, b) => a.d / a.r.s - b.d / b.r.s).slice(0, max); let n = 0; const D = this.rook.d, zet = (x: number, y: number, z: number, s: number, donker: number, id: number, m: number) => { for (let i = 0; i < m && n < 1390; i++) { D.set([x, y, z, s, i / m + (id * .37) % 1, donker, (id * .73) % 1, 0], n * 8); n++; } }; for (const g of B.wereld.gebouwen.values()) if (g.staat === 'brand') zet(g.x, g.y + 5, g.z, 3.4, 1, g.id, 10); for (const q of l) zet(q.r.x, q.r.y, q.r.z, q.r.s, .08, q.r.id, q.d < 420 ? 6 : 3); this.rook.g.instanceCount = n; this.rook.b.needsUpdate = true; }
     const c = B.kijk; this.uMid.value.set(c.x, B.terrein.kaart.hoogte(c.x, c.z), c.z, 0); this.vogels.visible = DRUKTE(B.wereld.uur) > .5 && B.afstand < 700;
   }
-  private schaduw() { this.Es.begin(); this.vul(this.Es, null, null); this.Es.eind(); }
+  private schaduw() { this.Es.begin(); if (!this.binnen) this.vul(this.Es, null, null); this.Es.eind(); }
   /** Welke loper staat het dichtst bij dit punt op de grond? */
   bij(p: { x: number; z: number }, r: number) { let best = null, bd = r; for (const l of this.s.lopers) { const d = Math.hypot(l.x - p.x, l.z - p.z); if (d < bd) { bd = d; best = l; } } return best; }
 }
