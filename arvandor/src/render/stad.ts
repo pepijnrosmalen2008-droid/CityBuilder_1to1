@@ -20,7 +20,7 @@ export class Stad {
   /** Verwerkt wijzigingen; geeft terug of er iets zichtbaars veranderde. */
   werkBij(): boolean {
     const w = this.w; let anders = false; if (this.wv !== w.versie || this.bouwers.length) { this.wv = w.versie; this.bouwers = []; for (const g of w.gebouwen.values()) { if (g.staat === 'bouw') this.bouwers.push(g); const s = `${g.model}|${g.schuur}|${g.staat}|${g.staat === 'bouw' ? Math.floor(g.voortgang * 24) : 0}|${g.staat === 'brand' ? Math.round(g.vuur * 5) : 0}|${g.akkers?.length ?? 0}`; if (this.gezien.get(g.id) === s) continue; if (this.gezien.has(g.id)) this.wis(g.id); this.gezien.set(g.id, s); this.gebouw(g); anders = true; } for (const id of [...this.gezien.keys()]) if (id > 0 && !w.gebouwen.has(id)) { this.wis(id); this.gezien.delete(id); anders = true; } }
-    if (this.mv !== w.muurVersie) { this.mv = w.muurVersie; this.muren(); anders = true; } if (this.av !== w.net.versie) { this.av = w.net.versie; this.straat(); anders = true; } if (anders) { this.k.schVuil[0] = this.k.schVuil[1] = true; this.licht(); } return anders;
+    const dicht = !!w.kaart.veld || this.beleg || w.poortDicht; if (this.mv !== w.muurVersie || this.dicht !== dicht) { this.mv = w.muurVersie; this.dicht = dicht; this.muren(); anders = true; } if (this.av !== w.net.versie) { this.av = w.net.versie; this.straat(); anders = true; } if (anders) { this.k.schVuil[0] = this.k.schVuil[1] = true; this.licht(); } return anders;
   }
   private wis(id: number) { const p = this.pos.get(id); if (p) this.vast.haal(id, p.x, p.z, p.r); this.rook = this.rook.filter(r => r.id !== id); }
   private gebouw(g: Gebouw) {
@@ -39,8 +39,10 @@ export class Stad {
   private hek(id: number, q: { x: number; z: number; rot: number; b: number; d: number }) { const W = this.w; for (let kant = 0; kant < 4; kant++) { const L = kant % 2 ? q.d : q.b, n = Math.floor(L / 3); for (let i = 0; i < n; i++) { if (hash01(id, kant, i) < .16 || (kant === 0 && Math.abs(i - n / 2) < 1.5)) continue; const t = (i + .5) / n - .5, lx = kant % 2 ? (kant === 1 ? .5 : -.5) * q.b : t * q.b, lz = kant % 2 ? t * q.d : (kant === 0 ? .5 : -.5) * q.d, p = naarWereld(q, lx * 1.03, lz * 1.03); if (W.net.wegBij(p, 3.6) || W.gebouwOp(p)) continue; this.zet(id, 'hek', p.x, W.kaart.hoogte(p.x, p.z), p.z, q.rot + (kant % 2 ? Math.PI / 2 : 0)); } } }
   private muren() {
     const w = this.w, K = w.kaart; for (const [x, z, id] of this.muurPos) this.vast.haal(id, x, z); this.muurPos = []; const zet = (id: number, n: string, x: number, z: number, rot: number, y = K.hoogte(x, z), s = 1) => { this.zet(id, n, x, Math.max(y, 1), z, rot, s); this.muurPos.push([x, z, id]); };
-    for (const m of w.muren) for (const q of muurModules(w, m)) if (!this.puin.has(q.sleutel)) zet(-m.id, q.model, q.x, q.z, q.rot);
+    for (const m of w.muren) for (const q of muurModules(w, m)) if (!this.puin.has(q.sleutel)) zet(-m.id, q.model === 'stadspoort' && !this.dicht ? 'stadspoortopen' : q.model, q.x, q.z, q.rot);
   }
+  /** Staat er een vijand voor de muur, of is dit een slagveld, dan blijven de poorten dicht. */
+  beleg = false; private dicht = false;
   /** Muurdelen die in een slag zijn neergehaald. */
   readonly puin = new Set<string>(); breek(sleutel: string) { if (this.puin.has(sleutel)) return; this.puin.add(sleutel); this.mv = -1; }
   private muurPos: [number, number, number][] = []; private straatPos: [number, number, number][] = [];

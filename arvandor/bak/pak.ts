@@ -5,6 +5,7 @@ import { MODELLEN } from './modellen';
 import './modellen2';
 import './mensen';
 import './oorlog';
+import './modellen3';
 import type { Bibliotheek, ModelInfo } from '../src/render/lagen';
 
 const f16 = (v: number) => { const s = v < 0 ? 0x8000 : 0; v = Math.abs(v); if (v < 6.1e-5) return s | Math.round(v / 5.96e-8); if (v > 65504) return s | 0x7bff; const e = Math.floor(Math.log2(v)); const m = Math.round((v / 2 ** e - 1) * 1024); return m === 1024 ? s | ((e + 16) << 10) : s | ((e + 15) << 10) | m; };

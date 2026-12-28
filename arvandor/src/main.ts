@@ -54,7 +54,7 @@ function instelling(n: string, v: string) {
 let slag: SlagSpel | null = null; const FIG = { laag: 130, midden: 220, hoog: 340 };
 /** Verlaat stad of menu, speelt één slag en geeft de uitslag door. */
 async function vecht(plan: SlagPlan, titel: string, klaar: (u: Uitslag) => void) {
-  await wacht('De legers trekken op'); const bieb = await B.laadOorlog(); ui?.weg(); ui = null; tools?.ruimOp(); plan.figMax = FIG[stand]; const s = maakSlag(plan); if (plan.soort !== 'stad') { s.w.tel = spel.w.tel; s.w.uur = 15; } B.begin(s.w); cam.t = s.w.kaart; const b = new SlagBeeld(B, s, bieb); menu = false; $('#begin')?.remove();
+  await wacht('De legers trekken op'); const bieb = await B.laadOorlog(); ui?.weg(); ui = null; tools?.ruimOp(); plan.figMax = FIG[stand]; const s = maakSlag(plan); if (plan.soort !== 'stad') { s.w.tel = spel.w.tel; s.w.uur = 15; } B.begin(s.w); B.stad.beleg = true; cam.t = s.w.kaart; const b = new SlagBeeld(B, s, bieb); menu = false; $('#begin')?.remove();
   slag = new SlagSpel(B, cam, doek, s, b, { titel, geluid: (n, v) => G.strijd(n, v), klaar: u => { slag?.weg(); slag = null; klaar(u); } }); (window as unknown as Record<string, unknown>).A = { B, spel, cam, slag, s, beeld: b, tools }; cam.stap(.016); B.teken(s.w, .016, cam.doel, cam.afstand); $('#laden').classList.add('uit');
 }
 /** Tussen slagveld en stad staat het beeld even stil. */ let wissel = false;
@@ -93,7 +93,7 @@ function lus(nu: number) {
   requestAnimationFrame(lus); const ms = Math.max(0, nu - laatst); laatst = nu; if (document.hidden || wissel) return; const dt = Math.min(.1, ms / 1000); tijd += dt; if (slag) { slag.stap(dt); if (!slag) return; const S = slag.s; cam.stap(dt); if (!(window as { STIL?: boolean }).STIL) B.teken(S.w, slag.pauze ? 0 : dt, cam.doel, cam.afstand); G.stap(dt, cam.afstand, 0, 0); regel(ms); return; }
   const w = spel.w;
   if (menu) { cam.yaw += dt * .018; w.dagklok(dt * .5); } else if (ui?.dicht !== false) spel.stap(dt, stand === 'laag' ? 6 : 8);
-  const loopt = menu || !spel.pauze; B.straat.beleg = spel.r.beleg; if (loopt) B.straat.stap(dt * (menu ? 1 : Math.min(2, spel.snelheid)), cam.doel, Math.min(420, Math.max(70, cam.afstand * 1.1)), 1);
+  const loopt = menu || !spel.pauze; B.straat.beleg = spel.r.beleg; B.stad.beleg = !!spel.r.beleg; if (loopt) B.straat.stap(dt * (menu ? 1 : Math.min(2, spel.snelheid)), cam.doel, Math.min(420, Math.max(70, cam.afstand * 1.1)), 1);
   cam.stap(dt); if (!menu) tools.stap(); if (!(window as { STIL?: boolean }).STIL) B.teken(w, loopt ? dt : 0, cam.doel, cam.afstand); if (!menu) { foto.stap(); ui?.stap(dt, tijd); } G.stap(dt, cam.afstand, I.middag ? 1 : DRUKTE(w.uur), I.middag ? 0 : B.k.nacht);
   for (const g of w.gebeurtenissen) if (g.soort === 'maand') maandBewaren = true; w.gebeurtenissen.length = 0; if (maandBewaren && !menu && performance.now() - laatsteBewaring > 60000 && !cam.aantalVingers) { maandBewaren = false; void bewaar('auto').catch(() => { laatsteBewaring = performance.now(); }); } regel(ms);
 }
