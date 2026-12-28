@@ -2,14 +2,16 @@ import * as THREE from 'three';
 import { HALF } from '../core/kaart';
 import { troepTel } from '../core/eenheden';
 import type { Beeld } from '../render/beeld';
+import type { Fig } from '../render/legers';
 import type { Veldtocht } from '../simulatie/veldtocht';
 import { getal, ic, schild, veilig, zet } from './basis';
+import { soortIcoon } from './oorlogpaneel';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // NAMEN IN DE WERELD: legers, vloten, steden, zeeën en strijdtonelen, boven hun plek in 3D.
 // De borden vangen zelf geen muis of vinger; het gereedschap vraagt hier wat er onder een punt staat.
 // ════════════════════════════════════════════════════════════════════════════════════
-export type Bordding = { soort: 'leger' | 'plaats' | 'zee' | 'strijd'; id: number };
+export type Bordding = { soort: 'leger' | 'plaats' | 'zee' | 'strijd'; id: number; /** Eén figuur van dat leger. */ fig?: Fig };
 interface Bord extends Bordding { el: HTMLElement; h: string; b: number; hg: number; sx: number; sy: number; af: number; rang: number; toon: boolean; aan: boolean; zicht: boolean }
 
 export class Wereldlabels {
@@ -27,7 +29,7 @@ export class Wereldlabels {
   stap(afstand: number, kies: Set<number>) {
     const { v, B } = this, r = v.rijk, o = r.o, W = B.doek.clientWidth, H = B.doek.clientHeight, vol = this.n++ % 8 === 0; for (const b of this.B_.values()) b.aan = false;
     if (!this.verberg) {
-      for (const g of B.legers?.groepen.values() ?? []) if (!B.legers!.weg.has(g.l.id)) { const l = g.l, h = r.huizen[l.huis], b = this.bord('leger', l.id), vij = o.isVijand(0, l.huis), af = Math.hypot(g.x - B.k.cam.position.x, g.y - B.k.cam.position.y, g.z - B.k.cam.position.z); b.aan = true; const gek = kies.has(l.id); b.rang = gek ? 100 : l.huis === 0 ? 80 : vij ? 70 : 45; if (vol || !b.h) this.vul(b, `${l.huis ? vij ? 'vijand' : '' : 'ons'}${gek ? ' gekozen' : ''}`, `<i style="background:${h.kleur}">${ic(l.vloot ? 'schip' : 'zwaard')}</i>${gek ? `<span>${veilig(l.naam)}</span>` : ''}<b>${getal(troepTel(l.troep))}</b>${l.beleg ? ic('beleg', 'staat') : l.jacht !== undefined && !l.huis ? ic('zwaard', 'staat') : ''}`); this.leg(b, g.x, l.vloot ? 24 : g.y + (af > 330 ? Math.min(15, af / 105) * 3.4 + 2 : 6), g.z, W, H); }
+      for (const g of B.legers?.groepen.values() ?? []) if (!B.legers!.weg.has(g.l.id)) { const l = g.l, h = r.huizen[l.huis], b = this.bord('leger', l.id), vij = o.isVijand(0, l.huis), af = Math.hypot(g.x - B.k.cam.position.x, g.y - B.k.cam.position.y, g.z - B.k.cam.position.z); const gek = kies.has(l.id); b.aan = !l.los || gek || af < 2600; b.rang = (gek ? 100 : l.huis === 0 ? 80 : vij ? 70 : 45) - (l.los ? 12 : 0); if (vol || !b.h) this.vul(b, `${l.huis ? vij ? 'vijand' : '' : 'ons'}${gek ? ' gekozen' : ''}${l.los ? ' los' : ''}`, `<i style="background:${h.kleur}">${ic(soortIcoon(l))}</i>${gek && !l.los ? `<span>${veilig(l.naam)}</span>` : ''}<b>${getal(troepTel(l.troep))}</b>${l.beleg ? ic('beleg', 'staat') : l.jacht !== undefined && !l.huis ? ic('zwaard', 'staat') : ''}`); this.leg(b, g.x, l.vloot ? 24 : g.y + (af > 330 ? Math.min(15, af / 105) * 3.4 * (l.los ? .55 : 1) + 2 : l.los ? 4 : 6), g.z, W, H); }
       for (const s of o.strijden) { const l = o.legers.find(q => s.a.legers.includes(q.id)), g = l && B.legers?.groepen.get(l.id); if (!g || s.wij < 0) continue; const b = this.bord('strijd', s.id); b.aan = true; b.rang = 95; if (vol || !b.h) this.vul(b, '', `${ic('slag')}<b>Slag</b>`); this.leg(b, g.x + 34, g.y + 20, g.z, W, H); }
       if (afstand > 700) for (const q of [this.thuis, ...v.zetels]) { const P = r.prov[q.prov], h = r.huizen[Math.max(0, P.eigenaar)], thuis = q.prov === v.C.thuis, b = this.bord('plaats', q.prov), vij = o.isVijand(0, P.eigenaar), zetel = P.id === h.hoofd; b.rang = thuis ? 65 : zetel ? 60 : P.eigenaar === 0 ? 55 : 40; b.aan = !thuis || afstand > 900; if (vol || !b.h) this.vul(b, `${P.eigenaar === 0 ? 'ons' : vij ? 'vijand' : ''}${zetel ? ' zetel' : ''}`, `${schild(h.kleur, h.teken)}<div><b>${veilig(P.naam)}</b><small>${ic('schild')}${getal(thuis ? troepTel(o.garnizoenVan(P)) : P.garnizoen)}${P.fort > 1 ? ic('kasteel') : ''}</small></div>`); this.leg(b, q.x, q.y + (thuis ? 95 : P.fort > 2 ? 62 : 34), q.z, W, H); if (b.af > 9000 && afstand < 1800) b.toon = false; }
       if (afstand > 2400) for (const p of r.prov) if (p.zee) { const b = this.bord('zee', p.id); b.aan = true; b.rang = 10; if (!b.h) this.vul(b, '', veilig(p.naam)); this.leg(b, v.C.wx(p.x), 0, v.C.wz(p.y), W, H); }

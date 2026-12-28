@@ -4,6 +4,7 @@ import { naarWereld } from '../core/kavels';
 import { clamp, dist2, lerp, puntInPolygoon, smoothstep } from '../core/math';
 import { hash01, hash32 } from '../core/rng';
 import { WEGEN } from '../core/wegen';
+import { inKlap, stadsbruggen } from '../simulatie/bruggen';
 import { muurModules } from '../simulatie/muurwerk';
 import type { Wereld } from '../simulatie/wereld';
 import { Bieb, Verzameling } from './bieb';
@@ -50,7 +51,7 @@ export class Stad {
   /** Bruggen, fakkels en kleine spullen langs de straat. */
   private straat() {
     const w = this.w, K = w.kaart; for (const [x, z, id] of this.straatPos) this.vast.haal(id, x, z); this.straatPos = []; const zet = (id: number, n: string, x: number, y: number, z: number, rot: number, s = 1) => { this.zet(id, n, x, y, z, rot, s); this.straatPos.push([x, z, id]); };
-    for (const g of w.net.wegen.values()) { const a = w.net.knopen.get(g.a)!, b = w.net.knopen.get(g.b)!, rot = Math.atan2(-(b.z - a.z), b.x - a.x), id = -1e6 - g.id; if (g.brug) { const n = Math.max(1, Math.round(g.L / 8)); for (let i = 0; i < n; i++) { const t = (i + .5) / n; zet(id, g.type === 'pad' ? 'brughout' : 'brugboog', lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t), rot); } continue; }
+    const Kl = stadsbruggen(w); for (const g of w.net.wegen.values()) { const a = w.net.knopen.get(g.a)!, b = w.net.knopen.get(g.b)!, rot = Math.atan2(-(b.z - a.z), b.x - a.x), id = -1e6 - g.id; if (g.brug) { const n = Math.max(1, Math.round(g.L / 8)); if (!inKlap(Kl, (a.x + b.x) / 2, (a.z + b.z) / 2)) for (let i = 0; i < n; i++) { const t = (i + .5) / n; zet(id, g.type === 'pad' ? 'brughout' : 'brugboog', lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t), rot); } continue; }
       const h = hash01(g.id, 9), nx = -(b.z - a.z) / g.L, nz = (b.x - a.x) / g.L, W = WEGEN[g.type].b / 2 + .55, kant = h < .5 ? 1 : -1, x = lerp(a.x, b.x, .5) + nx * W * kant, z = lerp(a.z, b.z, .5) + nz * W * kant, stad = w.gebouwenBij(x, z, 24).length > 1; if (stad && g.type === 'straat' && g.id % 3 === 0) zet(id, 'fakkel', x, K.hoogte(x, z), z, rot); else if (stad && h > .8) zet(id, h > .93 ? 'kratten' : 'vaten', x, K.hoogte(x, z), z, h * 60, .85); else if (!stad && h > .965) zet(id, 'wegkruis', x + nx * kant * 1.4, K.hoogte(x, z), z + nz * kant * 1.4, rot, .8); else if (stad && g.type === 'straat' && h < .045) zet(id, 'banier', x, K.hoogte(x, z), z, rot + (kant > 0 ? 0 : Math.PI)); else if (stad && h > .5 && h < .53) zet(id, 'kar', x + nx * kant * .8, K.hoogte(x, z), z + nz * kant * .8, rot + Math.PI / 2); }
   }
 

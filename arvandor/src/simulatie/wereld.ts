@@ -5,6 +5,7 @@ import { HALF, Kaart, VeldSoort } from '../core/kaart';
 import { Blok, DIEP, Kavel, Kavels, naarWereld, overlap } from '../core/kavels';
 import { V2, clamp, dist2, lerp, puntInPolygoon, puntTotLijnstuk, smoothstep, snijLijnstukken } from '../core/math';
 import { straatnaam } from '../core/namen';
+import type { Brug } from './bruggen';
 import { hash01, hash32, Rng } from '../core/rng';
 import { WEGEN, WegType, Wegennet } from '../core/wegen';
 
@@ -51,7 +52,7 @@ export class Wereld {
   vrijOntgrendeld = false;
   private afst = new Map<number, { v: number; d: Map<number, number> }>(); private bCel = new Map<number, Set<number>>(); private vacatures: number[] = []; private lijst: Gebouw[] = []; private lijstV = -1; private dekI = 0; private straatN = 0;
 
-  /** Wat er in de rest van het rijk al staat, en waar gebouwd mag worden; null in een stadje of op een los veld. */ buurland: Omgeving | null = null;
+  /** Wat er in de rest van het rijk al staat, en waar gebouwd mag worden; null in een stadje of op een los veld. */ buurland: Omgeving | null = null; /** Ophaalbruggen over de rivier, met hun stand. */ ophaal: Brug[] = [];
   constructor(readonly seed: number, veld: VeldSoort | null = null, land: 1 | 2 = 2, kaart: Kaart | null = null) { this.kaart = kaart ?? new Kaart(seed, veld, land); this.net = new Wegennet(this.kaart); this.kavels = new Kavels(this.kaart, this.net); this.rng = new Rng(seed ^ 0x5bd1); this.kavels.mag = b => !this.botst(b, 0, .6) && !this.muurRaakt(b, 3.4) && !this.poortRaakt(b) && !this.buurland?.raakt(b); }
 
   // ─── Tijd ───

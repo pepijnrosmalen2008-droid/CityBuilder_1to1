@@ -31,3 +31,5 @@ function gelijk(oud: Element, nieuw: ParentNode) {
   while (oud.childNodes.length > N.length) oud.lastChild!.remove();
 }
 export const vergeet = (el: Element) => vorige.delete(el);
+/** Opstellingen, met een tekeningetje van twintig bij twintig. */
+export const FORM: ['linie' | 'blok' | 'los' | 'wig', string, string][] = [['linie', 'Linie', 'M3 9h4v3H3zM8.5 9h4v3h-4zM14 9h4v3h-4zM3 13.500h4v3H3zM8.500 13.500h4v3h-4zM14 13.500h4v3h-4z'], ['blok', 'Blok', 'M5 5h3.400v3.400H5zM9 5h3.400v3.400H9zM13 5h3.400v3.400H13zM5 9h3.400v3.400H5zM9 9h3.400v3.400H9zM13 9h3.400v3.400H13zM5 13h3.400v3.400H5zM9 13h3.400v3.400H9zM13 13h3.400v3.400H13z'], ['los', 'Los', 'M2 6h2.600v2.600H2zM9 6h2.600v2.600H9zM16 6h2.600v2.600H16zM5.500 12h2.600v2.600H5.500zM12.500 12h2.600v2.600h-2.600z'], ['wig', 'Wig', 'M9 3.500h3v3H9zM6.500 8h3v3h-3zM11.500 8h3v3h-3zM4 12.500h3v3H4zM9 12.500h3v3H9zM14 12.500h3v3h-3z']];

@@ -5,6 +5,7 @@ import type { Blok } from '../core/kavels';
 import { V2, clamp, dist2 } from '../core/math';
 import { Lappen } from '../core/lappen';
 import type { Knoop } from '../core/wegen';
+import { Brug, rijksbruggen, stadsbruggen } from './bruggen';
 import { Buurland } from './buurland';
 import { Stadje, boerenkant, leegLand } from './nederzetting';
 import type { Leger, Strijd } from './oorlog';
@@ -20,7 +21,7 @@ import type { Wereld } from './wereld';
 // spel, dus er hoeft niets extra's bewaard te worden.
 // ════════════════════════════════════════════════════════════════════════════════════
 
-export interface Plek { x: number; z: number; rot: number }
+export interface Plek { x: number; z: number; rot: number; /** Schepen achter elkaar in plaats van naast elkaar. */ kolom?: boolean }
 export interface Mars { l: Lijn; d: number }
 /** Meters per seconde bij gewone snelheid. De klok van het rijk loopt veel sneller dan een voetganger. */
 export const TEMPO = { voet: 19, tuig: 15, ruiter: 29, zee: 25 };
@@ -30,7 +31,7 @@ const om = (p: Plek, x: number, z: number, rot = p.rot): Plek => ({ x: p.x + Mat
 
 export class Veldtocht {
   private paden = new Map<string, Lijn>(); private stadjes = new Map<number, Stadje>(); private zt = new Map<number, Zetel>(); private veld: { v: number; aan: Plek; eigen: Plek; mid: V2; R: number } | null = null; private kustP = new Map<number, Plek | null>(); private randV = '?'; versie = 0;
-  constructor(private r: Rijk, readonly C: Continent) { for (const q of C.zetels) this.zt.set(q.prov, q); this.uitvalswegen(); this.verbind(); this.thuisveld(); /* nu alvast, onder het laadscherm */ const K = C.kaart; K.lappen = new Lappen(C); this.buurland = new Buurland(r, C, p => this.stad(p)); K.grens = this.buurland.grens; K.bezet = this.buurland.bezet; r.w.buurland = this.buurland; }
+  constructor(private r: Rijk, readonly C: Continent) { for (const q of C.zetels) this.zt.set(q.prov, q); this.uitvalswegen(); this.verbind(); this.thuisveld(); /* nu alvast, onder het laadscherm */ const K = C.kaart; K.lappen = new Lappen(C); this.buurland = new Buurland(r, C, p => this.stad(p)); K.grens = this.buurland.grens; K.bezet = this.buurland.bezet; r.w.buurland = this.buurland; this.langsRivier(); }
   readonly buurland: Buurland;
   /** Alles wat er aan de grond buiten het speelveld veranderd is, om te bewaren. */
   naarGrond() { const L = this.C.kaart.lappen!, B = this.C.bosAnders, k = new Uint32Array(B.size), b = new Uint8Array(B.size); let i = 0; for (const [q, v] of B) { k[i] = q; b[i++] = v; } return { lappen: L.naarJson(), k, b }; }
@@ -77,6 +78,32 @@ export class Veldtocht {
     /* Ook de andere wegen die het speelveld uit lopen komen ergens uit. */ for (const e of eind) { if (gebruikt.has(e) || !buren.length) continue; const q = buren.reduce((a, b) => dist2(C.poort(b), e) < dist2(C.poort(a), e) ? b : a), l = C.zoekPad(e, C.poort(q), 'land', this.vrijland); if (l) C.legWeg(T, q.prov, l); }
     if (C.wegen.length > n0) C.effen(C.wegen.slice(n0)); this.paden.clear(); this.versie++;
   }
+
+  // ─── De rivier ───
+  /** Provincies langs de rivier, van de monding stroomopwaarts. */ rivier: { prov: number; x0: number; x1: number }[] = []; /** De zee waar de rivier in uitkomt. */ mondzee = -1;
+  private langsRivier() { const C = this.C, P = this.r.prov, M = C.mond; this.mondzee = P[C.provincie(M.x, M.z)]?.zee ? C.provincie(M.x, M.z) : P.find(p => p.zee && P[C.thuis].buren.includes(p.id))?.id ?? -1; for (let x = M.x; x < C.x1 - 130; x += 24) { const q = C.geul(x), n = C.provincie(q.x, q.z); if (!P[n] || P[n].zee) continue; const l = this.rivier[this.rivier.length - 1]; if (l && l.prov === n) l.x1 = x; else this.rivier.push({ prov: n, x0: x, x1: x }); } this.rivier = this.rivier.filter(q => q.x1 - q.x0 > 150); }
+  aanRivier(p: number) { return this.rivier.some(q => q.prov === p); }
+  private brugV = ''; private brugL: Brug[] = [];
+  /** Alle ophaalbruggen over de rivier: in de stad en in de rijkswegen. */
+  get bruggen(): Brug[] { const w = this.r.w, v = `${this.C.versie}|${w.net.versie}`; if (v !== this.brugV) { this.brugV = v; this.brugL = [...stadsbruggen(w), ...rijksbruggen(this.C, this.brugL)]; w.ophaal = this.brugL; } return this.brugL; }
+  /** Halve lengte van een vloot die achter elkaar vaart. */
+  private halveSliert(l: Leger) { let n = 0; for (const [e, k] of troepLijst(l.troep)) if (eenheid(e).zee) n += Math.min(6, Math.max(1, Math.round(k))); return (Math.min(12, n) - 1) * 20; }
+  /** Eerstvolgende brug op de route van deze vloot, als hij er bijna is. */
+  brugVoor(l: Leger): Brug | null { const m = this.mars(l); if (!m || !this.bruggen.length) return null; const p = opLijn(m.l, m.d); if (!this.C.opRivier(p.x, p.z, 0)) return null; const h = this.halveSliert(l), q = opLijn(m.l, m.d + h + 62), a = Math.min(p.x, q.x), b = Math.max(p.x, q.x); let best: Brug | null = null; for (const B of this.bruggen) if (B.x > a && B.x < b && (!best || Math.abs(B.x - p.x) < Math.abs(best.x - p.x))) best = B; return best; }
+  /** Welke bruggen er open moeten: voor elk schip dat erdoor mag en er bijna is. */
+  bedienBruggen() { const B = this.bruggen; if (!B.length) return; for (const b of B) { b.wil = b.stuk > this.r.w.tel ? 1 : 0; b.bezet = false; }
+    for (const l of this.r.o.legers) if (!l.vloot && (l.pad.length || l.keer)) { const p = this.plek(l); if (Math.abs(p.z - this.C.kaart.rivierZ(p.x)) < 110) for (const b of B) if (Math.hypot(b.x - p.x, b.z - p.z) < 48) b.bezet = true; }
+    for (const l of this.r.o.legers) if (l.vloot && (l.pad.length || l.keer)) { const p = this.plek(l); if (!this.C.opRivier(p.x, p.z, 0)) continue; const s = Math.sign(Math.sin(p.rot)) || 1, h = this.halveSliert(l); for (const b of B) { const af = (b.x - p.x) * s; if (af > -h - 46 && af < h + 135 && !b.bezet && this.r.o.brugVrij(l.huis, b)) b.wil = 1; } } }
+  /** Moet dit leger wachten omdat de brug voor hem openstaat? */
+  brugOpen(l: Leger) { const m = this.mars(l); if (!m) return false; const p = opLijn(m.l, m.d); if (Math.abs(p.z - this.C.kaart.rivierZ(p.x)) > 150) return false; const q = opLijn(m.l, m.d + 70); return this.bruggen.some(b => b.wil && Math.hypot(b.x - p.x, b.z - p.z) >= 48 && Math.hypot(b.x - q.x, b.z - q.z) < 48); }
+  private oevers = new Map<number, Plek | null>();
+  /** Aanlegplaats aan de rivier: waar troepen aan land gaan, met rot het land in. bij: zo dicht mogelijk bij deze plek. */
+  oever(p: number, bij: V2 | null = null): Plek | null {
+    if (!bij && this.oevers.has(p)) return this.oevers.get(p)!; const C = this.C, K = C.kaart, c = bij ?? this.zt.get(p) ?? K.burcht; let b: Plek | null = null, bd = 1e9; for (const q of this.rivier) if (q.prov === p) for (let x = q.x0 + 30; x < q.x1 - 20; x += bij ? 14 : 30) { if (this.bruggen.some(o => Math.abs(o.x - x) < 46)) continue; for (const zij of [1, -1]) { const m = C.geul(x), n = { x: Math.cos(m.rot) * -zij, z: Math.sin(m.rot) * zij }, br = K.rivierBreedte(x) + 9, px = m.x + n.x * br, pz = m.z + n.z * br, lx = px + n.x * 55, lz = pz + n.z * 55; if (C.provincie(lx, lz) !== p || K.hoogte(px, pz) < .5 || K.hoogte(lx, lz) < 1.4) continue; const d = Math.hypot(px - c.x, pz - c.z) + Math.max(0, K.hoogte(lx, lz) - 8) * 9; if (d < bd) { bd = d; b = { x: px, z: pz, rot: Math.atan2(n.x, n.z) }; } } }
+    if (!bij) this.oevers.set(p, b); return b;
+  }
+  /** Waar een vloot die in deze provincie wil landen haar troepen afzet: op het strand of aan de rivieroever. gericht: zo dicht mogelijk bij de gevraagde plek. */
+  aanLand(p: number, bij: V2, gericht = false): (Plek & { oever: boolean; schip: V2 }) | null { const kust = this.r.prov[p].buren.some(b => this.r.prov[b].zee), k = kust ? this.strand(p) : null, op = this.C.opRivier(bij.x, bij.z, -60), o = this.aanRivier(p) ? this.oever(p, gericht || op ? bij : null) : null; if (o && (!k || (gericht ? dist2(o, bij) < dist2(k, bij) : op))) { const m = this.C.geul(o.x), d = Math.max(4, dist2(m, o) - 27); return { ...o, oever: true, schip: { x: o.x - Math.sin(o.rot) * (dist2(m, o) - d), z: o.z - Math.cos(o.rot) * (dist2(m, o) - d) } }; } return k ? { ...k, oever: false, schip: { x: k.x - Math.sin(k.rot) * 150, z: k.z - Math.cos(k.rot) * 150 } } : null; }
 
   // ─── Vaste plekken ───
   /** Het open veld bij de hoofdstad: waar een belegeraar zijn kamp opslaat, en waar het eigen leger ligt. */
@@ -125,18 +152,18 @@ export class Veldtocht {
 
   // ─── Zelf gekozen plekken ───
   /** Provincie waar een leger of vloot op deze plek bij hoort; aan de kust telt het dichtstbijzijnde land of water. */
-  gebied(x: number, z: number, vloot: boolean): number { const C = this.C, P = this.r.prov, goed = (n: number) => n >= 0 && P[n] && P[n].zee === vloot; const n = C.provincie(x, z); if (goed(n)) return n; for (const r of [48, 96, 150, 210]) for (let i = 0; i < 12; i++) { const q = C.provincie(x + Math.sin(i * .5236) * r, z + Math.cos(i * .5236) * r); if (goed(q)) return q; } return -1; }
+  gebied(x: number, z: number, vloot: boolean): number { const C = this.C; if (vloot && C.opRivier(x, z, -30)) return this.mondzee; const P = this.r.prov, goed = (n: number) => n >= 0 && P[n] && P[n].zee === vloot; const n = C.provincie(x, z); if (goed(n)) return n; for (const r of [48, 96, 150, 210]) for (let i = 0; i < 12; i++) { const q = C.provincie(x + Math.sin(i * .5236) * r, z + Math.cos(i * .5236) * r); if (goed(q)) return q; } return -1; }
   /** Kan hier een leger staan of een vloot voor anker? Dichtbij genoeg water, vlak genoeg land, en niet in een huis. */
-  private staat(x: number, z: number, vloot: boolean) { const C = this.C, K = C.kaart; if (x < C.x0 + 60 || z < C.z0 + 60 || x > C.x1 - 60 || z > C.z1 - 60) return false; if (vloot) return C.kust(x, z) < -96; if (K.hoogte(x, z) < 1.2 || K.helling(x, z) > .75) return false; for (const w of this.stedenBij(x, z)) if (w.botst({ x, z, rot: 0, b: 9, d: 9 }, 0, .5) || (w.muren.length && w.muurRaakt({ x, z, rot: 0, b: 6, d: 6 }, 4))) return false; return true; }
+  private staat(x: number, z: number, vloot: boolean) { const C = this.C, K = C.kaart; if (x < C.x0 + 60 || z < C.z0 + 60 || x > C.x1 - 60 || z > C.z1 - 60) return false; if (vloot) return C.kust(x, z) < -96 || C.opRivier(x, z); if (K.hoogte(x, z) < 1.2 || K.helling(x, z) > .75) return false; for (const w of this.stedenBij(x, z)) if (w.botst({ x, z, rot: 0, b: 9, d: 9 }, 0, .5) || (w.muren.length && w.muurRaakt({ x, z, rot: 0, b: 6, d: 6 }, 4))) return false; return true; }
   /** Staat hier een huis, of ligt hier water (voor een schip: land)? Voor de opstelling van een leger dat stilstaat. */
   dicht(x: number, z: number, vloot: boolean) { const h = this.C.kaart.hoogte(x, z); if (vloot) return h > -1.4; if (h < 1) return true; for (const w of this.stedenBij(x, z)) if (w.gebouwOp({ x, z })) return true; return false; }
   /** Dichtstbijzijnde plek waar het wel kan. */
-  vrij(x: number, z: number, vloot: boolean): V2 | null { if (this.staat(x, z, vloot)) return { x, z }; const st = vloot ? 34 : 12; for (let r = 1; r < 13; r++) for (let i = 0, n = 6 + r * 4; i < n; i++) { const a = i / n * 6.2832, px = x + Math.sin(a) * r * st, pz = z + Math.cos(a) * r * st; if (this.staat(px, pz, vloot)) return { x: px, z: pz }; } return null; }
+  vrij(x: number, z: number, vloot: boolean): V2 | null { if (this.staat(x, z, vloot)) return { x, z }; if (vloot && this.C.opRivier(x, z, -34)) { const q = this.C.geul(x, z > this.C.kaart.rivierZ(x) ? 99 : -99); return { x: q.x, z: q.z }; } const st = vloot ? 34 : 12; for (let r = 1; r < 13; r++) for (let i = 0, n = 6 + r * 4; i < n; i++) { const a = i / n * 6.2832, px = x + Math.sin(a) * r * st, pz = z + Math.cos(a) * r * st; if (this.staat(px, pz, vloot)) return { x: px, z: pz }; } return null; }
   private nr(l: Leger) { let n = 0; for (const q of this.r.o.legers) { if (q === l) break; if (!q.post && q.vloot === l.vloot && q.prov === l.prov && (l.vloot ? q.huis === l.huis : !!q.beleg === !!l.beleg)) n++; } return n; }
   /** Waar dit leger thuishoort in zijn huidige provincie. */
   halte(l: Leger): Plek { if (l.post && !l.beleg) return { x: l.post[0], z: l.post[1], rot: l.post[2] }; const p = this.r.prov[l.prov]; return this.plaats(p, l, !p.zee && !l.vloot && this.r.o.isVijand(l.huis, p.eigenaar), this.nr(l)); }
   /** De lijn die een leger nu aflegt, of null als het stilstaat. */
-  tocht(l: Leger): Lijn | null { if (!l.pad.length) return null; const o = this.r.o, p = this.r.prov[l.pad[0]], van = l.start ?? (l.start = this.punt(this.halte(l))); if (l.vloot && !p.zee) { const s = this.strand(p.id); if (s) return this.tussen({ x: van[0], z: van[1] }, { x: s.x - Math.sin(s.rot) * 150, z: s.z - Math.cos(s.rot) * 150 }, true); } if (l.post && l.pad.length === 1 && p.zee === l.vloot) return this.tussen({ x: van[0], z: van[1] }, { x: l.post[0], z: l.post[1] }, l.vloot); const door = l.pad.length > 1 && !(!p.zee && o.isVijand(l.huis, p.eigenaar)); const q0 = door && !p.zee ? this.zt.get(p.id) : null, naar = q0 ? this.C.poort(q0) : this.plaats(p, l, !p.zee && o.isVijand(l.huis, p.eigenaar), door ? 0 : o.legers.filter(q => q !== l && q.vloot === l.vloot && q.prov === p.id && (!l.vloot || q.huis === l.huis) && !q.pad.length).length); return this.tussen({ x: van[0], z: van[1] }, naar, l.vloot); }
+  tocht(l: Leger): Lijn | null { if (!l.pad.length) return null; const o = this.r.o, p = this.r.prov[l.pad[0]], van = l.start ?? (l.start = this.punt(this.halte(l))); if (l.vloot && !p.zee) { const s = this.aanLand(p.id, l.post ? { x: l.post[0], z: l.post[1] } : { x: van[0], z: van[1] }, !!l.post); if (s) return this.tussen({ x: van[0], z: van[1] }, { x: Math.round(s.schip.x), z: Math.round(s.schip.z) }, true); } if (l.post && l.pad.length === 1 && p.zee === l.vloot) return this.tussen({ x: van[0], z: van[1] }, { x: l.post[0], z: l.post[1] }, l.vloot); const door = l.pad.length > 1 && !(!p.zee && o.isVijand(l.huis, p.eigenaar)); const q0 = door && !p.zee ? this.zt.get(p.id) : null, naar = q0 ? this.C.poort(q0) : this.plaats(p, l, !p.zee && o.isVijand(l.huis, p.eigenaar), door ? 0 : o.legers.filter(q => q !== l && q.vloot === l.vloot && q.prov === p.id && (!l.vloot || q.huis === l.huis) && !q.pad.length).length); return this.tussen({ x: van[0], z: van[1] }, naar, l.vloot); }
   private punt(p: V2): [number, number] { return [Math.round(p.x), Math.round(p.z)]; }
   tempo(l: Leger) { const T = troepLijst(l.troep); return l.vloot ? TEMPO.zee : T.some(([e]) => eenheid(e).klasse === 'tuig') ? TEMPO.tuig : T.every(([e]) => eenheid(e).klasse === 'ruiter') ? TEMPO.ruiter : TEMPO.voet; }
   /** De weg die een leger nu aflegt en hoeveel meter het al gelopen heeft; null als het stilstaat. */
@@ -159,7 +186,7 @@ export class Veldtocht {
     if (s.soort === 'stad') return null; /* de eigen stad had altijd al haar eigen slagveld */
     if (s.soort === 'zee') return this.zeeslag(this.plek(L(s.v)[0] ?? L(s.a)[0]), this.plek(L(s.a)[0] ?? L(s.v)[0]), T);
     if (s.open) return this.openveld(this.plek(L(s.a)[0]), this.plek(L(s.v)[0]), T); const w = thuis ? this.r.w : this.stad(p.id); if (!w) return null;
-    if (s.soort === 'landing') { const k = this.strand(p.id); if (!k) return null; const zee = rug(k); return T('landing', w, om(k, 0, 30), rug(om(k, 0, 115)), om(k, 0, -50), 420, { C: 5, muurDicht: true, vlootA: om(k, 0, -310), vlootV: { ...om(k, 210, -150), rot: zee.rot + 1.2 } }); }
+    if (s.soort === 'landing') { const f = L(s.a)[0], k = this.aanLand(p.id, f ? this.plek(f) : { x: 0, z: 0 }); if (!k) return null; if (k.oever) return T('veld', w, om(k, 0, 16), rug(om(k, 0, 215)), om(k, 0, 105), 330, { muurDicht: true }); const zee = rug(k); return T('landing', w, om(k, 0, 30), rug(om(k, 0, 115)), om(k, 0, -50), 420, { C: 5, muurDicht: true, vlootA: om(k, 0, -310), vlootV: { ...om(k, 210, -150), rot: zee.rot + 1.2 } }); }
     if (s.soort === 'beleg' && q) { const o: Plek = { x: q.x, z: q.z, rot: q.rot }; return T('beleg', w, rug(om(o, 0, q.r + BELEG)), om(o, 0, 84), om(o, 0, 152), 360, { doel: om(o, 0, p.fort > 2 ? 46 : 38) }); }
     // Ontzet of uitval: rond het kamp van de belegeraar. De helpers komen van buiten, het garnizoen uit de poort.
     if (s.uitval || !q) { const K = L(s.v)[0] ? this.plek(L(s.v)[0]) : this.thuisveld().aan, k: Plek = { x: K.x, z: K.z, rot: K.rot }, uitPoort = s.a.garnizoen || !q; let a: Plek | null = null; if (uitPoort) { for (let d = 210; d > 90 && !a; d -= 15) { const b = om(k, 0, d); if (this.goed(b.x, b.z, w)) a = rug(b); } } else for (const h of [0, .7, -.7, 1.3, -1.3]) { const b = om({ ...k, rot: k.rot + Math.PI + h }, 0, 250); if (this.goed(b.x, b.z, w)) { a = rug(b); break; } } a ??= rug(om(k, 0, 200)); return T('veld', w, a, { ...k, rot: Math.atan2(a.x - k.x, a.z - k.z) }, { x: (a.x + k.x) / 2, z: (a.z + k.z) / 2 }, 330, { muurDicht: true }); }
@@ -172,7 +199,12 @@ export class Veldtocht {
   }
   /** Diep en ruim genoeg water vlak bij de ankerplaats van de verdediger. */
   private zeeslag(V: Plek, A: Plek, T: (soort: SlagSoort, w: Wereld, a: Plek, v: Plek, mid: V2, R: number, o?: Partial<Toneel>) => Toneel): Toneel {
-    const C = this.C, d0 = dist2(A, V) > 60 ? Math.atan2(V.x - A.x, V.z - A.z) : V.rot, uit = this.landin(V.x, V.z) + Math.PI; let best = { x: V.x, z: V.z, d: d0 }, bs = -1e9; for (const ver of [0, 120, 260, 420, 640]) for (const h of [0, .5, -.5, 1, -1, 1.57, -1.57]) { const x = V.x + Math.sin(uit) * ver, z = V.z + Math.cos(uit) * ver, d = d0 + h; let ruim = 1e9; for (const f of [-1, 0, 1]) for (const g of [-110, 110]) ruim = Math.min(ruim, -C.kust(x + Math.sin(d) * 270 * f + Math.cos(d) * g, z + Math.cos(d) * 270 * f - Math.sin(d) * g)); const s = Math.min(ruim, 90) - ver * .06 - Math.abs(h) * 14; if (s > bs) { bs = s; best = { x, z, d }; } }
+    const C = this.C; if (C.opRivier(V.x, V.z, 0) || C.opRivier(A.x, A.z, 0)) return this.rivierslag(V, A, T); const d0 = dist2(A, V) > 60 ? Math.atan2(V.x - A.x, V.z - A.z) : V.rot, uit = this.landin(V.x, V.z) + Math.PI; let best = { x: V.x, z: V.z, d: d0 }, bs = -1e9; for (const ver of [0, 120, 260, 420, 640]) for (const h of [0, .5, -.5, 1, -1, 1.57, -1.57]) { const x = V.x + Math.sin(uit) * ver, z = V.z + Math.cos(uit) * ver, d = d0 + h; let ruim = 1e9; for (const f of [-1, 0, 1]) for (const g of [-110, 110]) ruim = Math.min(ruim, -C.kust(x + Math.sin(d) * 270 * f + Math.cos(d) * g, z + Math.cos(d) * 270 * f - Math.sin(d) * g)); const s = Math.min(ruim, 90) - ver * .06 - Math.abs(h) * 14; if (s > bs) { bs = s; best = { x, z, d }; } }
     const m: Plek = { x: best.x, z: best.z, rot: best.d }; return T('zee', leegLand(C.kaart, m.x, m.z), om(m, 0, -270), { ...om(m, 0, 270), rot: m.rot + Math.PI }, m, 600, { C: 8 });
+  }
+  /** Twee vloten op de rivier: in kiellinie tegenover elkaar, met de oevers dichtbij. */
+  private rivierslag(V: Plek, A: Plek, T: (soort: SlagSoort, w: Wereld, a: Plek, v: Plek, mid: V2, R: number, o?: Partial<Toneel>) => Toneel): Toneel {
+    const C = this.C, s = A.x < V.x ? 1 : -1, B = this.bruggen.map(b => b.x); let x = clamp((C.opRivier(V.x, V.z, 0) ? V.x : C.mond.x + 330) - s * 150, C.mond.x + 40, C.x1 - 520); /* niet met een brug ertussen */ for (const st of [0, 90, -90, 180, -180, 270, -270, 380, -380, 500, -500]) if (!B.some(b => Math.abs(b - x - st) < 300) && x + st > C.mond.x + 40) { x += st; break; }
+    const a = C.geul(x - s * 165), v = C.geul(x + s * 165), m = C.geul(x); return T('zee', leegLand(C.kaart, m.x, m.z), { x: a.x, z: a.z, rot: s > 0 ? a.rot : a.rot + Math.PI, kolom: true }, { x: v.x, z: v.z, rot: s > 0 ? v.rot + Math.PI : v.rot, kolom: true }, m, 460, { C: 5 });
   }
 }

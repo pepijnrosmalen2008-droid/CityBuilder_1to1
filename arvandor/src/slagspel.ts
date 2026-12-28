@@ -10,7 +10,7 @@ import { DT, Formatie, Slag, Uitslag, Vendel, hoek } from './simulatie/slag/slag
 import type { Kant, Muurdeel } from './simulatie/slag/terrein';
 import { WATERLAAG } from './simulatie/slag/terrein';
 import { Veldheer } from './simulatie/slag/veldheer';
-import { getal, ic, schild, veilig, zet } from './ui/basis';
+import { FORM, getal, ic, schild, veilig, zet } from './ui/basis';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // SLAGSPEL: de speler op het slagveld. Kiezen, bevelen, opstellen en de uitslag.
@@ -19,7 +19,6 @@ import { getal, ic, schild, veilig, zet } from './ui/basis';
 // ════════════════════════════════════════════════════════════════════════════════════
 
 export interface SlagUit { geluid(n: string, sterk?: number): void; klaar(u: Uitslag): void; titel: string }
-const FORM: [Formatie, string, string][] = [['linie', 'Linie', 'M3 9h4v3H3zM8.5 9h4v3h-4zM14 9h4v3h-4zM3 13.500h4v3H3zM8.500 13.500h4v3h-4zM14 13.500h4v3h-4z'], ['blok', 'Blok', 'M5 5h3.400v3.400H5zM9 5h3.400v3.400H9zM13 5h3.400v3.400H13zM5 9h3.400v3.400H5zM9 9h3.400v3.400H9zM13 9h3.400v3.400H13zM5 13h3.400v3.400H5zM9 13h3.400v3.400H9zM13 13h3.400v3.400H13z'], ['los', 'Los', 'M2 6h2.600v2.600H2zM9 6h2.600v2.600H9zM16 6h2.600v2.600H16zM5.500 12h2.600v2.600H5.500zM12.500 12h2.600v2.600h-2.600z'], ['wig', 'Wig', 'M9 3.500h3v3H9zM6.500 8h3v3h-3zM11.500 8h3v3h-3zM4 12.500h3v3H4zM9 12.500h3v3H9zM14 12.500h3v3h-3z']];
 const OPEN = [.55, .95, .5, .5], VAL = [1, .34, .2, .7], GOUD = [1, .84, .45, .8];
 interface Groep { soort: Eenheid; v: Vendel[] }
 

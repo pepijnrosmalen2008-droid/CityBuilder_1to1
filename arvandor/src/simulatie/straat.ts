@@ -5,6 +5,7 @@ import { naarWereld } from '../core/kavels';
 import { clamp, lerp } from '../core/math';
 import { achternaam, isVrouw, voornaam } from '../core/namen';
 import { hash01, Rng } from '../core/rng';
+import type { Brug } from './bruggen';
 import type { Wereld } from './wereld';
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -35,6 +36,7 @@ export class Straat {
   private lijst(t: GebouwType) { return this.perType.get(t) ?? []; }
 
   stap(dt: number, mid: { x: number; z: number }, straal: number, traag: number) {
+    this.open = this.w.ophaal.filter(b => b.stad && (b.wil || b.open > .02)); for (const b of this.open) b.vol = false;
     const w = this.w; if (this.v !== w.versie) { this.v = w.versie; this.perType.clear(); for (const g of w.gebouwen.values()) if (g.staat === 'klaar') { let l = this.perType.get(g.type); if (!l) this.perType.set(g.type, l = []); l.push(g); } this.vMid.x = 1e9; }
     const R = clamp(straal, 60, 420), doel = Math.round(this.max * DRUKTE(w.uur) * clamp(w.stat.bewoners / 420, .06, 1)); this.klok += dt;
     // De stormklok luidt: wie van huis is, keert om en rent.
@@ -81,7 +83,10 @@ export class Straat {
   private voeg(o: Omit<Loper, 'i' | 't' | 'x' | 'y' | 'z' | 'rot' | 'fase'>, onderweg: boolean, mid: { x: number; z: number }, R: number) { const l: Loper = { ...o, i: 0, t: 0, x: 0, y: 0, z: 0, rot: 0, fase: this.rng.next() * 6 }; if (onderweg) { const k: number[] = []; for (let i = 0; i + 1 < l.p.length; i++) if (Math.hypot(l.p[i].x - mid.x, l.p[i].z - mid.z) < R) k.push(i); if (!k.length) return; l.i = k[Math.floor(this.rng.next() * k.length)]; l.t = this.rng.next(); } this.zet(l, true); this.lopers.push(l); }
 
   // ─── Beweging ───
+  private open: Brug[] = [];
   private beweeg(l: Loper, dt: number): boolean {
+    // Voor een open brug wacht iedereen; wie er nog op loopt, maakt dat hij eraf komt.
+    for (const b of this.open) { const x = b.x - l.x, z = b.z - l.z, D = x * x + z * z; if (D < 81) { dt *= 4; if (D < 64) b.vol = true; } else if (D < 169 && x * Math.sin(l.rot) + z * Math.cos(l.rot) > 0) return true; }
     let d = l.v * dt; l.fase += d * (l.figuur === 'kind' ? 5.6 : 4.3); while (d > 0) { const a = l.p[l.i], b = l.p[l.i + 1]; if (!b) return false; const L = Math.hypot(b.x - a.x, b.z - a.z) || .01, rest = L * (1 - l.t); if (d < rest) { l.t += d / L; break; } d -= rest; l.i++; l.t = 0; if (l.i + 1 >= l.p.length) return false; } this.zet(l, false); return true;
   }
   private zet(l: Loper, direct: boolean) {
