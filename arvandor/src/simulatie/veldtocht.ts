@@ -26,7 +26,7 @@ const om = (p: Plek, x: number, z: number, rot = p.rot): Plek => ({ x: p.x + Mat
 
 export class Veldtocht {
   private paden = new Map<string, Lijn>(); private stadjes = new Map<number, { w: Wereld; fort: number }>(); private zt = new Map<number, Zetel>(); private veld: { v: number; aan: Plek; eigen: Plek; mid: V2; R: number } | null = null; private kustP = new Map<number, Plek | null>(); private randV = ''; versie = 0;
-  constructor(private r: Rijk, readonly C: Continent) { for (const q of C.zetels) this.zt.set(q.prov, q); this.verbind(); }
+  constructor(private r: Rijk, readonly C: Continent) { for (const q of C.zetels) this.zt.set(q.prov, q); this.verbind(); this.thuisveld(); /* nu alvast, onder het laadscherm */ }
   get rijk() { return this.r; }
   get zetels() { return this.C.zetels; }
   zetel(p: number) { return this.zt.get(p) ?? null; }
@@ -65,7 +65,10 @@ export class Veldtocht {
 
   // ─── Onderweg ───
   /** Kosten om door de eigen stad te trekken: niet door muren, alleen over bruggen de rivier over. */
-  private stadskosten = (x: number, z: number) => { if (Math.max(Math.abs(x), Math.abs(z)) > HALF) return 1; const w = this.r.w; if (w.binnenMuur({ x, z })) return 9; const h = w.kaart.hoogte(x, z), weg = w.net.wegBij({ x, z }, h < 1.2 ? 34 : 15); if (h < 1.2) return weg?.weg.brug ? 1 : 60; return weg ? .7 : 1.4 + (w.gebouwenBij(x, z, 24).length ? 2 : 0); };
+  private stadskosten = (x: number, z: number) => { if (Math.max(Math.abs(x), Math.abs(z)) > HALF) return 1; const w = this.r.w, v = (w.versie + w.muurVersie) * 4096 + w.net.versie, M = this.kosten; if (v !== M.v) { M.v = v; M.m.clear(); } const k = Math.round(x) * 8192 + Math.round(z); let c = M.m.get(k); if (c === undefined) M.m.set(k, c = this.reken(w, x, z)); return c; };
+  /** Onthouden tot er in de stad gebouwd wordt: zoeken vraagt dezelfde plekken telkens opnieuw. */
+  private kosten = { v: -1, m: new Map<number, number>() };
+  private reken = (w: Wereld, x: number, z: number) => { if (w.binnenMuur({ x, z })) return 9; const h = w.kaart.hoogte(x, z), weg = w.net.wegBij({ x, z }, h < 1.2 ? 34 : 15); if (h < 1.2) return weg?.weg.brug ? 1 : 60; return weg ? .7 : 1.4 + (w.gebouwenBij(x, z, 24).length ? 2 : 0); };
   /** De weg tussen twee plekken, over land of over zee. */
   tussen(a: Plek | V2, b: Plek | V2, vloot: boolean): Lijn { const k = `${Math.round(a.x)},${Math.round(a.z)}>${Math.round(b.x)},${Math.round(b.z)}${vloot ? 'z' : ''}`; let l = this.paden.get(k); if (!l) { const om_ = `${Math.round(b.x)},${Math.round(b.z)}>${Math.round(a.x)},${Math.round(a.z)}${vloot ? 'z' : ''}`, o = this.paden.get(om_); if (o) l = maakLijn([...o.pts].reverse()); else { const p = this.C.zoekPad(a, b, vloot ? 'zee' : 'land', vloot ? null : this.stadskosten) ?? [a, b]; l = maakLijn(rond(p.map(q => ({ x: q.x, z: q.z })), 2)); } if (this.paden.size > 260) this.paden.delete(this.paden.keys().next().value!); this.paden.set(k, l); } return l; }
   private nr(l: Leger) { let n = 0; for (const q of this.r.o.legers) { if (q === l) break; if (q.vloot === l.vloot && q.prov === l.prov && (l.vloot ? q.huis === l.huis : !!q.beleg === !!l.beleg)) n++; } return n; }
