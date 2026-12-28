@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { DRUKTE, Straat, soldaatZaad } from '../simulatie/straat';
+import type { Konvooi, Waar } from '../simulatie/handel';
+import type { Veldtocht } from '../simulatie/veldtocht';
+import { grondY } from './legers';
 import type { Beeld } from './beeld';
 import { Emmers, STAP_I } from './bieb';
 import { LICHT_GLSL, PREC, UNIFORMS_GLSL } from './shaders';
@@ -30,9 +33,15 @@ const VOGEL_VS = PREC + UNIFORMS_GLSL + /* glsl */`in vec3 position; in vec4 iA;
 void main() { float t = uTijd.x * .11 + iA.w * 6.28; vec2 c = uMid.xz + vec2(cos(iA.x * 6.28 + uTijd.x * .02), sin(iA.x * 6.28 + uTijd.x * .017)) * 70.; vec3 q = vec3(c.x + cos(t) * (40. + iA.y * 60.), uMid.y + 34. + iA.z * 26. + sin(t * 2.) * 4., c.y + sin(t) * (40. + iA.y * 60.)); vec2 d = vec2(-sin(t), cos(t)); vec3 p = position; float a = abs(p.x), f = uTijd.x * (6. + iA.y * 2.5) + iA.w * 30., zweef = smoothstep(-.3, .5, sin(uTijd.x * .35 + iA.w * 40.)); /* vleugel in twee delen: de punt loopt achter op de arm; soms glijden ze */ p.y += mix(sin(f) * .55, .16, zweef) * max(a - .07, 0.) + mix(sin(f - 1.1) * .5, -.12, zweef) * max(a - .55, 0.);
   p *= .62 * smoothstep(9., 24., distance(uOog, q)); vL = position; vW = q + vec3(d.y * p.x + d.x * p.z, p.y, -d.x * p.x + d.y * p.z); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 
+/** Wat er op de wagen ligt. */
+const OPKAR: Record<Waar, number> = { graan: 1, vis: 3, hout: 2, steen: 4, ijzer: 4, wol: 1, laken: 3, gereedschap: 3 };
+/** Een wagen of schip op reis; schuift vloeiend mee met de rekenkern. */
+export interface Rit { k: Konvooi; x: number; y: number; z: number; rot: number; S: number; fase: number }
+
 export class Leven {
+  /** Alles wat nu over de rijkswegen en de zee trekt. */ ritten = new Map<number, Rit>(); gekozenRit = -1; private wrakken: { x: number; z: number; tel: number }[] = [];
   private E: Emmers; private Es: Emmers; private d = new Float32Array(STAP_I); private rook: { m: THREE.Mesh; g: THREE.InstancedBufferGeometry; b: THREE.InstancedInterleavedBuffer; d: Float32Array }; private vogels: THREE.Mesh; private uMid = { value: new THREE.Vector4() }; private rookSleutel = ''; private nr: Record<string, number> = {}; gekozen = -1; /** Hoe ver mensen in vol detail te zien zijn. */ private get fijn() { return Math.min(1.5, this.B.q.lod * .78); }
-  constructor(private B: Beeld, readonly s: Straat) {
+  constructor(private B: Beeld, readonly s: Straat, private v: Veldtocht | null = null) {
     const k = B.k; s.max = k.q.mensen; const mens = new Set(['man', 'vrouw', 'soldaat', 'monnik', 'kind', 'edelman', 'edelvrouw', 'paard', 'koe', 'schaap'].map(n => B.bieb.nr.get(n)!)); for (const [n, i] of B.bieb.nr) this.nr[n] = i; const kies = (m: number) => mens.has(m) ? 1 : 0; this.E = new Emmers(B.bieb, k.scene, [B.mats.bouw, B.mats.mens], kies, 1); this.Es = new Emmers(B.bieb, k.sch[0], [B.mats.diepte, B.mats.diepteMens], kies);
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); const N = 1400, d = new Float32Array(N * 8), b = new THREE.InstancedInterleavedBuffer(d, 8); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.instanceCount = 0; const m = new THREE.Mesh(g, k.mat({ vs: ROOK_VS, fs: ROOK_FS, blend: true })); m.frustumCulled = false; m.renderOrder = 80; k.scene.add(m); this.rook = { m, g, b, d };
     const vg = new THREE.InstancedBufferGeometry(); vg.setAttribute('position', new THREE.BufferAttribute(meeuw(), 3)); const va = new Float32Array(26 * 4); for (let i = 0; i < va.length; i++) va[i] = Math.random(); for (let i = 0; i < 26; i++) va[i * 4] = Math.floor(i / 9) / 3; vg.setAttribute('iA', new THREE.InstancedBufferAttribute(va, 4)); vg.instanceCount = 26; this.vogels = new THREE.Mesh(vg, k.mat({ vs: VOGEL_VS, fs: MEEUW_FS, u: { uMid: this.uMid }, kant: THREE.DoubleSide })); this.vogels.frustumCulled = false; k.scene.add(this.vogels);
@@ -47,13 +56,32 @@ export class Leven {
     for (const a of S.dieren) if (zicht(a.x, a.y, a.z, 3) && (!oog || Math.hypot(a.x - oog.x, a.z - oog.z) < ver)) { const u = t * .05 + a.zaad * 40, x = a.x + Math.sin(u) * a.r, z = a.z + Math.cos(u * .8) * a.r, dx = Math.cos(u), dz = -Math.sin(u * .8) * .8; this.zet(E, a.soort, x, this.B.terrein.kaart.hoogte(x, z), z, Math.atan2(dx, dz), 1, a.zaad, t * 2 + a.zaad * 9, .25, oog); }
     for (const b of S.boten) { if (!zicht(b.x, 4, b.z, b.soort === 'kogge' ? 24 : 9)) continue; const y = Math.sin(t * .9 + b.zaad * 9) * .06; this.zet(E, b.soort, b.x, y + (b.soort === 'sloep' ? .1 : 0), b.z, b.rot, b.soort === 'kogge' ? .86 : 1, b.zaad % 1, 0, 999, oog); if (b.soort === 'sloep') this.zet(E, 'man', b.x, y - .35, b.z, b.rot, 1, b.zaad % 1, t * 1.6, .7, oog); }
   }
+  /** Schuift alle ritten mee. Van verre worden ze groter getekend, net als de legers, zodat je het verkeer blijft zien. */
+  private volgRitten(dt: number) {
+    const v = this.v; if (!v) return; const r = v.rijk, oog = this.B.k.cam.position, R = this.ritten, er = new Set<number>(); for (const k of r.h.konvooien) {
+      er.add(k.id); const p = r.h.nu(k); let q = R.get(k.id); if (!q || Math.hypot(q.x - p.x, q.z - p.z) > 420) { q = { k, x: p.x, y: 0, z: p.z, rot: p.rot, S: 1, fase: 0 }; R.set(k.id, q); } q.k = k; const f = 1 - Math.exp(-dt * 7), dx = (p.x - q.x) * f, dz = (p.z - q.z) * f; q.x += dx; q.z += dz; q.fase += Math.hypot(dx, dz) * .3; let d = p.rot - q.rot; d = Math.atan2(Math.sin(d), Math.cos(d)); q.rot += d * (1 - Math.exp(-dt * 4));
+      const af = Math.hypot(q.x - oog.x, q.y - oog.y, q.z - oog.z); if (af < 7000) q.y = k.zee ? 0 : grondY(v, q.x, q.z); q.S = k.zee ? Math.max(.86, Math.min(v.C.opRivier(q.x, q.z, 0) ? 1 : 3.4, af / 520)) : Math.max(1, Math.min(4.6, af / 210)); }
+    for (const id of R.keys()) if (!er.has(id)) R.delete(id); this.wrakken = r.h.geroofd.filter(g => r.w.tel - g.tel < 900);
+  }
+  private vulRitten(E: Emmers, fr: THREE.Frustum | null, oog: THREE.Vector3 | null) {
+    const wijd = oog ? Math.min(4200, 600 + Math.max(0, oog.y - this.B.terrein.kaart.hoogte(oog.x, oog.z)) * 12) : 0; /* tussen de huizen zie je geen wagen op drie kilometer */
+    const t = this.B.tijd, bol = new THREE.Sphere(), mid = this.B.kijk; for (const q of this.ritten.values()) {
+      const { k, S } = q, af = oog ? Math.hypot(q.x - oog.x, q.y - oog.y, q.z - oog.z) : 0; if (oog ? af > (k.zee ? 7500 : wijd) : Math.hypot(q.x - mid.x, q.z - mid.z) > 130) continue; if (fr) { bol.center.set(q.x, q.y + 2, q.z); bol.radius = (k.zee ? 24 : 9) * S; if (!fr.intersectsSphere(bol)) continue; } const zaad = (k.id * .377) % 1;
+      if (k.zee) { this.zet(E, 'kogge', q.x, Math.sin(t * .9 + zaad * 9) * .06, q.z, q.rot, S, zaad, 0, 999, oog); continue; }
+      const c = Math.cos(q.rot), s = Math.sin(q.rot), voor = 4.3 * S, loopt = k.wacht > 0 ? 0 : 1; this.zet(E, 'paard', q.x + s * voor, q.y, q.z + c * voor, q.rot, S, zaad, loopt ? q.fase * .55 : zaad * 6, loopt ? .7 : 0, oog); this.zet(E, 'kar', q.x, q.y, q.z, q.rot, S, zaad, 0, 999, oog); if (k.n || k.goud >= 1) this.zet(E, 'lading' + (k.n && k.g ? OPKAR[k.g] : 3), q.x, q.y, q.z, q.rot, S, zaad, 0, 999, oog);
+      if (af < 640) this.zet(E, 'man', q.x + s * voor + c * 1.1 * S, q.y, q.z + c * voor - s * 1.1 * S, q.rot, S, zaad, loopt ? q.fase : zaad * 6, loopt, oog); if (af < 420 && (k.goud > 40 || k.soort === 'proviand')) for (const m of [1, -1]) this.zet(E, 'soldaat', q.x - s * 3.4 * S + c * m * 1.2 * S, q.y, q.z - c * 3.4 * S - s * m * 1.2 * S, q.rot, S, soldaatZaad(.3, m + 2), loopt ? q.fase + m : zaad, loopt, oog);
+    }
+    if (this.v) for (const w of this.wrakken) { const y = this.v.C.kaart.hoogte(w.x, w.z); if (y > 1 && (!oog || Math.hypot(w.x - oog.x, w.z - oog.z) < 1500)) this.zet(E, 'kar', w.x + 3, y - .25, w.z + 2, w.tel % 6.28, 1, .3, 0, 999, oog); }
+  }
+  /** De rit onder dit punt op de grond. */
+  rit(p: { x: number; z: number }, r: number): Rit | null { let best: Rit | null = null, bd = 1e9; for (const q of this.ritten.values()) { const d = Math.hypot(q.x - p.x, q.z - p.z) - (q.k.zee ? 9 : 4.5) * q.S; if (d < r && d < bd) { bd = d; best = q; } } return best; }
   /** Tijdens een slag om de eigen stad zit iedereen binnen. */ binnen = false;
   private teken(dt: number, fr: THREE.Frustum) {
-    void dt; const B = this.B, oog = B.k.cam.position; this.E.begin(); if (this.binnen) { this.E.eind(); return; } if (oog.y - B.terrein.kaart.hoogte(oog.x, oog.z) < 420 * B.q.lod) this.vul(this.E, fr, oog); else for (const b of this.s.boten) if (b.soort !== 'sloep') this.zet(this.E, b.soort, b.x, 0, b.z, b.rot, .86, b.zaad % 1, 0, 999, oog); this.E.eind();
-    const sl = `${B.stad.rookVersie}|${Math.round(oog.x / 40)}|${Math.round(oog.z / 40)}|${B.stad.vast.versie}`; if (sl !== this.rookSleutel) { this.rookSleutel = sl; const max = Math.floor(1400 / 5 * B.q.rook * .6), l = B.stad.rook.map(r => ({ r, d: Math.hypot(r.x - oog.x, r.z - oog.z) })).filter(q => q.d < 1300).sort((a, b) => a.d / a.r.s - b.d / b.r.s).slice(0, max); let n = 0; const D = this.rook.d, zet = (x: number, y: number, z: number, s: number, donker: number, id: number, m: number) => { for (let i = 0; i < m && n < 1390; i++) { D.set([x, y, z, s, i / m + (id * .37) % 1, donker, (id * .73) % 1, 0], n * 8); n++; } }; for (const g of B.wereld.gebouwen.values()) if (g.staat === 'brand') zet(g.x, g.y + 5, g.z, 3.4, 1, g.id, 10); for (const q of l) zet(q.r.x, q.r.y, q.r.z, q.r.s, .08, q.r.id, q.d < 420 ? 6 : 3); this.rook.g.instanceCount = n; this.rook.b.needsUpdate = true; }
+    const B = this.B, oog = B.k.cam.position; this.volgRitten(dt); this.E.begin(); if (this.binnen) { this.E.eind(); return; } if (oog.y - B.terrein.kaart.hoogte(oog.x, oog.z) < 420 * B.q.lod) this.vul(this.E, fr, oog); else for (const b of this.s.boten) if (b.soort !== 'sloep') this.zet(this.E, b.soort, b.x, 0, b.z, b.rot, .86, b.zaad % 1, 0, 999, oog); this.vulRitten(this.E, fr, oog); this.E.eind();
+    const sl = `${B.stad.rookVersie}|${Math.round(oog.x / 40)}|${Math.round(oog.z / 40)}|${B.stad.vast.versie}|${this.wrakken.map(q => q.tel).join()}`; if (sl !== this.rookSleutel) { this.rookSleutel = sl; const max = Math.floor(1400 / 5 * B.q.rook * .6), l = B.stad.rook.map(r => ({ r, d: Math.hypot(r.x - oog.x, r.z - oog.z) })).filter(q => q.d < 1300).sort((a, b) => a.d / a.r.s - b.d / b.r.s).slice(0, max); let n = 0; const D = this.rook.d, zet = (x: number, y: number, z: number, s: number, donker: number, id: number, m: number) => { for (let i = 0; i < m && n < 1390; i++) { D.set([x, y, z, s, i / m + (id * .37) % 1, donker, (id * .73) % 1, 0], n * 8); n++; } }; for (const g of B.wereld.gebouwen.values()) if (g.staat === 'brand') zet(g.x, g.y + 5, g.z, 3.4, 1, g.id, 10); for (const g of this.wrakken) if (Math.hypot(g.x - oog.x, g.z - oog.z) < 2600) zet(g.x, Math.max(1, this.v!.C.kaart.hoogte(g.x, g.z)) + 1.5, g.z, 2, .85, g.tel % 97, 8); for (const q of l) zet(q.r.x, q.r.y, q.r.z, q.r.s, .08, q.r.id, q.d < 420 ? 6 : 3); this.rook.g.instanceCount = n; this.rook.b.needsUpdate = true; }
     const c = B.kijk; this.uMid.value.set(c.x, B.terrein.kaart.hoogte(c.x, c.z), c.z, 0); this.vogels.visible = DRUKTE(B.wereld.uur) > .5 && B.afstand < 700;
   }
-  private schaduw() { this.Es.begin(); if (!this.binnen) this.vul(this.Es, null, null); this.Es.eind(); }
+  private schaduw() { this.Es.begin(); if (!this.binnen) { this.vul(this.Es, null, null); this.vulRitten(this.Es, null, null); } this.Es.eind(); }
   /** Welke loper staat het dichtst bij dit punt op de grond? */
   bij(p: { x: number; z: number }, r: number) { let best = null, bd = r; for (const l of this.s.lopers) { const d = Math.hypot(l.x - p.x, l.z - p.z); if (d < bd) { bd = d; best = l; } } return best; }
 }

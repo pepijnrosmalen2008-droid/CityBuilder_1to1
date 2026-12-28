@@ -22,7 +22,9 @@ export interface Fig { e: Eenheid; /** Plaats in de slagorde, in meters. */ lx: 
 export interface Groep { l: Leger; sl: string; F: Fig[]; /** Lengte van de colonne. */ lang: number; plek: Plek & { loopt: boolean }; mars: Mars | null; d: number; v: number; x: number; y: number; z: number; r: number; dicht: boolean; kamp: string; /** Er gingen mensen weg; bij de volgende mars sluiten de rijen. */ gat?: boolean; /** Hoe lang het al stilstaat, en voor welke opstelling de plekken berekend zijn. */ stil: number; op: string }
 /** Zoveel meter blijft een leger als figuren te zien. */
 const VER = { laag: 650, midden: 1000, hoog: 1500, ultra: 1900 }, MAN = { laag: 26, midden: 46, hoog: 78, ultra: 104 };
-const HUIZENTAL = 6;
+const HUIZENTAL = 7;
+/** Hoogte waarop je hier staat: de grond, of het dek van een brug. */
+export function grondY(v: Veldtocht, x: number, z: number) { const h = v.C.kaart.hoogte(x, z); if (h > 1.5) return h; const w = v.rijk.w; if (Math.max(Math.abs(x), Math.abs(z)) < 1536) { const q = w.net.wegBij({ x, z }, 12); if (q?.weg.brug) { const a = w.net.knopen.get(q.weg.a)!, b = w.net.knopen.get(q.weg.b)!; return (a.y + b.y) / 2 + .3; } } return Math.max(h, 2.6); }
 /** Zoveel beeldpunten hoog moet een figuur zijn om hem los te kunnen kiezen. */
 export const LOSVAN = 11;
 
@@ -63,7 +65,7 @@ export class LegersBeeld {
 
   // ─── Per beeld ───
   /** Loopvlak: de grond, of het dek van een brug waar de weg water kruist. */
-  private y(x: number, z: number) { const h = this.v.C.kaart.hoogte(x, z); if (h > 1.5) return h; const w = this.v.rijk.w; if (Math.max(Math.abs(x), Math.abs(z)) < 1536) { const q = w.net.wegBij({ x, z }, 12); if (q?.weg.brug) { const a = w.net.knopen.get(q.weg.a)!, b = w.net.knopen.get(q.weg.b)!; return (a.y + b.y) / 2 + .3; } } return Math.max(h, 2.6); }
+  private y(x: number, z: number) { return grondY(this.v, x, z); }
   /** Waar iedereen staat als het leger halt houdt: in slagorde, maar niet in een huis of in het water. */
   private opstelling(g: Groep, co: number, si: number) { const P = g.plek, k = `${Math.round(P.x)}|${Math.round(P.z)}|${P.rot.toFixed(2)}`; if (g.op === k) return; g.op = k; const vl = g.l.vloot, C = this.v.C; if (vl && C.opRivier(P.x, P.z, -6)) { this.kiellinie(g); return; } for (const f of g.F) { let x = 0, z = 0; for (const s of [1, .8, .6, .42, .26, .12, 0]) { const d = s < 1 && !vl ? (f.zaad - .5) * 7 : 0, lx = f.lx * s + d, lz = f.lz * s + (s < 1 && !vl ? (f.zaad * 7 % 1 - .5) * 9 : 0); x = P.x + co * lx + si * lz; z = P.z - si * lx + co * lz; if (!g.l.post && !vl || !this.v.dicht(x, z, vl)) break; } f.sx = x; f.sz = z; } }
   /** Op de rivier liggen schepen achter elkaar voor anker, om en om iets naar de oever, en nooit onder een brug. */

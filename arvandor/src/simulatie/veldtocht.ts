@@ -93,7 +93,8 @@ export class Veldtocht {
   /** Welke bruggen er open moeten: voor elk schip dat erdoor mag en er bijna is. */
   bedienBruggen() { const B = this.bruggen; if (!B.length) return; for (const b of B) { b.wil = b.stuk > this.r.w.tel ? 1 : 0; b.bezet = false; }
     for (const l of this.r.o.legers) if (!l.vloot && (l.pad.length || l.keer)) { const p = this.plek(l); if (Math.abs(p.z - this.C.kaart.rivierZ(p.x)) < 110) for (const b of B) if (Math.hypot(b.x - p.x, b.z - p.z) < 48) b.bezet = true; }
-    for (const l of this.r.o.legers) if (l.vloot && (l.pad.length || l.keer)) { const p = this.plek(l); if (!this.C.opRivier(p.x, p.z, 0)) continue; const s = Math.sign(Math.sin(p.rot)) || 1, h = this.halveSliert(l); for (const b of B) { const af = (b.x - p.x) * s; if (af > -h - 46 && af < h + 135 && !b.bezet && this.r.o.brugVrij(l.huis, b)) b.wil = 1; } } }
+    for (const l of this.r.o.legers) if (l.vloot && (l.pad.length || l.keer)) { const p = this.plek(l); if (!this.C.opRivier(p.x, p.z, 0)) continue; const s = Math.sign(Math.sin(p.rot)) || 1, h = this.halveSliert(l); for (const b of B) { const af = (b.x - p.x) * s; if (af > -h - 46 && af < h + 135 && !b.bezet && this.r.o.brugVrij(l.huis, b)) b.wil = 1; } }
+    for (const k of this.r.h.brugWens()) for (const b of B) { const af = (b.x - k.x) * k.s; if (af > -52 && af < 120 && !b.bezet && this.r.o.brugVrij(k.huis, b)) b.wil = 1; } }
   /** Moet dit leger wachten omdat de brug voor hem openstaat? */
   brugOpen(l: Leger) { const m = this.mars(l); if (!m) return false; const p = opLijn(m.l, m.d); if (Math.abs(p.z - this.C.kaart.rivierZ(p.x)) > 150) return false; const q = opLijn(m.l, m.d + 70); return this.bruggen.some(b => b.wil && Math.hypot(b.x - p.x, b.z - p.z) >= 48 && Math.hypot(b.x - q.x, b.z - q.z) < 48); }
   private oevers = new Map<number, Plek | null>();

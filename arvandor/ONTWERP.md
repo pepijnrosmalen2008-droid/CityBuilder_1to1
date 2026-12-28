@@ -7,7 +7,7 @@ Twee manieren om te beginnen:
 - **Regeer de hoofdstad**: een ommuurde stad met burcht, bruggen, havens en ruim 26.000 inwoners.
 - **Sticht een nieuw rijk**: een gehucht aan een rivier, met opdrachten die je stap voor stap wegwijs maken.
 
-## Acht systemen, één wereld
+## Elf systemen, één wereld
 Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). Geen systeem houdt een eigen kopie bij.
 
 | Systeem | Wat het doet | Waar |
@@ -21,6 +21,7 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 | Omgeving | Vier seizoenen, sneeuw, oogst, bosgroei, brand, ziekte | `simulatie/wereld`, `render` |
 | Rijk | Provincies, verdragen, huwelijken, techniek, tijdperken, hofkeuzes, doelen | `simulatie/rijk`, `simulatie/gebeurtenissen` |
 | Andere vorsten | Schatkist, bouwplannen, groeiende steden, eigen tijdperk | `simulatie/stadsbouw`, `simulatie/nederzetting` |
+| Levend rijk | Voorraden, karavanen, koopvaarders, belasting, onrust, opstand, proviand | `simulatie/handel`, `simulatie/staatkunde`, `simulatie/proviand` |
 | Oorlog | Opleiding, legers, vloten, belegering, blokkade, oorlogen tussen alle huizen, veldslagen | `core/eenheden`, `simulatie/oorlog`, `simulatie/slag` |
 
 **Je ziet waarom.** Tik op een huis en het noemt wat het mist ("geen waterput in de buurt", "markt te ver lopen") en waarom het niet doorgroeit. Kaartlagen tonen bereik, grondwaarde, tevredenheid en vruchtbaarheid.
@@ -82,6 +83,29 @@ Het hele land van de landkaart bestaat ook in 3D. Je zoomt van je eigen straat u
 
 `scripts/test/buren.ts` laat de vorsten acht jaar bouwen en bewaakt dat alles groeit, niets door elkaar of in het water staat en na laden alles op dezelfde plek terugkomt. `scripts/test/wereld.ts` bewaakt dat elke stad droog staat, elk leger op het land en elke vloot op zee is, niemand verspringt en elke slag in het echte landschap wordt beslist.
 
+## Het levende rijk
+Alles wat op de landkaart staat hangt economisch, politiek en militair aan elkaar. Drie bestanden, elk met één taak: `simulatie/handel.ts`, `simulatie/staatkunde.ts` en `simulatie/proviand.ts`.
+
+**Handel.** Elke provincie maakt wat haar grond geeft, eet elke maand en heeft een eigen voorraad van acht waren. Wat ontbreekt bestelt ze waar het over is. Dat komt met een karavaan over de rijksweg of een koopvaarder over zee en rivier, en is dus een echte wagen of een echt schip dat je kunt volgen.
+- Belasting reist mee: goud telt pas als de wagen binnen is. Verdragspartners sturen kooplui naar jouw markt.
+- Een grens gaat dicht door oorlog, een embargo of kwaad bloed, een weg door een beleg, een vaarroute door een brug die voor dat huis dicht blijft. Wagens en schepen zoeken een andere route of keren om.
+- Vijandelijke legers en vloten langs de route roven wat voorbijkomt. Ligt er een leger van de eigenaar naast, dan durven ze niet. In onrustige streken doen struikrovers hetzelfde.
+
+**Politiek.** Onrust en banden zijn nooit een los getal. Ze kruipen elke maand naar een som van redenen, en die redenen staan in het paneel: belasting, te weinig eten, lege markt, garnizoen, vorige vorst, oorlogsmoeheid, handel die een huis aan ons verdient.
+- Per streek kies je lichte, gewone of zware belasting.
+- Loopt onrust boven 60, dan kunnen boeren naar de wapens grijpen. Ze verzamelen zich een maand buiten de stad en trekken dan op. Winnen ze, dan wordt de streek vrij; je kunt haar heroveren of je met geld verzoenen. Dat overkomt de andere vorsten ook.
+- Een huis dat goed aan onze markt verdient valt ons minder snel aan. Een embargo raakt hun kist, en onze markt.
+
+**Leger.** Een leger heeft proviand bij zich voor hooguit vier maanden, een vloot voor zes. In eigen streken eet het mee uit de schuren, in vijandelijk land plundert het, verder leeft het van proviandwagens. Is het op, dan zakt de moed en lopen er mannen weg. Een leger is dus te verslaan door zijn weg af te snijden.
+
+**Zichtbaar.** De landkaart heeft vijf lagen: rijken, handel, eten, trouw en banden. Tik op een wagen of schip, op de kaart of in de wereld, en je ziet lading, herkomst, bestemming en hoe lang nog. Met één knop laat je hem onderscheppen of bewaken.
+
+`scripts/test/leef.ts` bewaakt dit: belasting telt pas bij aankomst, een vijand langs de weg rooft een wagen en eigen troepen ernaast beschermen hem, een embargo sluit de grens, belasting en honger sturen de onrust, een opstand is een echt leger, een afgesneden leger lijdt honger, en zeven jaar vrij spel loopt nergens uit de hand. `scripts/test/leefproef.ts <dorp|stad> <zaad> <jaren>` drukt de cijfers af om de balans bij te stellen. Hooguit 80 ritten tegelijk plus 30 voor legers en kooplui.
+
+## Rivier en losse eenheden
+- **Varen op de rivier.** Vloten en koopvaarders varen van zee de rivier op, langs de havens. Bruggen halen het val op zodra een schip aankomt en sluiten daarna; voetgangers en legers wachten. Een vijandelijke brug blijft dicht tot de bemanning zich erdoor hakt. `scripts/test/rivier.ts` bewaakt dat elk schip in het water blijft en langs de oever kan landen.
+- **Elke eenheid los.** Klik één soldaat of schip, dubbelklik voor alles van die soort in beeld, sleep een kader met shift, bewaar groepen met Ctrl en een cijfer. Rechts slepen trekt een slaglinie. Wie een eigen bevel krijgt maakt zich los van het leger; Verzamelen roept iedereen terug. Op een telefoon staan soorten als knoppen en zet je met één knop slagveldbesturing aan. Regels in `simulatie/oorlog.ts`, bewaakt door `scripts/test/los.ts`.
+
 ## Kroon: opdrachten, tijdperken en overwinning
 Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
 - **Klik een gebouw, geef een opdracht.** Kazerne, schietbaan, stal, werkplaats en werf tonen bovenaan het paneel wat je er opleidt en wat er in de rij staat. De smidse verbetert wapens, pijlen, pantser en tuig in drie stappen; dat werkt door in de snelle uitslag en op het slagveld.
@@ -116,4 +140,5 @@ Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,57 milj
 - Een slag op Midden toont hooguit 440 figuren en blijft onder 100 opdrachten en 0,43 miljoen driehoeken, ook in je eigen stad. De slagsimulatie kost 1 tot 3 ms per tel.
 - De open wereld blijft lichter dan de hoofdstad zelf: op Midden een leger van dichtbij 127 opdrachten en 0,22 miljoen driehoeken, het hele land in beeld 108 en 0,25 miljoen, een belegering 91 en 0,27 miljoen. Een volgroeide stad van een andere vorst (125 bouwstappen, 93 gebouwen) kost van 300 tot 400 meter 60 tot 70 opdrachten en 0,08 miljoen driehoeken.
 - Een stad die groeit wordt hooguit één keer per zes beelden bijgewerkt en alleen als ze in de buurt is; ver weg rekent alleen de simulatie door (gemiddeld 0,03 tot 0,04 ms per tel voor het hele rijk).
+- Wagens en schepen onderweg gaan in dezelfde tekenopdrachten als het straatleven. Laag bij de grond vervallen ze voorbij 600 meter, van hoog blijven ze zichtbaar en worden ze iets groter. Hun plek bijhouden kost minder dan 0,05 ms per beeld, de handel van het hele rijk ongeveer 0,1 ms per tel.
 - De simulatie van een stad met 30.000 inwoners kost ongeveer 1 ms per tel, dus 10 ms per seconde op normale snelheid.

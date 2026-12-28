@@ -55,15 +55,16 @@ export class Stadsbouw {
   }
   /** De maandbeurt: belasting innen, plannen maken, een nieuw tijdperk ingaan. */
   maand() {
-    const r = this.r, o = r.o; for (const h of r.huizen) { const L = r.landen(h.id); if (!L.length) continue; if (!h.id) { this.eigen(L); continue; }
-      const V = o.vijanden(h.id), dicht = o.geblokkeerd(h.id) >= 0; let goud = 0; for (const p of L) if (!o.belegeraars(p).length) goud += 5 + p.bevolking * .0046 * p.welvaart * (1 - p.onrust / 100); h.goud = Math.min(2600, (h.goud ?? 0) + goud * (h.aard === 'handelsgeest' ? 1.2 : 1) * (dicht ? .5 : 1) * (V.length ? .8 : 1)); this.eeuwstap(h, L);
+    const r = this.r, o = r.o; for (const h of r.huizen) { const L = r.landen(h.id); if (!L.length || h.opstand) continue; if (!h.id) { this.eigen(L); continue; }
+      const V = o.vijanden(h.id); h.goud ??= 0; /* het goud komt met de wagens uit de provincies (handel.ts) */ this.eeuwstap(h, L);
       const rang = [...L].sort((a, b) => +(b.id === h.hoofd) - +(a.id === h.hoofd) || (a.bouw?.length ?? 0) - (b.bouw?.length ?? 0) + (this.rng.next() - .5) * 20); for (const p of rang) { if (p.werk || p.onrust > 40 || o.belegeraars(p).length) continue; const T: Toestand = { tijd: this.eeuw(h.id), oorlog: V.length > 0, grens: p.buren.some(b => r.prov[b].eigenaar >= 0 && r.prov[b].eigenaar !== h.id), hoofd: p.id === h.hoofd, aard: h.aard, vest: this.eeuw(h.id) || p.id === h.hoofd ? 3 : 2 }; let s = this.kies(p.bouw ?? '', T); if (!s) continue; let k = stapInfo(s, p.bouw ?? ''); if (k.goud > h.goud) { if (this.rng.next() < .5) continue; s = 'h'; k = stapInfo(s, ''); if (k.goud > h.goud || tel(p.bouw ?? '', 'h') > 40) continue; } h.goud -= k.goud; this.zet(p, s); } }
   }
   /** Onze eigen provincies groeien uit zichzelf; de vesting en het leger blijven aan de koning. */
   private eigen(L: Provincie[]) { for (const p of L) { if (p.id === this.r.thuis.id || p.werk || p.onrust > 30 || this.r.o.belegeraars(p).length || this.rng.next() > .45) continue; let s = ''; for (let i = 0; i < 6 && !'hsbMkadptu'.includes(s || '-'); i++) s = this.kies(p.bouw ?? '', { tijd: this.r.tijdperk, oorlog: false, grens: false, hoofd: false, aard: 'eigen', vest: 0 }); if ('hsbMkadptu'.includes(s || '-')) this.zet(p, s); } }
-  private zet(p: Provincie, s: string) { p.werk = { s, t: 0, duur: Math.max(20, Math.round(stapInfo(s, p.bouw ?? '').duur * MAAND)) }; this.r.v.bouwt(p.id); }
+  /** Een bouwwerk vraagt hout en steen uit de eigen schuren; is dat er niet, dan duurt alles langer. */
+  private zet(p: Provincie, s: string, betaald = false) { const v = betaald ? null : this.r.h.h[p.id]?.v, k: ['hout' | 'steen', number][] = s === 'f' ? [['steen', 18], ['hout', 10]] : 'kMzw'.includes(s) ? [['hout', 9], ['steen', 6]] : [['hout', 5]]; let kaal = 0; if (v) for (const [g, n] of k) { if (v[g] < n * .6) kaal++; v[g] = Math.max(0, v[g] - n); } p.werk = { s, t: 0, duur: Math.max(20, Math.round(stapInfo(s, p.bouw ?? '').duur * MAAND * (1 + kaal * .45))) }; this.r.v.bouwt(p.id); }
   /** De koning laat aan de vesting van een provincie werken. Wat er in aanbouw was wordt vlot afgemaakt. */
-  vest(p: Provincie) { if (p.werk) this.klaar(p); this.zet(p, 'f'); }
+  vest(p: Provincie) { if (p.werk) this.klaar(p); this.zet(p, 'f', true); }
   private eeuwstap(h: Huis, L: Provincie[]) {
     const e = h.eeuw ?? 0, r = this.r; if (e > 1) return; const b = r.prov[h.hoofd].bouw ?? '', achter = r.tijdperk > e, kost = [520, 1300][e] * (achter ? .6 : 1); if (e > r.tijdperk || r.w.maandNr < (achter ? 0 : [70, 190][e]) || !b.includes('k') || !b.includes('z') || !b.includes('M') || L.reduce((s, p) => s + (p.bouw?.length ?? 0), 0) < [55, 130][e] || (h.goud ?? 0) < kost) return;
     h.goud! -= kost; h.eeuw = e + 1; r.o.noteer('kroon', `${h.naam} gaat de ${TIJDPERKEN[e + 1].toLowerCase()} in`); r.w.meld('info', 'kroon', `${h.naam}: ${TIJDPERKEN[e + 1].toLowerCase()}`, e + 1 > r.tijdperk ? 'Ze zijn ons voor. Hun soldaten dragen nu beter staal.' : 'Hun soldaten dragen nu beter staal.'); r.versie++;
