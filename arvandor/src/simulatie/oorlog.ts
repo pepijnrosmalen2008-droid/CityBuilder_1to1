@@ -1,4 +1,4 @@
-import { Eenheid, OPLEIDING, Opleiding, SlagKracht, Troepen, berekenSlag, deel, eenheid, isStuk, ruimNodig, ruimVan, samenstel, samenstelVloot, sterkte, troepBij, troepLijst, troepMaal, troepNet, troepTel } from '../core/eenheden';
+import { Eenheid, OPLEIDING, Opleiding, SlagKracht, Troepen, berekenSlag, deel, eenheid, isStuk, ruimNodig, ruimVan, samenstel, samenstelVloot, sterkte, troepBij, troepLijst, troepMaal, troepNet, troepSoldij, troepTel } from '../core/eenheden';
 import { clamp, lerp } from '../core/math';
 import { Rng } from '../core/rng';
 import type { Brug } from './bruggen';
@@ -84,7 +84,9 @@ export class Oorlog {
   /** Man in dienst: garnizoen, haven, legers, vloten en wie nog oefent. */
   soldaten() { return troepTel(this.garnizoen) + this.eigen().reduce((s, l) => s + troepTel(l.troep), 0); }
   inOpleiding() { return this.rijen.reduce((s, q) => s + q.n * eenheid(q.e).man, 0); }
-  private tel() { this.w.soldaten = Math.round(this.soldaten()); }
+  /** Wat garnizoen, legers en vloten samen per maand kosten. */
+  soldij() { return troepSoldij(this.garnizoen) + this.eigen().reduce((s, l) => s + troepSoldij(l.troep), 0); }
+  tel() { this.w.soldaten = Math.round(this.soldaten()); this.w.soldij = this.soldij(); }
   /** Burgers met een speer die de muren bemannen als het erop aankomt. */
   /** Burgers met een speer achter de deur; luidt de stormklok, dan staan er ruim twee keer zo veel op de muur. */
   burgerwacht() { return Math.round(Math.min(260, this.w.stat.bewoners * .007) * (this.w.alarm ? 2.3 : 1)); }

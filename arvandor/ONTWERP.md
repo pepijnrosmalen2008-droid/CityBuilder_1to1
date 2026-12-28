@@ -115,6 +115,13 @@ Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
 - **Drie wegen naar de overwinning:** alles veroveren, een wereldwonder 36 maanden behouden, of alle relikwieën 24 maanden bezitten. De puntenlijst rechtsonder vergelijkt de huizen.
 - **Sneltoetsen:** H burcht, B stormklok, N laatste bericht, punt het volgende bedrijf dat stilstaat (pas na anderhalve maand).
 
+- **De oude kathedraal telt niet.** De hoofdstad begint met een kathedraal; die staat in `Wereld.oudWonder` en telt niet als wereldwonder. Wie zo wil winnen bouwt er zelf een. Doelen waar de hoofdstad bij het begin al aan voldoet vervallen zonder beloning.
+
+## Schatkist
+- **Het hof leeft naar zijn inkomen.** Van de vaste inkomsten boven 4.000 goud per maand (gemiddeld over het laatste halfjaar) gaat 70% naar de hofhouding (`HOFVRIJ`, `HOFDEEL` in `simulatie/wereld.ts`). Een dorp merkt er niets van.
+- **Soldij per soort.** Een speerdrager kost een half goud per maand, een ridder bijna vijf, een kraak ruim honderdzestig (`soldij` in `core/eenheden.ts`). Een groot leger is dus een keuze.
+- **Maat.** Wie met de hoofdstad begint en niets doet, heeft na twee jaar 17.000 tot 20.000 goud en na vier jaar 30.000 tot 43.000. `scripts/test/schatkist.ts` bewaakt dat, samen met een gezonde start en een dorp dat zich redt.
+
 ## Beeld
 - Gescande foto's van echte materialen in gecomprimeerde textuurreeksen (KTX2), in twee maten.
 - Eigen modellen met ingebakken schaduw en drie detailniveaus, getekend als instanties: alle huizen van één soort zijn één tekenopdracht.

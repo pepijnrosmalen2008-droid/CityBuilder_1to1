@@ -61,6 +61,8 @@ export class Kroon {
   // ─── Overwinning ───
   eigenRelieken() { return this.relieken.filter(p => this.r.prov[p]?.eigenaar === 0).length; }
   stand(z: Zege): [number, number, string] { const r = this.r; if (z === 'verovering') { const h = r.vorsten(), n = h.filter(q => q.band === 'verbond' || !r.landen(q.id).length).length; return [n, h.length, `${n} van ${h.length} huizen`]; } if (z === 'wonder') return [this.wonder, WONDER, this.wonder ? `nog ${WONDER - this.wonder} maanden` : 'nog niet gebouwd']; const n = this.eigenRelieken(); return n < this.relieken.length ? [n, this.relieken.length, `${n} van ${this.relieken.length} in bezit`] : [this.reliek, RELIEK, `nog ${RELIEK - this.reliek} maanden`]; }
+  /** Wat je ervoor moet doen, zoals het in dit spel geldt. */
+  uitleg(z: Zege) { return z === 'wonder' && this.r.w.gebouwen.has(this.r.w.oudWonder) ? 'De oude kathedraal telt niet mee. Bouw er zelf een en houd haar drie jaar overeind.' : ZEGES[z].uitleg; }
   private win(z: Zege) { if (this.gewonnen.includes(z)) return; this.gewonnen.push(z); this.w.aanzien += 100; this.w.meld('goed', ZEGES[z].icoon, `Overwinning: ${ZEGES[z].naam}`, ZEGES[z].slot); this.feest = { soort: 'zege', welke: z }; this.r.versie++; }
 
   stap() {
@@ -69,7 +71,7 @@ export class Kroon {
   }
   maand() {
     const w = this.w, r = this.r, n = this.eigenRelieken(); if (n) { w.ontvang('Relikwieën', n * 40); w.aanzien += n * .4; }
-    const af = [...w.gebouwen.values()].some(g => g.type === 'kathedraal' && g.staat === 'klaar'); if (!af) this.wonder = 0; else if (!this.gewonnen.includes('wonder')) { if (!this.wonder) { for (const h of r.vorsten()) if (h.band !== 'verbond') h.relatie -= 12; w.meld('let', 'kathedraal', 'Een wonder van steen', 'Houd de kathedraal drie jaar overeind. De andere vorsten zien het met lede ogen aan.'); } if (++this.wonder >= WONDER) this.win('wonder'); }
+    const af = [...w.gebouwen.values()].some(g => g.type === 'kathedraal' && g.staat === 'klaar' && g.id !== w.oudWonder); if (!af) this.wonder = 0; else if (!this.gewonnen.includes('wonder')) { if (!this.wonder) { for (const h of r.vorsten()) if (h.band !== 'verbond') h.relatie -= 12; w.meld('let', 'kathedraal', 'Een wonder van steen', 'Houd de kathedraal drie jaar overeind. De andere vorsten zien het met lede ogen aan.'); } if (++this.wonder >= WONDER) this.win('wonder'); }
     if (this.relieken.length && n === this.relieken.length) { if (!this.reliek && !this.gewonnen.includes('relieken')) w.meld('let', 'geloof', 'Alle relikwieën zijn van ons', 'Bewaak ze twee jaar lang, dan is het rijk voorgoed het onze.'); if (++this.reliek >= RELIEK) this.win('relieken'); } else this.reliek = 0;
     if (w.maandNr > 6 && r.huizen.slice(1).every(h => h.band === 'verbond' || !r.landen(h.id).length)) this.win('verovering');
   }

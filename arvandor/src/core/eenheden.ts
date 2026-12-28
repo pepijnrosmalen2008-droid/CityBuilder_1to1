@@ -61,6 +61,9 @@ export const OPLEIDING: Record<Opleiding, { naam: string; icoon: string }> = { b
 // ─── Troepen: aantal man per soort (tuig en schepen per stuk) ───
 export type Troepen = Partial<Record<Eenheid, number>>;
 export const troepLijst = (t: Troepen) => EENHEID_LIJST.filter(e => (t[e] ?? 0) > .01).map(e => [e, t[e]!] as [Eenheid, number]);
+/** Soldij per stuk per maand. Een boer met een speer kost weinig; een ridder, een kanon of een schip eet je kas leeg. */
+export const soldij = (e: Eenheid) => { const E = eenheid(e); return Math.round(Math.max(.5 * E.man, E.goud * .22 - .6) * 20) / 20; };
+export const troepSoldij = (t: Troepen) => troepLijst(t).reduce((s, [e, n]) => s + n * soldij(e), 0);
 /** Aantal koppen, met bemanning van tuig en schepen. */
 export const troepTel = (t: Troepen) => { let n = 0; for (const e in t) n += (t[e as Eenheid] ?? 0) * eenheid(e as Eenheid).man; return n; };
 export const troepBij = (a: Troepen, b: Troepen, f = 1) => { for (const e in b) a[e as Eenheid] = (a[e as Eenheid] ?? 0) + (b[e as Eenheid] ?? 0) * f; return a; };
