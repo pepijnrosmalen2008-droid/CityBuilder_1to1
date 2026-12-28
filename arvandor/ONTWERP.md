@@ -24,6 +24,11 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 
 **Je ziet waarom.** Tik op een huis en het noemt wat het mist ("geen waterput in de buurt", "markt te ver lopen") en waarom het niet doorgroeit. Kaartlagen tonen bereik, grondwaarde, tevredenheid en vruchtbaarheid.
 
+**Wegen en poorten.** Waar een weg de stadsmuur kruist komt een poort, en nergens anders. Regels die `scripts/test/wegen.ts` bewaakt:
+- Een poort staat recht op zijn weg en op een vlak stuk muur; wegen lopen nooit door een toren of muurhoek. Een muur die een weg te schuin of op een hoek raakt, mag je niet leggen en het spel zegt waarom.
+- 's Nachts, bij een beleg en als de stormklok luidt gaan de poorten dicht. Wie door een dichte poort wilde, keert om en zoekt een andere route.
+- Elk gebouw in de hoofdstad ligt aan het wegennet, ook visserijen en scheepswerf aan het water (`ontsluit` in `simulatie/steden.ts`).
+
 **Gemengde simulatie.** De inwoners bestaan als rijen getallen. Alleen wie rond de camera onderweg is, krijgt een lichaam en een route. Daardoor kost een stad van 30.000 mensen nauwelijks meer dan een dorp.
 
 ## Tijd
@@ -55,12 +60,22 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 
 **Andere huizen** voeren ook onderling oorlog, sluiten vrede en varen met eigen vloten. `scripts/test/oorlog.ts <zaad> <maanden>` speelt dat zonder beeld na.
 
+## Kroon: opdrachten, tijdperken en overwinning
+Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
+- **Klik een gebouw, geef een opdracht.** Kazerne, schietbaan, stal, werkplaats en werf tonen bovenaan het paneel wat je er opleidt en wat er in de rij staat. De smidse verbetert wapens, pijlen, pantser en tuig in drie stappen; dat werkt door in de snelle uitslag en op het slagveld.
+- **Een tijdperk ingaan is een keuze.** Vijf ontdekkingen maken het mogelijk, daarna betaal je in de burcht goud en grondstoffen. Wie wacht, gaat uiterlijk in 1350 en 1450 vanzelf mee.
+- **Stormklok (B).** Iedereen rent naar huis, de poorten sluiten, wachters bezetten de doorgang en de burgerwacht telt ruim dubbel. Het werk ligt zolang stil en de stemming daalt.
+- **Vijf relikwieën** liggen verspreid over de provincies en geven 40 goud per maand en aanzien.
+- **Drie wegen naar de overwinning:** alles veroveren, een wereldwonder 36 maanden behouden, of alle relikwieën 24 maanden bezitten. De puntenlijst rechtsonder vergelijkt de huizen.
+- **Sneltoetsen:** H burcht, B stormklok, N laatste bericht, punt het volgende bedrijf dat stilstaat (pas na anderhalve maand).
+
 ## Beeld
 - Gescande foto's van echte materialen in gecomprimeerde textuurreeksen (KTX2), in twee maten.
 - Eigen modellen met ingebakken schaduw en drie detailniveaus, getekend als instanties: alle huizen van één soort zijn één tekenopdracht.
 - Bomen dichtbij als model, verder weg als opname uit 64 richtingen; veraf staan er minder en bredere bomen, zodat het bos even dicht oogt.
 - Mensen zijn echte figuren met gezicht, handen, plooien en gewrichten: man, vrouw, kind, monnik, soldaat, edelman en edelvrouw (`bak/mensen.ts`). Hoofddeksel, haar, baard, kleding, huidskleur en wat iemand draagt volgen uit het zaad; één model geeft zo honderden verschillende mensen in dezelfde tekenopdracht.
 - Op Hoog komt daar gloed bij rond zon, ramen, vuur en schittering op het water, plus zachte schaduw in hoeken (`src/render/effect.ts`). Laag en Midden tekenen rechtstreeks en betalen daar niets voor.
+- Ultra gaat voor levensecht: schaduw die zachter wordt met de afstand, licht dat van muren en grond terugkaatst, spiegeling van de oever in het water, lichtbundels, echte grassprieten (`src/render/gras.ts`) en fijnere bomen met losse bladeren die alleen dan worden geladen.
 - Lage gouden zon, blauwe nevel, wolkenschaduw, zachte schaduwen, seizoenen en nacht met verlichte ramen.
 
 ## Prestatiebudget
@@ -68,7 +83,10 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 |---|---|---|---|
 | Laag | oude telefoon, kantoorlaptop | tot 0,3 miljoen | tot 130 |
 | Midden | telefoon of laptop uit het midden- en budgetsegment | tot 0,45 miljoen | tot 130 |
-| Hoog | losse videokaart, nieuwe Mac | tot 1,5 miljoen | tot 250 |
+| Hoog | gewone laptop, nieuwe telefoon | tot 1,5 miljoen | tot 250 |
+| Ultra | losse videokaart, nieuwe Mac; alleen als je hem zelf kiest | tot 1,8 miljoen | tot 250 |
+
+Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,5 miljoen en 170 opdrachten. Laag en Midden gebruiken daarvoor een grover landschap en minder bomen.
 
 `node scripts/meet.mjs "stand=midden&vast&speel"` meet dit per camerastand. Verdere maatregelen:
 - De scherpte daalt vanzelf tot 60% als beelden te lang duren en komt terug als er ruimte is. Blijft het traag, dan vervalt op Hoog eerst de hoekschaduw, dan gaat het detail omlaag en daarna de stand.

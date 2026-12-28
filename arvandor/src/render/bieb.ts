@@ -56,7 +56,7 @@ export class Verzameling {
       for (let k = 0; k < c.n; k++) { const o = k * STAP_I, m = c.m[k], I = this.bieb.info[m], x = c.d[o] - oog.x, y = c.d[o + 1] - oog.y, z = c.d[o + 2] - oog.z, r = I.r * c.d[o + 4], d = Math.max(0, Math.sqrt(x * x + y * y + z * z) - r * .6), g = Math.max(.35, Math.min(2.4, r / 9)); if (r < 2.4 && d > r * 130 * f) continue; E.zet(m, d < L0 * g ? 0 : d < L1 * g ? 1 : 2, c.d, o); } }
   }
   /** Alles binnen een cirkel, voor de schaduwkaarten. */
-  binnen(E: Emmers, mx: number, mz: number, R: number, niv: number, min = 0) { for (const c of this.cel.values()) { if (Math.hypot(c.x - mx, c.z - mz) > R + 90) continue; for (let k = 0; k < c.n; k++) { const m = c.m[k], I = this.bieb.info[m]; if (I.r < min) continue; E.zet(m, I.r > 24 ? Math.min(niv, 1) : niv, c.d, k * STAP_I); } } }
+  binnen(E: Emmers, mx: number, mz: number, R: number, niv: number, min = 0, grof = false) { for (const c of this.cel.values()) { if (Math.hypot(c.x - mx, c.z - mz) > R + 90) continue; for (let k = 0; k < c.n; k++) { const m = c.m[k], I = this.bieb.info[m]; if (I.r < min) continue; E.zet(m, I.r > 24 && !grof ? Math.min(niv, 1) : niv, c.d, k * STAP_I); } } }
 }
 export const LOD0 = 62, LOD1 = 230;
 
