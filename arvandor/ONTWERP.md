@@ -7,7 +7,7 @@ Twee manieren om te beginnen:
 - **Regeer de hoofdstad**: een ommuurde stad met burcht, bruggen, havens en ruim 26.000 inwoners.
 - **Sticht een nieuw rijk**: een gehucht aan een rivier, met opdrachten die je stap voor stap wegwijs maken.
 
-## Twaalf systemen, één wereld
+## Vijftien systemen, één wereld
 Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). Geen systeem houdt een eigen kopie bij.
 
 | Systeem | Wat het doet | Waar |
@@ -18,6 +18,9 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 | Ruimte | Grondwaarde en ligging: vruchtbare grond, rots, erts, bos, water, uitzicht | `core/kaart` |
 | Voorzieningen | Water, markt, geloof, vermaak, zorg, onderwijs, veiligheid, elk met bereik | `core/gebouwen` |
 | Economie | Ketens (graan, meel, brood; wol, laken; ijzer, gereedschap), belasting, handel met onder- en bovengrens | `core/goederen`, `simulatie/wereld` |
+| Markt | Koers per goed die meebeweegt met onze handel, schaarste, oorlog en seizoen | `simulatie/markt` |
+| Het hof | Families van alle zes huizen: leeftijd, kunde, karakter, huwelijk, opvolging, aanspraken | `simulatie/dynastie`, `ui/hofpaneel` |
+| Koers | Bij elk nieuw tijdperk één blijvende keuze uit drie, met een eigen daad | `simulatie/koers` |
 | Omgeving | Vier seizoenen, sneeuw, oogst, bosgroei, brand, ziekte | `simulatie/wereld`, `render` |
 | Rijk | Provincies, verdragen, huwelijken, techniek, tijdperken, hofkeuzes, doelen | `simulatie/rijk`, `simulatie/gebeurtenissen` |
 | Andere vorsten | Schatkist, bouwplannen, groeiende steden, eigen tijdperk | `simulatie/stadsbouw`, `simulatie/nederzetting` |
@@ -189,10 +192,41 @@ Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
 
 - **De oude kathedraal telt niet.** De hoofdstad begint met een kathedraal; die staat in `Wereld.oudWonder` en telt niet als wereldwonder. Wie zo wil winnen bouwt er zelf een. Doelen waar de hoofdstad bij het begin al aan voldoet vervallen zonder beloning.
 
+## Het hof: familie, opvolging en aanspraken
+Alle zes huizen hebben een familie die ouder wordt (`simulatie/dynastie.ts`). Daardoor verandert de politiek vanzelf: een vrome buurman kan een krijgshaftige zoon hebben.
+- **Vier kunsten:** bestuur (belasting), krijgskunst (leger), welsprekendheid (banden) en geleerdheid (onderzoek). Wie op de troon zit telt mee voor het hele rijk. Kinderen erven aanleg van beide ouders, en je kiest waarin ze les krijgen tot ze zestien zijn.
+- **Trekken** zoals taai, dapper, gul of wreed doen elk iets kleins en staan uitgelegd bij de persoon.
+- **Dienen.** Een volwassen familielid kan rentmeester, aanvoerder, gezant of geleerde worden, zonder loon. Het losgeld is hoger en een aanvoerder kan sneuvelen.
+- **Trouwen** gebeurt tussen echte mensen met hooguit vijftien jaar verschil. Het spel zegt vooraf wie er verhuist en wat de band wint. Kinderen uit zo'n huwelijk dragen het bloed van beide huizen: dat geeft een aanspraak op de troon als die leeg komt.
+- **Opvolging.** Het oudste kind volgt op, of wie je zelf aanwijst. Is de erfgenaam nog een kind, dan regeert een regent en wankelt de troon: onrust in de provincies, leenmannen die de eed weigeren en buren die hun kans ruiken. Een kroningsfeest helpt. Sterft een huis uit, dan kiest de raad een nieuw.
+- **Andere vorsten** krijgen bij een nieuwe heerser ook een nieuw karakter (`aard`), en daarmee andere plannen in de raad.
+- De eigen vorst sterft niet in de eerste veertig maanden.
+
+## De koers van het rijk
+Bij de late middeleeuwen en bij de renaissance kies je één van drie wegen. Dat kan maar één keer en blijft de rest van het spel gelden (`simulatie/koers.ts`).
+
+| Tijdperk | Weg | Goed voor | Kost | Daad |
+|---|---|---|---|---|
+| Late middeleeuwen | Gilden | werkplaatsen, handel | leger | Jaarmarkt |
+| | Ridders | leger, opleiding | belasting | Toernooi |
+| | Abdijen | rust, onderzoek | handel | Bedevaart |
+| Renaissance | Handelsrijk over zee | handel, kooplui | jaloerse vorsten | Vloot naar het oosten |
+| | Staand leger | soldij, leger | tevredenheid | Wapenschouw |
+| | Vrije steden | belasting, bouwen | eigenzinnige provincies | Stadsrechten |
+
+De andere vorsten kiezen ook, naar hun karakter. De hoofdstad begint als rijk van de gilden.
+
+## Markt
+- Elk goed heeft een koers rond 100%. Verkopen drukt hem, kopen duwt hem op, en daarna kruipt hij terug naar wat het goed in het land waard is: schaarste, oorlog en het seizoen (`simulatie/markt.ts`). Veel van één ding maken loont dus steeds minder.
+- Hoe groter de stad en hoe meer havens, hoe meer de markt kan hebben voor de prijs zakt.
+- Vanzelf handelen stopt onder 42% (niet weggeven) en boven 170% (niet te duur inkopen). Zelf een partij verkopen of kopen kan altijd bij Economie, Markt.
+- Steen, hout en ijzer voor de volgende burcht verkopen de kooplui niet vanzelf (`Wereld.bewaard`).
+
 ## Schatkist
-- **Het hof leeft naar zijn inkomen.** Van de vaste inkomsten boven 4.000 goud per maand (gemiddeld over het laatste halfjaar) gaat 70% naar de hofhouding (`HOFVRIJ`, `HOFDEEL` in `simulatie/wereld.ts`). Een dorp merkt er niets van.
+- **Het hof leeft naar zijn inkomen.** Wat een stad zelf nodig heeft groeit mee: 700 goud per maand plus 130 per duizend inwoners (`Wereld.hofvrij`). Van de vaste inkomsten daarboven (gemiddeld over het laatste halfjaar) gaat 70% naar de hofhouding (`HOFDEEL`). Een dorp merkt er niets van; een rijke havenstad wel, zodat goud waarde houdt.
+- **Een speler die meespeelt.** `scripts/test/speler.ts` legt straten, bouwt, onderzoekt, trouwt en antwoordt op brieven met alleen wat een speler ook kan. `scripts/test/hof.ts spel` speelt zo zes jaar op drie landschappen en bewaakt de groei en de schatkist.
 - **Soldij per soort.** Een speerdrager kost een half goud per maand, een ridder bijna vijf, een kraak ruim honderdzestig (`soldij` in `core/eenheden.ts`). Een groot leger is dus een keuze.
-- **Maat.** Wie met de hoofdstad begint en niets doet, heeft na twee jaar 17.000 tot 20.000 goud en na vier jaar 30.000 tot 43.000. `scripts/test/schatkist.ts` bewaakt dat, samen met een gezonde start en een dorp dat zich redt.
+- **Maat.** Wie met de hoofdstad begint en niets doet, heeft na twee jaar 14.000 tot 20.000 goud. `scripts/test/schatkist.ts` bewaakt dat, samen met een gezonde start en een dorp dat zich redt.
 
 ## Beeld
 - Gescande foto's van echte materialen in gecomprimeerde textuurreeksen (KTX2), in twee maten. Alle lagen van één reeks hebben dezelfde kanalen; een iPhone geeft texturen met en zonder doorzichtigheid een ander formaat en kan een gemengde reeks niet laden. `scripts/check-textuur.mjs` keurt dat bij elke test.

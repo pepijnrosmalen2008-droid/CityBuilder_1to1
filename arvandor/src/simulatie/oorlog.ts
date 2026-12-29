@@ -82,13 +82,13 @@ export class Oorlog {
 
   // ─── Getallen ───
   eigen() { return this.legers.filter(l => l.huis === 0); }
-  mult(h: number) { return h === 0 ? this.r.legerMult : 1 + this.r.b.eeuw(h) * .07 + (this.huis(h).aard === 'krijgshaftig' ? .06 : 0); }
+  mult(h: number) { return h === 0 ? this.r.legerMult : 1 + this.r.b.eeuw(h) * .07 + (this.huis(h).aard === 'krijgshaftig' ? .06 : 0) + this.r.koers.leger(h); }
   kracht(l: Leger) { return sterkte(l.troep) * (.6 + l.moreel / 200) * this.mult(l.huis) * this.factor(l); }
   /** Man in dienst: garnizoen, haven, legers, vloten en wie nog oefent. */
   soldaten() { return troepTel(this.garnizoen) + this.eigen().reduce((s, l) => s + troepTel(l.troep), 0); }
   inOpleiding() { return this.r.l.inOpleiding(); }
   /** Wat garnizoen, legers en vloten samen per maand kosten. */
-  soldij() { return troepSoldij(this.garnizoen) + this.eigen().reduce((s, l) => s + troepSoldij(l.troep), 0); }
+  soldij() { return (troepSoldij(this.garnizoen) + this.eigen().reduce((s, l) => s + troepSoldij(l.troep), 0)) * this.r.koers.soldij(); }
   tel() { this.w.soldaten = Math.round(this.soldaten()); this.w.soldij = this.soldij(); }
   /** Burgers met een speer die de muren bemannen als het erop aankomt. */
   /** Burgers met een speer achter de deur; luidt de stormklok, dan staan er ruim twee keer zo veel op de muur. */

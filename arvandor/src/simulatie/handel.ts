@@ -1,6 +1,6 @@
 import { Lijn, maakLijn, opLijn } from '../core/continent';
 import { troepLijst } from '../core/eenheden';
-import { GOEDEREN } from '../core/goederen';
+import { GOEDEREN, GOED_LIJST, Goed } from '../core/goederen';
 import { naarWereld } from '../core/kavels';
 import { V2, clamp, dist2, lerp } from '../core/math';
 import { Rng } from '../core/rng';
@@ -63,6 +63,15 @@ export class Handel {
   over(p: Provincie, g: Waar): number { if (this.isThuis(p.id)) { const h = this.w.handel[g], v = this.w.voorraad[g]; return h.aan ? Math.max(0, v - Math.max(h.min * 1.6, h.max * .55)) : 0; } const n = this.nodig(p), v = this.h[p.id].v; if (g === 'graan' || g === 'vis') return clamp(v.graan + v.vis - n.graan * 2.7, 0, v[g]); return Math.max(0, v[g] - n[g] * 2.2); }
   /** Marktprijs hier: schaarste maakt duur. */
   prijs(p: Provincie, g: Waar) { return GOEDEREN[g].prijs * clamp(1.7 - this.maanden(p, g) * .22, .8, 1.7); }
+
+  /** Wat elk goed in het land waard is, voor de koers op onze markt: schaarste elders, oorlogen, het seizoen. */
+  noteer() {
+    const { r, w } = this, o = r.o, mk = w.mk, H = r.vorsten().filter(h => r.landen(h.id).length), oorlog: string[] = []; for (const a of H) { if (a.band === 'oorlog') oorlog.push(`onze oorlog met ${a.naam}`); for (const b of H) if (a.id < b.id && o.isVijand(a.id, b.id)) oorlog.push(`de oorlog tussen ${a.naam} en ${b.naam}`); }
+    const L = this.P.filter(p => !p.zee && p.eigenaar > 0 && !this.waaromNiet(0, p.eigenaar)), schaars = (g: Waar) => L.length ? L.reduce((s, p) => s + this.prijs(p, g), 0) / L.length / GOEDEREN[g].prijs : 1, m = w.maand;
+    for (const g of GOED_LIJST) { const bron: Waar | null = g === 'brood' || g === 'meel' ? 'graan' : g === 'vlees' ? 'vis' : (WAREN as readonly Goed[]).includes(g) ? g as Waar : null; let d = bron ? .72 + (schaars(bron) - .8) * .62 : 1, waarom = d > 1.12 ? 'schaars in het land' : d < .82 ? 'ruim voorradig in het land' : '';
+      if (oorlog.length && (g === 'wapens' || g === 'paarden' || g === 'ijzer')) { d += Math.min(.6, oorlog.length * (g === 'ijzer' ? .1 : .18)); waarom = oorlog[0]; } if (bron === 'graan') { const s = m >= 3 && m <= 6 ? .16 : m >= 8 && m <= 10 ? -.14 : 0; d += s; if (s && !waarom) waarom = s > 0 ? 'het magere voorjaar' : 'de oogst is binnen'; } if (w.pest > 0 && (g === 'laken' || g === 'bier')) { d -= .2; waarom = 'de pest houdt kopers thuis'; }
+      mk.doel[g] = clamp(d, .55, 1.9); mk.reden[g] = waarom; }
+  }
 
   /** Een maand in de huishouding: maken, opeten, belasting innen. */
   private maandVan(p: Provincie) {

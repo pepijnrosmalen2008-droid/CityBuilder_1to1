@@ -19,7 +19,7 @@ import { MAAND } from './wereld';
 export interface Reis { hier: number; pad: number[]; t: number; zee: boolean }
 export interface Persoon {
   id: number; huis: number; ambt: Ambt; naam: string; vrouw?: true; /** Leeftijd in maanden. */ maand: number; /** Bekwaamheid, 0-100. */ kunde: number; /** Het gebouw waar hij is opgeleid en zijn kamer heeft. */ b: number; /** Huis waar zijn familie woont. */ thuis: number;
-  /** Waar hij werkt, of vanwaar hij vertrok. */ prov: number; /** Leger of vloot waar hij bij hoort. */ leger?: number; reis?: Reis; /** Vorst die hem gevangen houdt. */ cel?: number; /** Hier sinds. */ sinds: number;
+  /** Een lid van onze vorstenfamilie. */ telg?: number; /** Waar hij werkt, of vanwaar hij vertrok. */ prov: number; /** Leger of vloot waar hij bij hoort. */ leger?: number; reis?: Reis; /** Vorst die hem gevangen houdt. */ cel?: number; /** Hier sinds. */ sinds: number;
 }
 /** Te paard over de rijksweg, in meters per seconde. */
 const RIT = 33, PAK = 135;
@@ -39,7 +39,7 @@ export class Ambten {
 
   // ─── Wie is waar ───
   eigen() { return this.lijst.filter(p => !p.huis); }
-  van(b: number, a?: Ambt) { return this.lijst.filter(p => !p.huis && p.b === b && (!a || p.ambt === a)); }
+  van(b: number, a?: Ambt) { return this.lijst.filter(p => !p.huis && p.b === b && p.telg === undefined && (!a || p.ambt === a)); }
   zoek(id: number) { return this.lijst.find(p => p.id === id) ?? null; }
   werkt(p: Persoon) { return !p.reis && p.cel === undefined; }
   bij(l: Leger) { return this.lijst.filter(p => p.leger === l.id && !p.reis); }
@@ -57,6 +57,10 @@ export class Ambten {
   nieuw(a: Ambt, i: number, g: Gebouw) {
     const w = this.w, B = w.burgers, h = B.huis[i], p: Persoon = { id: this.volg++, huis: 0, ambt: a, naam: w.hh.naam(i), maand: B.maand[i], kunde: Math.round(12 + B.geleerd[i] * .34 + hash01(i, 88) * 12), b: g.id, thuis: h, prov: this.r.thuis.id, sinds: w.tel }; if (isVrouw(i, w.seed)) p.vrouw = true; this.lijst.push(p); this.r.l.dienst.set(h, (this.r.l.dienst.get(h) ?? 0) + 1); B.weg(i); this.gewijzigd(); w.meld('goed', AMBTEN[a].icoon, `${p.naam} is ${AMBTEN[a].naam.toLowerCase()}`, 'Kies waar deze nieuwe kracht het beste werk kan doen: in de stad, in een streek, bij een leger of over de grens.', g);
   }
+  /** Een lid van de vorstenfamilie krijgt een taak, zonder school en zonder loon. */
+  vanHof(telg: number, a: Ambt, naam: string, vrouw: boolean, maand: number, kunde: number, b: number) { const p: Persoon = { id: this.volg++, huis: 0, ambt: a, naam, maand, kunde, b, thuis: 0, telg, prov: this.r.thuis.id, sinds: this.w.tel }; if (vrouw) p.vrouw = true; this.lijst.push(p); this.gewijzigd(); return p; }
+  /** Terug naar het hof, of eruit door de dood. */
+  ontsla(p: Persoon) { this.weg(p); }
   private gewijzigd() { this.versie++; this.r.herreken(); this.r.versie++; }
   private weg(p: Persoon) { this.lijst = this.lijst.filter(q => q !== p); this.gewijzigd(); }
 
@@ -84,7 +88,7 @@ export class Ambten {
   /** Waar deze persoon nu staat of rijdt; ook tussen twee rekenstappen in. */
   plek(p: Persoon): { x: number; z: number; rot: number; loopt: boolean; zee: boolean } {
     if (p.reis) { const l = this.lijn(p), q = opLijn(l, clamp(p.reis.t + this.w.tel % 10 / this.duur(p), 0, 1) * l.L); return { x: q.x, z: q.z, rot: q.rot, loopt: true, zee: p.reis.zee }; } if (p.leger !== undefined) { const l = this.r.o.legers.find(q => q.id === p.leger); if (l) { const q = this.r.v.plek(l), a = q.rot + 2.2 + AMBT_LIJST.indexOf(p.ambt) * .5; return { x: q.x + Math.sin(a) * 9, z: q.z + Math.cos(a) * 9, rot: q.rot, loopt: q.loopt, zee: l.vloot }; } }
-    const g = !p.huis && p.prov === this.r.thuis.id ? this.w.gebouwen.get(p.b) : undefined, k = `${p.id}|${p.prov}|${g?.id ?? ''}`; let q = this.plekken.get(k); if (!q) { if (this.plekken.size > 200) this.plekken.clear(); if (g) { const m = this.w.maten(g.type, g.model), s = this.van(g.id).indexOf(p), d = naarWereld(g, (s % 2 ? 1 : -1) * (1.6 + Math.floor(s / 2) * 1.5), (m.d / 2 + 2.4) * (opKade(g.type) ? -1 : 1)); q = { ...d, rot: g.rot + (s % 2 ? -.4 : .4) }; } else { const Z = this.r.v.C.zetels.find(z => z.prov === p.prov) ?? { ...this.w.kaart.burcht, r: 60 }, a = hash01(p.id, p.prov, 5) * 6.283, d = Z.r + 16, s = this.r.v.vrij(Z.x + Math.sin(a) * d, Z.z + Math.cos(a) * d, false) ?? { x: Z.x + Math.sin(a) * d, z: Z.z + Math.cos(a) * d }; q = { x: s.x, z: s.z, rot: a + Math.PI }; } this.plekken.set(k, q); } return { ...q, loopt: false, zee: false };
+    const g = !p.huis && p.prov === this.r.thuis.id ? this.w.gebouwen.get(p.b) : undefined, k = `${p.id}|${p.prov}|${g?.id ?? ''}`; let q = this.plekken.get(k); if (!q) { if (this.plekken.size > 200) this.plekken.clear(); if (g) { const m = this.w.maten(g.type, g.model), s = p.telg !== undefined ? 7 + p.telg % 4 : this.van(g.id).indexOf(p), d = naarWereld(g, (s % 2 ? 1 : -1) * (1.6 + Math.floor(s / 2) * 1.5), (m.d / 2 + 2.4) * (opKade(g.type) ? -1 : 1)); q = { ...d, rot: g.rot + (s % 2 ? -.4 : .4) }; } else { const Z = this.r.v.C.zetels.find(z => z.prov === p.prov) ?? { ...this.w.kaart.burcht, r: 60 }, a = hash01(p.id, p.prov, 5) * 6.283, d = Z.r + 16, s = this.r.v.vrij(Z.x + Math.sin(a) * d, Z.z + Math.cos(a) * d, false) ?? { x: Z.x + Math.sin(a) * d, z: Z.z + Math.cos(a) * d }; q = { x: s.x, z: s.z, rot: a + Math.PI }; } this.plekken.set(k, q); } return { ...q, loopt: false, zee: false };
   }
   /** Eén seconde: iedereen op reis komt een stuk verder. */
   stap(dt: number) {
@@ -96,8 +100,8 @@ export class Ambten {
   }
   private gepakt(p: Persoon, h: number) { p.reis = undefined; p.leger = undefined; if (this.r.huizen[h].opstand || p.huis) { this.naarHuis(p); if (!p.huis) this.w.meld('let', AMBTEN[p.ambt].icoon, `${p.naam} beroofd`, 'Opstandelingen namen alles mee, maar lieten onze reiziger gaan.'); else if (!h) { this.w.ontvang('Losgeld', 60); this.w.meld('goed', AMBTEN[p.ambt].icoon, `${AMBTEN[p.ambt].naam} van ${this.r.huizen[p.huis].naam} gepakt`, 'Onze soldaten kregen er 60 goud losgeld voor.'); } return; } p.cel = h; this.gewijzigd(); this.w.meld('gevaar', AMBTEN[p.ambt].icoon, `${p.naam} is gevangen`, `${this.r.huizen[h].naam} vraagt ${this.losgeld(p)} goud losgeld. Bij vrede komt iedereen vrij.`); }
   /** Na een slag: wie erbij was leerde ervan, en bij een nederlaag kan iemand in handen van de vijand vallen. */
-  naSlag(l: Leger, wint: boolean, door: number) { for (const p of this.bij(l)) { p.kunde = Math.min(100, p.kunde + (p.ambt === 'aanvoerder' ? 6 : 3)); if (!wint && !this.r.huizen[door].opstand && this.rng.next() < .14) { if (!p.huis) this.gepakt(p, door); else if (!door) this.gepakt(p, 0); } } }
-  losgeld(p: Persoon) { return Math.round((70 + p.kunde * 2.6) / 5) * 5; }
+  naSlag(l: Leger, wint: boolean, door: number) { for (const p of this.bij(l)) { p.kunde = Math.min(100, p.kunde + (p.ambt === 'aanvoerder' ? 6 : 3)); if (p.telg !== undefined) { const t = this.r.d.zoek(p.telg); if (t && this.rng.next() < (wint ? .012 : .07) * (t.trek.includes('dapper') ? 1.6 : 1)) { this.r.d.sterf(t, 'op het slagveld'); continue; } } if (!wint && !this.r.huizen[door].opstand && this.rng.next() < .14) { if (!p.huis) this.gepakt(p, door); else if (!door) this.gepakt(p, 0); } } }
+  losgeld(p: Persoon) { return Math.round((70 + p.kunde * 2.6) * (p.telg === undefined ? 1 : p.telg === this.r.d.vorst[0] ? 9 : 4) / 5) * 5; }
   koopVrij(p: Persoon): string | null { if (p.cel === undefined) return 'Is al vrij'; const k = this.losgeld(p), f = this.w.heeft(k); if (f) return f; this.w.betaal('Losgeld', k); this.vrij(p); return null; }
   private vrij(p: Persoon) { p.cel = undefined; p.leger = undefined; const t = this.hoofd(p.huis); if (p.prov !== t && this.vertrek(p, t)) p.prov = t; this.gewijzigd(); }
   /** Zet een vreemde prediker, koopman of gezant de grens over. */
@@ -109,7 +113,7 @@ export class Ambten {
   /** Goud, kennis en welvaart per maand van deze persoon, voor paneel en simulatie. */
   opbrengst(p: Persoon): { goud: number; kennis: number } {
     const k = this.kf(p), post = this.post(p), P = this.P[p.prov], u = { goud: 0, kennis: 0 }; if (!this.werkt(p)) return u; if (p.ambt === 'geleerde' && post === 'stad') u.kennis = 4.5 * k; if (p.ambt === 'geleerde' && post === 'vreemd') u.kennis = (5 + 4 * Math.max(0, this.eeuw(P.eigenaar) - this.eeuw(p.huis) + 1)) * k;
-    if (p.ambt === 'koopman' && post === 'vreemd') { const t = this.P[this.hoofd(p.huis)], ver = Math.hypot(P.x - t.x, P.y - t.y) / 130, naast = this.in(p.prov).filter(q => q.ambt === 'koopman' && q.id !== p.id).length + 1; u.goud = (9 + 10 * Math.pow(ver, 1.15)) * k * (.5 + P.welvaart) * (p.huis ? 1 : Math.min(1.6, this.w.mult.handel)) / Math.sqrt(naast); } return u;
+    if (p.ambt === 'koopman' && post === 'vreemd') { const t = this.P[this.hoofd(p.huis)], ver = Math.hypot(P.x - t.x, P.y - t.y) / 130, naast = this.in(p.prov).filter(q => q.ambt === 'koopman' && q.id !== p.id).length + 1; u.goud = (9 + 10 * Math.pow(ver, 1.15)) * k * (.5 + P.welvaart) * (p.huis ? 1 : Math.min(1.6, this.w.mult.handel) * this.r.koers.post()) / Math.sqrt(naast); } return u;
   }
   private eeuw(h: number) { return h < 0 || this.r.huizen[h].opstand ? 0 : h ? this.r.b.eeuw(h) : this.r.tijdperk; }
   /** Extra belasting die een rentmeester in deze streek ophaalt. */
@@ -125,7 +129,7 @@ export class Ambten {
   band(h: Huis): Reden[] { const uit: Reden[] = [], daar = this.som(this.lijst.filter(p => !p.huis && p.ambt === 'gezant' && this.werkt(p) && this.P[p.prov].eigenaar === h.id)), hier = this.som(this.lijst.filter(p => p.huis === h.id && p.ambt === 'gezant' && this.werkt(p) && !this.P[p.prov].eigenaar)), koop = this.lijst.filter(p => !p.huis && p.ambt === 'koopman' && this.werkt(p) && this.P[p.prov].eigenaar === h.id).length, stook = this.som(this.lijst.filter(p => !p.huis && p.ambt === 'priester' && this.werkt(p) && this.P[p.prov].eigenaar === h.id)); if (daar) uit.push({ tekst: 'Onze gezant aan hun hof', n: 13 * daar }); if (hier) uit.push({ tekst: 'Hun gezant aan ons hof', n: 6 * hier }); if (koop) uit.push({ tekst: 'Onze handelspost', n: Math.min(8, 4 * koop) }); if (stook) uit.push({ tekst: 'Onze prediker stookt bij hen', n: -9 * stook }); return uit; }
   /** Deel van de aanvalslust dat overblijft als er een gezant van a bij b zit, of andersom. */
   lust(a: number, b: number) { return this.lijst.some(p => p.ambt === 'gezant' && this.werkt(p) && ((p.huis === b && this.P[p.prov].eigenaar === a) || (p.huis === a && this.P[p.prov].eigenaar === b))) ? .55 : 1; }
-  loon() { return this.eigen().reduce((s, p) => s + (p.cel === undefined ? AMBTEN[p.ambt].loon : 0), 0); }
+  loon() { return this.eigen().reduce((s, p) => s + (p.cel === undefined && p.telg === undefined ? AMBTEN[p.ambt].loon : 0), 0); }
 
   maand() {
     const w = this.w, r = this.rng, o = this.r.o; const loon = this.loon(); if (loon) w.betaal('Ambten', loon);
@@ -133,7 +137,7 @@ export class Ambten {
       p.maand++; const post = this.post(p), P = this.P[p.prov], u = this.opbrengst(p), k = this.kf(p); if (this.werkt(p)) { p.kunde = Math.min(100, p.kunde + (post === 'stad' ? .55 : 1) * (1 - p.kunde / 130)); if (p.huis) { if (u.goud) this.r.huizen[p.huis].goud = Math.min(2600, (this.r.huizen[p.huis].goud ?? 0) + u.goud); } else { if (u.goud) w.ontvang('Handelsposten', u.goud); if (u.kennis) w.kennis += u.kennis * w.mult.kennis; }
         if (post === 'streek' && P.id !== this.r.thuis.id) { if (p.ambt === 'heelmeester') P.bevolking += Math.round(P.bevolking * .0014 * k); else if (p.ambt === 'geleerde' || p.ambt === 'koopman') P.welvaart = Math.min(.95, P.welvaart + .006 * k); else if (p.ambt === 'aanvoerder' && !o.belegeraars(P).length) P.garnizoen = Math.min(150 + P.fort * 80, P.garnizoen + Math.round(5 * k)); } }
       const e = P.eigenaar; if (p.cel !== undefined) { if (!o.isVijand(p.huis, p.cel)) { this.vrij(p); if (!p.huis) w.meld('goed', AMBTEN[p.ambt].icoon, `${p.naam} is vrij`, 'Onderweg naar huis.'); } } else if (!p.reis && p.leger === undefined && post === 'vreemd' && e >= 0 && !this.r.huizen[e].opstand && o.isVijand(p.huis, e)) { if (p.ambt === 'gezant' || r.next() < .6) { this.naarHuis(p); if (!p.huis) w.meld('let', AMBTEN[p.ambt].icoon, `${p.naam} komt terug`, `Door de oorlog met ${this.r.huizen[e].naam} is het daar niet meer veilig.`); } else this.gepakt(p, e); } else if (!p.reis && p.leger === undefined && !AMBTEN[p.ambt].doet[post] && post !== 'stad') this.naarHuis(p);
-      const j = p.maand / 12; if (j > 58 && r.next() < .0016 * (j - 57)) { this.weg(p); if (!p.huis) { if (w.gebouwen.has(p.thuis)) this.r.l.rouw.set(p.thuis, w.tel); w.meld('let', AMBTEN[p.ambt].icoon, `${p.naam} is overleden`, `${titel(p)}, ${Math.floor(j)} jaar oud. Leid een opvolger op.`); } }
+      const j = p.maand / 12; if (p.telg === undefined && j > 58 && r.next() < .0016 * (j - 57)) { this.weg(p); if (!p.huis) { if (w.gebouwen.has(p.thuis)) this.r.l.rouw.set(p.thuis, w.tel); w.meld('let', AMBTEN[p.ambt].icoon, `${p.naam} is overleden`, `${titel(p)}, ${Math.floor(j)} jaar oud. Leid een opvolger op.`); } }
     }
     for (const h of this.r.vorsten()) if (this.r.landen(h.id).length) this.hof(h); this.r.herreken();
   }
