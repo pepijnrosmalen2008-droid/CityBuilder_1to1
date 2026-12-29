@@ -4,6 +4,7 @@ export const GOEDEREN = {
   vis: { naam: 'Vis', prijs: 2, eten: 1 }, vlees: { naam: 'Vlees', prijs: 3, eten: 1 },
   hout: { naam: 'Hout', prijs: 1.4, eten: 0 }, steen: { naam: 'Steen', prijs: 2, eten: 0 }, ijzer: { naam: 'IJzer', prijs: 4.2, eten: 0 },
   wol: { naam: 'Wol', prijs: 1.8, eten: 0 }, laken: { naam: 'Laken', prijs: 5.5, eten: 0 }, bier: { naam: 'Bier', prijs: 2.6, eten: 0 }, gereedschap: { naam: 'Gereedschap', prijs: 7, eten: 0 },
+  wapens: { naam: 'Wapens', prijs: 10, eten: 0 }, paarden: { naam: 'Paarden', prijs: 18, eten: 0 },
 } as const;
 export type Goed = keyof typeof GOEDEREN;
 export const GOED_LIJST = Object.keys(GOEDEREN) as Goed[];

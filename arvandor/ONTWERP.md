@@ -7,7 +7,7 @@ Twee manieren om te beginnen:
 - **Regeer de hoofdstad**: een ommuurde stad met burcht, bruggen, havens en ruim 26.000 inwoners.
 - **Sticht een nieuw rijk**: een gehucht aan een rivier, met opdrachten die je stap voor stap wegwijs maken.
 
-## Elf systemen, één wereld
+## Twaalf systemen, één wereld
 Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). Geen systeem houdt een eigen kopie bij.
 
 | Systeem | Wat het doet | Waar |
@@ -21,6 +21,7 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 | Omgeving | Vier seizoenen, sneeuw, oogst, bosgroei, brand, ziekte | `simulatie/wereld`, `render` |
 | Rijk | Provincies, verdragen, huwelijken, techniek, tijdperken, hofkeuzes, doelen | `simulatie/rijk`, `simulatie/gebeurtenissen` |
 | Andere vorsten | Schatkist, bouwplannen, groeiende steden, eigen tijdperk | `simulatie/stadsbouw`, `simulatie/nederzetting` |
+| De raad | Plannen van vorsten, gezanten met eisen, onderhandelen, leenmannen, een bond, huurlingen, tegenstand | `simulatie/raad`, `simulatie/huurlingen` |
 | Levend rijk | Voorraden, karavanen, koopvaarders, belasting, onrust, opstand, proviand | `simulatie/handel`, `simulatie/staatkunde`, `simulatie/proviand` |
 | Oorlog | Opleiding, legers, vloten, belegering, blokkade, oorlogen tussen alle huizen, veldslagen | `core/eenheden`, `simulatie/oorlog`, `simulatie/slag` |
 
@@ -86,7 +87,7 @@ Het hele land van de landkaart bestaat ook in 3D. Je zoomt van je eigen straat u
 ## Het levende rijk
 Alles wat op de landkaart staat hangt economisch, politiek en militair aan elkaar. Drie bestanden, elk met één taak: `simulatie/handel.ts`, `simulatie/staatkunde.ts` en `simulatie/proviand.ts`.
 
-**Handel.** Elke provincie maakt wat haar grond geeft, eet elke maand en heeft een eigen voorraad van acht waren. Wat ontbreekt bestelt ze waar het over is. Dat komt met een karavaan over de rijksweg of een koopvaarder over zee en rivier, en is dus een echte wagen of een echt schip dat je kunt volgen.
+**Handel.** Elke provincie maakt wat haar grond geeft, eet elke maand en heeft een eigen voorraad van tien waren. Wat ontbreekt bestelt ze waar het over is. Dat komt met een karavaan over de rijksweg of een koopvaarder over zee en rivier, en is dus een echte wagen of een echt schip dat je kunt volgen.
 - Belasting reist mee: goud telt pas als de wagen binnen is. Verdragspartners sturen kooplui naar jouw markt.
 - Een grens gaat dicht door oorlog, een embargo of kwaad bloed, een weg door een beleg, een vaarroute door een brug die voor dat huis dicht blijft. Wagens en schepen zoeken een andere route of keren om.
 - Vijandelijke legers en vloten langs de route roven wat voorbijkomt. Ligt er een leger van de eigenaar naast, dan durven ze niet. In onrustige streken doen struikrovers hetzelfde.
@@ -98,7 +99,7 @@ Alles wat op de landkaart staat hangt economisch, politiek en militair aan elkaa
 
 **Leger.** Een leger heeft proviand bij zich voor hooguit vier maanden, een vloot voor zes. In eigen streken eet het mee uit de schuren, in vijandelijk land plundert het, verder leeft het van proviandwagens. Is het op, dan zakt de moed en lopen er mannen weg. Een leger is dus te verslaan door zijn weg af te snijden.
 
-**Zichtbaar.** De landkaart heeft vijf lagen: rijken, handel, eten, trouw en banden. Tik op een wagen of schip, op de kaart of in de wereld, en je ziet lading, herkomst, bestemming en hoe lang nog. Met één knop laat je hem onderscheppen of bewaken.
+**Zichtbaar.** De landkaart heeft vijf lagen: rijken, handel, eten, trouw en banden. Tik op een wagen of schip, op de kaart of in de wereld, en je ziet lading, herkomst, bestemming en hoe lang nog. Met één knop laat je hem onderscheppen of bewaken. Rijdt hij door het land van een vorst met wie je vrede hebt, dan wacht je leger hem op bij de laatste plek waar het mag komen.
 
 `scripts/test/leef.ts` bewaakt dit: belasting telt pas bij aankomst, een vijand langs de weg rooft een wagen en eigen troepen ernaast beschermen hem, een embargo sluit de grens, belasting en honger sturen de onrust, een opstand is een echt leger, een afgesneden leger lijdt honger, en zeven jaar vrij spel loopt nergens uit de hand. `scripts/test/leefproef.ts <dorp|stad> <zaad> <jaren>` drukt de cijfers af om de balans bij te stellen. Hooguit 80 ritten tegelijk plus 30 voor legers en kooplui.
 
@@ -141,6 +142,41 @@ Het voorbeeld is Age of Empires, maar dan met een bevolking die echt bestaat. Ee
 **Ware grootte.** Figuren, schepen, vaandels en golven houden op elke zoom dezelfde maat in de wereld. Van ver wordt een leger dus kleiner, en wijst een bord met wapen en aantal het aan. Golven liggen vast aan de zee en schuiven niet mee met de camera.
 
 `scripts/test/leerplaats.ts` bewaakt opleiden, ambten, legers en dat hetzelfde spel hetzelfde verloopt; `scripts/test/leger.mjs muis|vinger opleiden` speelt het na op het scherm.
+
+## De raad van vorsten: plannen, eisen en onderhandelen
+In Age of Empires valt een tegenstander aan omdat er een klok afloopt. Hier heeft elke vorst één streven tegelijk, met een reden die je kunt lezen en kunt wegnemen. Staat in `simulatie/raad.ts`; de panelen in `ui/raadpaneel.ts`.
+
+**Streven.** Land, een oud recht, een relikwie, schatting van een rijke stad, een wonder, handel of gewoon rust. Een vorst weegt welvaart, vestingen, de verhouding tussen de legers, de band, oorlogsmoeheid en zijn eigen aard. Hij begint alleen aan een plan waar zijn leger ook echt kan komen.
+
+**Een oorlog in vier stappen.**
+1. *Overleg.* Van buiten zie je hooguit een gerucht.
+2. *Verzamelen.* De legers trekken echt naar de grens. Moet het over zee, dan bouwt het huis eerst een vloot met ruimte voor zijn soldaten.
+3. *Eis.* Een gezant vraagt land of schatting. Je geeft toe, koopt af, betaalt per maand of weigert.
+4. *Oorlog*, met het doelwit uit het plan.
+
+In elke stap kan het omslaan: meer soldaten, een betere band of een bondgenoot, en de vorst laat het plan varen. Wat je ervan weet hangt af van je ogen ter plaatse: geruchten, kooplui, of een eigen gezant aan het hof.
+
+**Onderhandelen.** Op tafel liggen provincies, goud, schatting en trouw. Elk punt heeft een prijs, en de ander heeft een ruimte die je met redenen erbij ziet: wie de oorlog wint, wie er moe van is, wie sterker staat. Past de prijs in de ruimte, dan is het een verdrag. In vrede kun je hetzelfde als eis stellen, maar daar kijken alle vorsten je op aan. Een vijand komt zelf ook met een voorstel; zeg je steeds nee en wint hij niets, dan staakt hij de oorlog uit zichzelf.
+
+**Leenmannen** houden hun land, betalen elke maand en vechten mee waar hun heer vecht. Staat de heer zwak, dan zeggen ze op. **Een bond**: wie veel verovert maakt bang, en boven een grens sluiten de anderen zich aaneen. Tegen jou, maar ook tegen een ander, en dan vragen ze jou erbij. **Opstoken**: voor goud laat je de ene vorst de andere aanvallen; komt het uit, dan weet het doelwit wie er betaalde.
+
+**Zij kunnen ook winnen.** Een vreemd wonder dat drie jaar staat, of alle relikwieën twee jaar in één hand, beslist het spel. Je krijgt ruim van tevoren bericht en kunt het tegenhouden.
+
+**Tegenstand** kies je bij een nieuw spel en onder Instellingen, ook halverwege.
+| Stand | Wat je merkt | Eerste eis op zijn vroegst (hoofdstad / dorp) |
+|---|---|---|
+| Vredig | Ze vallen jou niet aan, elkaar wel | nooit |
+| Gewoon | Wie zwak staat krijgt een gezant met eisen | maand 16 / 40 |
+| Fel | Meer goud en soldaten, kortere aanloop, eerder een bond | maand 9 / 26 |
+| Meedogenloos | Rijke, sterke buren die geen zwakte laten liggen | maand 5 / 16 |
+
+**Slimmere legers** (`simulatie/oorlog.ts`). Legers van een huis vallen samen aan in plaats van druppelsgewijs. Ruiters gaan op plundertocht en keren met hun buit terug. Een belegerde stad krijgt ontzet. Restanten sluiten zich aan bij het hoofdleger, en een handvol mannen houdt geen beleg meer vol. Een invasievloot wacht thuis op het leger en kruist niet rond.
+
+**Oorlogseconomie.** Zwaarden, harnassen en paarden zijn echte goederen. De smidse verdeelt haar ijzer over gereedschap en wapens (Economie, Smeden), de stal fokt paarden met graan, en beide gaan mee in de handel. Andere vorsten vullen hun legers ook uit hun eigen voorraad: wie zijn vijand van ijzer en paarden afsnijdt, ziet diens leger trager aansterken.
+
+**Huurlingen** (`simulatie/huurlingen.ts`). Negen vrije compagnieën trekken langs herberg en haven. Ze zijn duur, geoefend en meteen klaar, en hun verlies laat thuis geen huis leeg achter. Betaal je niet, dan vertrekken ze of lopen ze over. Andere vorsten bieden op dezelfde bende.
+
+`scripts/test/raad.ts <plan|tafel|leen|bond|leger|waar|zelfde>` bewaakt de regels; `scripts/test/leger.mjs muis|vinger raad` speelt de panelen na op het scherm.
 
 ## Kroon: opdrachten, tijdperken en overwinning
 Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.

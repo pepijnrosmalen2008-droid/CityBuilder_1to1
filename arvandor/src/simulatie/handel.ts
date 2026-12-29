@@ -16,7 +16,7 @@ import { MAAND } from './wereld';
 // economie samen: een leger op de juiste weg is evenveel waard als een gewonnen slag.
 // ════════════════════════════════════════════════════════════════════════════════════
 
-export const WAREN = ['graan', 'vis', 'hout', 'steen', 'ijzer', 'wol', 'laken', 'gereedschap'] as const;
+export const WAREN = ['graan', 'vis', 'hout', 'steen', 'ijzer', 'wol', 'laken', 'gereedschap', 'wapens', 'paarden'] as const;
 export type Waar = (typeof WAREN)[number];
 export type Lading = Record<Waar, number>;
 export type KonvooiSoort = 'handel' | 'levering' | 'reis' | 'proviand';
@@ -41,7 +41,7 @@ export class Handel {
     for (let i = 0; i < (vol ? 3 : 2); i++) { for (const p of this.P) if (!p.zee) { this.h[p.id].weg = -9999; this.beurt(p, true); } if (vol) this.reizen(true); for (const k of this.konvooien) for (let s = 0; s < 3 && k.pad.length > 1 && this.rng.next() < .4; s++) this.etappe(k); } for (const k of this.konvooien) k.t = this.rng.next() * .9;
   }
   /** Stelt de opbrengsten af op dit land, voor een gemiddeld jaar. */
-  private ijk() { this.schaal = {}; const M = leeg(), N = leeg(); for (const p of this.P) if (!p.zee && !this.isThuis(p.id)) { const m = this.maakt(p, 1), n = this.nodig(p); for (const g of WAREN) { M[g] += m[g]; N[g] += n[g]; } } N.wol = N.laken; N.ijzer = N.gereedschap + N.ijzer * .3; M.graan += M.vis; for (const g of ['graan', 'hout', 'steen', 'ijzer', 'wol'] as const) this.schaal[g] = +clamp(N[g] * RUIM[g] / Math.max(1, M[g]), .5, 3).toFixed(3); this.schaal.vis = this.schaal.graan; }
+  private ijk() { this.schaal = {}; const M = leeg(), N = leeg(); for (const p of this.P) if (!p.zee && !this.isThuis(p.id)) { const m = this.maakt(p, 1), n = this.nodig(p); for (const g of WAREN) { M[g] += m[g]; N[g] += n[g]; } } N.wol = N.laken; N.ijzer = N.gereedschap + N.wapens + N.ijzer * .3; M.graan += M.vis; for (const g of ['graan', 'hout', 'steen', 'ijzer', 'wol'] as const) this.schaal[g] = +clamp(N[g] * RUIM[g] / Math.max(1, M[g]), .5, 3).toFixed(3); this.schaal.vis = this.schaal.graan; }
   /** Zorgt dat elke provincie een huishouding heeft, ook in spellen van voor deze versie. */
   private verdeel() { const n = this.r.huizen.length; for (const p of this.P) this.h[p.id] ??= { v: leeg(), kist: 0, tol: 1, gevuld: 1, eten: 1, heer: p.eigenaar, sinds: -MAAND * 120, weg: -9999, nu: p.eigenaar }; while (this.om.length < n) this.om.push([]); for (const q of this.om) while (q.length < n) q.push(0); }
 
@@ -50,10 +50,10 @@ export class Handel {
   /** Wat een provincie per maand maakt, met de seizoenen, de oogst en de rust in het land. */
   maakt(p: Provincie, gemiddeld = 0): Lading {
     const u = leeg(), s = this.grootte(p), b = p.bouw ?? '', o = this.r.o.belegeraars(p).length ? .15 : 1, f = (1 - p.onrust / 190) * o, boer = .75 + .11 * Math.min(5, tel(b, 'b') + 1); u.graan = 20 * s * (p.goed === 'graan' ? 1.7 : .66) * boer * f * (gemiddeld ? 1 : lerp(1, OOGST[this.w.maand], .5) * this.w.oogstJaar); if (p.buren.some(q => this.P[q].zee)) u.vis = 4 * s * f; u.hout = 3 * s * f;
-    if (p.goed !== 'graan') u[p.goed as Waar] += { vis: 15, hout: 25, steen: 15, ijzer: 9, wol: 14 }[p.goed as 'vis']! * s * f; const a = tel(b, 'a') + (p.id === this.r.huizen[p.eigenaar]?.hoofd ? 2 : 0), v = this.h[p.id].v; for (const g in this.schaal) u[g as Waar] *= this.schaal[g as Waar]!; u.laken = Math.min(v.wol, 2.6 * a) * f; u.gereedschap = Math.min(v.ijzer, 1.7 * a) * f; return u;
+    if (p.goed !== 'graan') u[p.goed as Waar] += { vis: 15, hout: 25, steen: 15, ijzer: 9, wol: 14 }[p.goed as 'vis']! * s * f; const a = tel(b, 'a') + (p.id === this.r.huizen[p.eigenaar]?.hoofd ? 2 : 0), v = this.h[p.id].v; for (const g in this.schaal) u[g as Waar] *= this.schaal[g as Waar]!; u.laken = Math.min(v.wol, 2.6 * a) * f; u.gereedschap = Math.min(v.ijzer, 1.7 * a) * f; /* wapens komen uit streken met een kazerne en een smid, paarden van het grasland en de stoeterijen */ u.wapens = b.includes('z') || p.id === this.r.huizen[p.eigenaar]?.hoofd ? Math.min(Math.max(0, v.ijzer - u.gereedschap), 1 + .55 * a) * f : 0; u.paarden = ((p.goed === 'wol' ? 2.6 : p.goed === 'graan' ? .9 : 0) * s + (b.includes('r') ? 1.6 : 0)) * f; return u;
   }
   /** Wat er per maand op gaat. Onder graan staat al het eten; vis telt daar gewoon in mee. */
-  nodig(p: Provincie): Lading { const u = leeg(), s = this.grootte(p), b = p.bouw ?? '', a = tel(b, 'a') + (p.id === this.r.huizen[p.eigenaar]?.hoofd ? 2 : 0); u.graan = 20 * s; u.hout = 4.5 * s + (p.werk ? 4 : 0); u.steen = 1.2 * s + (p.werk?.s === 'f' ? 6 : 0); u.ijzer = Math.min(1.7 * a, 1 + 1.1 * s) + (/[zyrw]/.test(b) ? .8 : 0); u.wol = Math.min(2.6 * a, 1 + 1.7 * s); u.laken = 1.1 * s; u.gereedschap = .7 * s; return u; }
+  nodig(p: Provincie): Lading { const u = leeg(), s = this.grootte(p), b = p.bouw ?? '', a = tel(b, 'a') + (p.id === this.r.huizen[p.eigenaar]?.hoofd ? 2 : 0); u.graan = 20 * s; u.hout = 4.5 * s + (p.werk ? 4 : 0); u.steen = 1.2 * s + (p.werk?.s === 'f' ? 6 : 0); u.ijzer = Math.min(1.7 * a, 1 + 1.1 * s) + (/[zyrw]/.test(b) ? .8 : 0); u.wol = Math.min(2.6 * a, 1 + 1.7 * s); u.laken = 1.1 * s; u.gereedschap = .7 * s; const hoofd = p.id === this.r.huizen[p.eigenaar]?.hoofd; u.wapens = (/[zyw]/.test(b) ? .5 : 0) + (hoofd ? 2 : 0); u.paarden = (b.includes('r') ? .3 : 0) + (hoofd ? 1.1 : 0); return u; }
   isThuis(p: number) { return p === this.r.thuis.id && this.P[p].eigenaar === 0; }
   /** Hoeveel er ligt; eten telt samen. */
   ligt(p: number, g: Waar) { if (this.isThuis(p)) return g === 'graan' ? this.w.voedsel : this.w.voorraad[g]; const v = this.h[p].v; return g === 'graan' ? v.graan + v.vis : v[g]; }
@@ -66,12 +66,14 @@ export class Handel {
 
   /** Een maand in de huishouding: maken, opeten, belasting innen. */
   private maandVan(p: Provincie) {
-    const H = this.h[p.id], v = H.v, m = this.maakt(p), n = this.nodig(p); v.wol = Math.max(0, v.wol - m.laken); v.ijzer = Math.max(0, v.ijzer - m.gereedschap); for (const g of WAREN) v[g] += m[g]; const vis = Math.min(v.vis, n.graan * .5), graan = Math.min(v.graan, n.graan - vis), rest = Math.min(v.vis - vis, n.graan - vis - graan); v.vis -= vis + rest; v.graan -= graan; H.eten = n.graan ? (vis + graan + rest) / n.graan : 1; let s = .5 * H.eten;
-    for (const [g, k] of [['hout', .15], ['gereedschap', .15], ['laken', .2]] as const) { const d = Math.min(v[g], n[g]); v[g] -= d; s += k * (n[g] ? d / n[g] : 1); } for (const g of ['steen', 'ijzer'] as const) v[g] = Math.max(0, v[g] - (g === 'ijzer' ? /[zyrw]/.test(p.bouw ?? '') ? .8 : 0 : n[g])); H.gevuld = s; for (const g of WAREN) v[g] = Math.min(v[g], 40 + n[g] * 12 + (g === p.goed ? 60 : 0));
+    const H = this.h[p.id], v = H.v, m = this.maakt(p), n = this.nodig(p); v.wol = Math.max(0, v.wol - m.laken); v.ijzer = Math.max(0, v.ijzer - m.gereedschap - m.wapens); for (const g of WAREN) v[g] += m[g]; const vis = Math.min(v.vis, n.graan * .5), graan = Math.min(v.graan, n.graan - vis), rest = Math.min(v.vis - vis, n.graan - vis - graan); v.vis -= vis + rest; v.graan -= graan; H.eten = n.graan ? (vis + graan + rest) / n.graan : 1; let s = .5 * H.eten;
+    for (const [g, k] of [['hout', .15], ['gereedschap', .15], ['laken', .2]] as const) { const d = Math.min(v[g], n[g]); v[g] -= d; s += k * (n[g] ? d / n[g] : 1); } for (const g of ['wapens', 'paarden'] as const) v[g] = Math.max(0, v[g] - n[g] * .3); for (const g of ['steen', 'ijzer'] as const) v[g] = Math.max(0, v[g] - (g === 'ijzer' ? /[zyrw]/.test(p.bouw ?? '') ? .8 : 0 : n[g])); H.gevuld = s; for (const g of WAREN) v[g] = Math.min(v[g], 40 + n[g] * 12 + (g === p.goed ? 60 : 0));
     // Welvaart volgt wat er op de markt ligt; honger jaagt mensen weg.
     const doel = .2 + .5 * s * s + .22 * Math.min(1, (p.bouw?.length ?? 0) / 60) + .1 * Math.min(1, this.drukte(p.id) / 260); p.welvaart = clamp(lerp(p.welvaart, doel, .035), .1, .95); if (H.eten < .6) { p.bevolking = Math.round(p.bevolking * (1 - (.6 - H.eten) * .012)); p.garnizoen = Math.round(p.garnizoen * .985); } else p.bevolking += Math.round(p.bevolking * .0008 * (1 - p.onrust / 100) * (H.gevuld > .7 ? 1.4 : .8));
     const e = p.eigenaar, f = 1 - p.onrust / 100, dicht = this.r.o.belegeraars(p).length > 0; if (!dicht && e >= 0) { const u = this.r.huizen[e]; H.kist = Math.min(900, H.kist + (e ? (5 + p.bevolking * .0046 * p.welvaart * f) * (u.aard === 'handelsgeest' ? 1.2 : 1) * (this.r.o.vijanden(e).length ? .85 : 1) : p.bevolking * .012 * p.welvaart * f * TOL[H.tol] * this.r.a.tol(p.id))); }
   }
+  /** Rust soldaten van een ander huis uit van wat er in de hoofdstad ligt. Zonder wapens en paarden loopt een regiment traag vol. */
+  rust(h: Huis, wapens: number, paarden: number): number { const v = this.h[h.hoofd]?.v; if (!v) return 1; const f = (g: 'wapens' | 'paarden', n: number) => { if (n <= 0) return 1; const k = Math.min(v[g], n); v[g] -= k; return k / n; }; return .5 + .3 * f('wapens', wapens) + .2 * f('paarden', paarden); }
   /** Hoeveel verkeer er langs deze provincie komt. */
   drukte(p: number) { let n = 0; for (const [k, v] of this.stroom) { const [a, b] = k.split(/[|~]/); if (+a === p || +b === p) n += v; } return n; }
 
@@ -140,7 +142,7 @@ export class Handel {
   /** Plek op dit moment, ook tussen twee rekenstappen in: voor een vloeiend beeld. */
   nu(k: Konvooi) { const l = this.lijn(k), d = Math.max(50, l.L / (k.zee ? VAART.schip : VAART.kar) * 10); return opLijn(l, clamp(k.t + (k.wacht > 0 ? 0 : this.w.tel % 10 / d), 0, 1) * l.L); }
   /** Waar een leger deze rit kan opwachten: het eerste punt van de etappe waar het eerder is dan de wagen. */
-  opwacht(k: Konvooi, van: V2, tempo: number): V2 { const l = this.lijn(k), D = this.duur(k); for (let t = k.t; t <= 1; t += .04) { const p = opLijn(l, t * l.L); if (Math.hypot(p.x - van.x, p.z - van.z) * 1.3 / tempo * 10 < (t - k.t) * D - 20) return { x: p.x, z: p.z }; } const p = opLijn(l, l.L * .97); return { x: p.x, z: p.z }; }
+  opwacht(k: Konvooi, m: Leger): V2 | null { const v = this.r.v, van = v.plek(m), tempo = v.tempo(m), l = this.lijn(k), D = this.duur(k); let laatst: V2 | null = null; for (let t = k.t; t <= 1; t += .04) { const q = opLijn(l, Math.min(t, .97) * l.L), p = { x: q.x, z: q.z }; /* niet in het land van een vorst met wie we vrede hebben */ if (this.r.o.magNaar(m, p.x, p.z)) continue; laatst = p; if (Math.hypot(p.x - van.x, p.z - van.z) * 1.3 / tempo * 10 < (t - k.t) * D - 20) return p; } return laatst; }
   /** Tellen voor deze etappe. */
   duur(k: Konvooi) { return Math.max(50, this.lijn(k).L / (k.zee ? VAART.schip : VAART.kar) * 10); }
   /** Tellen tot aankomst, ongeveer. */

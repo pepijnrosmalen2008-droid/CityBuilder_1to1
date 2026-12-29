@@ -35,7 +35,7 @@ void main() { float t = uTijd.x * .11 + iA.w * 6.28; vec2 c = uMid.xz + vec2(cos
   p *= .62 * smoothstep(9., 24., distance(uOog, q)); vL = position; vW = q + vec3(d.y * p.x + d.x * p.z, p.y, -d.x * p.x + d.y * p.z); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 
 /** Wat er op de wagen ligt. */
-const OPKAR: Record<Waar, number> = { graan: 1, vis: 3, hout: 2, steen: 4, ijzer: 4, wol: 1, laken: 3, gereedschap: 3 };
+const OPKAR: Record<Waar, number> = { graan: 1, vis: 3, hout: 2, steen: 4, ijzer: 4, wol: 1, laken: 3, gereedschap: 3, wapens: 3, paarden: 1 };
 /** Een wagen of schip op reis; schuift vloeiend mee met de rekenkern. Altijd op ware grootte: van ver wijst zijn bord de plek aan. */
 /** Iemand met een ambt: bij zijn gebouw, aan een vreemd hof, bij een leger of onderweg. */
 export interface Mens { p: Persoon; x: number; y: number; z: number; rot: number; fase: number; loopt: boolean; zee: boolean; /** Reist mee op een schip en is dus niet te zien. */ boord: boolean }

@@ -35,7 +35,7 @@ export const ZEGES: Record<Zege, { naam: string; icoon: string; uitleg: string; 
 const WONDER = 36, RELIEK = 24;
 
 export class Kroon {
-  smid: Record<Smeedlijn, number> = { wapens: 0, pijlen: 0, pantser: 0, tuig: 0 }; bezig: { lijn: Smeedlijn; t: number; duur: number } | null = null; /** Tellen tot het volgende tijdperk, of 0. */ opweg = 0; wonder = 0; reliek = 0; gewonnen: Zege[] = []; /** Net bereikt; de bediening laat dit vieren. */ feest: { soort: 'tijdperk' } | { soort: 'zege'; welke: Zege } | null = null; /** Provincies met een relikwie. */ relieken: number[] = [];
+  smid: Record<Smeedlijn, number> = { wapens: 0, pijlen: 0, pantser: 0, tuig: 0 }; bezig: { lijn: Smeedlijn; t: number; duur: number } | null = null; /** Tellen tot het volgende tijdperk, of 0. */ opweg = 0; wonder = 0; reliek = 0; gewonnen: Zege[] = []; /** Net bereikt; de bediening laat dit vieren. */ feest: { soort: 'tijdperk' } | { soort: 'zege'; welke: Zege } | { soort: 'verlies'; huis: number; hoe: 'wonder' | 'relieken' } | null = null; /** Provincies met een relikwie. */ relieken: number[] = [];
   constructor(private r: Rijk) {}
   private get w() { return this.r.w; }
   /** Vijf vaste vindplaatsen per kaart, nooit in een hoofdstad. */

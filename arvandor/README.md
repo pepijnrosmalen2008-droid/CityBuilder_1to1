@@ -5,7 +5,7 @@ Middeleeuwse stadsbouwer in de browser: bouw straat voor straat een stad en leid
 ```
 npm install
 npm run dev      # http://localhost:5180
-npm test         # simulatie en regels (enkele seconden); met `-- --scherm` ook de bediening in een echte browser
+npm test         # simulatie en regels (enkele minuten); met `-- --scherm` ook de bediening in een echte browser
 npm run build    # controle van types en opbouw, daarna dist/
 ```
 

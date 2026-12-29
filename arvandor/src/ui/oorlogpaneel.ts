@@ -7,13 +7,14 @@ import { Leger, PER, Strijd, ervaring } from '../simulatie/oorlog';
 import { SMEDERIJ, SMEEDLIJNEN, TIJDPERKKOSTEN } from '../simulatie/kroon';
 import { Rijk, TIJDPERKEN } from '../simulatie/rijk';
 import type { Wereld } from '../simulatie/wereld';
+import { huurHtml } from './raadpaneel';
 import { FORM, balk, duur, geleden, getal, ic, knop, pct, plus, prijs, rij, schild, veilig } from './basis';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // LEGERPANEEL: opleiden per gebouw, legers en vloten vormen, en de kroniek van alle oorlogen.
 // Daarnaast het besluitvenster voor een slag en het verslag erna.
 // ════════════════════════════════════════════════════════════════════════════════════
-export interface LegerStand { tab: 'opleiden' | 'legers' | 'oorlogen'; gebouw: Opleiding; gekozen: number; /** Bezig met samenstellen: voor een nieuw leger of als versterking (bij). */ vorm: null | { vloot: boolean; bij: number; kies: Troepen } }
+export interface LegerStand { tab: 'opleiden' | 'legers' | 'huur' | 'oorlogen'; gebouw: Opleiding; gekozen: number; /** Bezig met samenstellen: voor een nieuw leger of als versterking (bij). */ vorm: null | { vloot: boolean; bij: number; kies: Troepen } }
 export const legerStand0 = (): LegerStand => ({ tab: 'opleiden', gebouw: 'burcht', gekozen: -1, vorm: null });
 /** Rijtje troepen als plaatjes met aantallen. */
 export const troepRegel = (t: Troepen) => troepLijst(t).filter(([, n]) => n >= .5).map(([e, n]) => `<span class="troep" title="${eenheid(e).naam}">${ic('e-' + e)}<b>${getal(n)}</b></span>`).join('') || '<span class="troep">Niemand</span>';
@@ -35,7 +36,7 @@ function smeedKaart(w: Wereld, r: Rijk) {
 
 export function legerPaneel(w: Wereld, r: Rijk, st: LegerStand) {
   const o = r.o, S = o.strijden; return `${S.map(s => `<div class="alarm">${ic(s.soort === 'zee' ? 'schip' : 'zwaard')}<div><b>${veilig(o.titel(s))}</b><span>De legers staan tegenover elkaar. Zonder besluit beslist de maarschalk.</span></div>${knop(`strijd:${s.id}`, 'Beslis', 'goud')}</div>`).join('')}${r.beleg ? `<div class="alarm">${ic('beleg')}<div><b>Je stad wordt belegerd!</b><span>${r.huizen[r.beleg.huis].naam} staat met ${getal(r.beleg.sterkte)} man voor de muren, al ${r.beleg.dagen} dagen.</span></div><div class="kolom">${knop('stormklok', w.alarm ? 'Stil de klok' : 'Stormklok', 'goud')}${knop('kamp', 'Bekijk')}${knop('valuit', 'Val uit', 'rood')}</div></div>` : ''}${o.blokkade ? `<div class="alarm klein">${ic('schip')}<b>Vijandelijke schepen blokkeren onze haven.</b></div>` : ''}
-  <div class="segment tabs">${([['opleiden', 'Opleiden'], ['legers', `Legers en vloten${o.eigen().length ? ` (${o.eigen().length})` : ''}`], ['oorlogen', 'Kroniek']] as const).map(([k, t]) => `<button data-do="ltab:${k}" class="${st.tab === k ? 'aan' : ''}">${t}</button>`).join('')}</div>${st.tab === 'opleiden' ? opleiden(w, r, st) : st.tab === 'legers' ? legers(w, r, st) : oorlogen(w, r)}`;
+  <div class="segment tabs">${([['opleiden', 'Opleiden'], ['legers', `Legers en vloten${o.eigen().length ? ` (${o.eigen().length})` : ''}`], ['huur', `Huurlingen${r.hu.aanbod.length && !r.hu.waarom() ? ` (${r.hu.aanbod.length})` : ''}`], ['oorlogen', 'Kroniek']] as const).map(([k, t]) => `<button data-do="ltab:${k}" class="${st.tab === k ? 'aan' : ''}">${t}</button>`).join('')}</div>${st.tab === 'opleiden' ? opleiden(w, r, st) : st.tab === 'legers' ? legers(w, r, st) : st.tab === 'huur' ? huurHtml(w, r) : oorlogen(w, r)}`;
 }
 function opleiden(w: Wereld, r: Rijk, st: LegerStand) {
   const o = r.o, cap = w.stat.soldatenCap, n = o.soldaten() + o.inOpleiding(), g = st.gebouw, k = o.gebouwen(g), L = EENHEID_LIJST.filter(e => eenheid(e).gebouw === g); return `<div class="plaatsen"><span>Onder de wapenen</span>${balk(cap ? n / cap : 0, 'goudbalk')}<b>${getal(n)} / ${getal(cap)}</b></div>${w.soldij >= 1 ? `<p class="uitleg">Garnizoen, legers en vloten kosten samen ${getal(w.soldij)} goud soldij per maand.</p>` : ''}
