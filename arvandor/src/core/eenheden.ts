@@ -1,3 +1,4 @@
+import type { Gebouw, GebouwType } from './gebouwen';
 import type { Bundel } from './goederen';
 import { clamp } from './math';
 import { Rng } from './rng';
@@ -10,7 +11,7 @@ import { Rng } from './rng';
 // ════════════════════════════════════════════════════════════════════════════════════
 
 export type Klasse = 'voet' | 'speer' | 'schut' | 'ruiter' | 'tuig' | 'schip' | 'gebouw';
-export type Opleiding = 'burcht' | 'kazerne' | 'schietbaan' | 'stal' | 'werkplaats' | 'scheepswerf';
+export type Opleiding = 'burcht' | 'kazerne' | 'schietbaan' | 'stal' | 'werkplaats' | 'scheepswerf' | 'kerk';
 export type SchotSoort = 'pijl' | 'bout' | 'kogel' | 'steen' | 'bal' | 'vuur';
 export interface Schot { soort: SchotSoort; bereik: number; min?: number; /** Vluchtsnelheid in m/s. */ v: number; /** Straal waarin alles geraakt wordt. */ straal?: number; /** Afwijking per 100 m. */ mis: number; salvo?: number; /** Alleen naar opzij (kanonnen op schepen). */ breed?: boolean; /** Hoge boog over muren heen. */ hoog?: boolean }
 export interface EenheidInfo {
@@ -28,7 +29,7 @@ export const EENHEDEN = {
   zwaard: E({ naam: 'Zwaardvechters', klasse: 'voet', uitleg: 'Zwaar bepantserd voetvolk dat speren opzij slaat en poorten bestormt.', sterk: 'speren en piekeniers', zwak: 'ridders en kruisbogen', man: 1, gebouw: 'kazerne', goud: 10, mat: { ijzer: .3, gereedschap: .2 }, duur: 9, hp: 70, val: 9, pantser: 2, schild: 3, reik: 1.6, herlaad: 1.3, snel: 4, straal: .55, bonus: { speer: 1.35, gebouw: 1.6 } }),
   piek: E({ naam: 'Piekeniers', klasse: 'speer', uitleg: 'Vijf meter lange pieken in dichte vierkanten. Niets te paard komt erdoor.', sterk: 'alle ruiterij', zwak: 'schutters en belegeringstuig', man: 1, gebouw: 'kazerne', techniek: 'piekenhaag', goud: 9, mat: { hout: .5, ijzer: .15 }, duur: 9, hp: 60, val: 8, pantser: 2, schild: 1, reik: 4.2, herlaad: 1.6, snel: 3.7, straal: .55, bonus: { ruiter: 4 } }),
   garde: E({ naam: 'Koninklijke garde', klasse: 'voet', uitleg: 'De lijfwacht van de vorst, met tweehandig zwaard. Weinigen, maar ze wijken niet.', sterk: 'al het voetvolk', zwak: 'grote aantallen schutters', man: 1, gebouw: 'burcht', techniek: 'malien', goud: 22, mat: { ijzer: .7, laken: .2 }, duur: 18, hp: 105, val: 15, pantser: 5, schild: 4, reik: 1.9, herlaad: 1.6, snel: 3.9, straal: .6, bonus: { speer: 1.4, gebouw: 1.6 }, elite: true }),
-  monnik: E({ naam: 'Veldmonniken', klasse: 'voet', uitleg: 'Verzorgen gewonden en houden de moed erin.', sterk: 'herstel van eigen troepen', zwak: 'elke aanval', man: 1, gebouw: 'burcht', goud: 12, mat: { laken: .2 }, duur: 12, hp: 34, val: 2, pantser: 0, schild: 0, reik: 1.4, herlaad: 2, snel: 4.1, straal: .5, geneest: 3.2 }),
+  monnik: E({ naam: 'Veldmonniken', klasse: 'voet', uitleg: 'Verzorgen gewonden en houden de moed erin.', sterk: 'herstel van eigen troepen', zwak: 'elke aanval', man: 1, gebouw: 'kerk', goud: 12, mat: { laken: .2 }, duur: 12, hp: 34, val: 2, pantser: 0, schild: 0, reik: 1.4, herlaad: 2, snel: 4.1, straal: .5, geneest: 3.2 }),
   // ─── Schutters ───
   boog: E({ naam: 'Boogschutters', klasse: 'schut', uitleg: 'Een regen van pijlen van ver. Laat ze nooit alleen staan.', sterk: 'traag voetvolk', zwak: 'ruiterij', man: 1, gebouw: 'schietbaan', goud: 7, mat: { hout: .5 }, duur: 8, hp: 38, val: 6.5, pantser: 0, schild: 0, reik: 1.4, herlaad: 2.5, snel: 4.3, straal: .5, bonus: { speer: 1.35 }, schot: { soort: 'pijl', bereik: 82, v: 46, mis: 2.3, hoog: true } }),
   kruisboog: E({ naam: 'Kruisboogschutters', klasse: 'schut', uitleg: 'Bouten slaan door maliën heen, maar herladen kost tijd.', sterk: 'zwaar bepantserd voetvolk', zwak: 'ruiterij', man: 1, gebouw: 'schietbaan', techniek: 'kruisboog', goud: 11, mat: { hout: .4, ijzer: .15 }, duur: 10, hp: 46, val: 15, pantser: 1, schild: 2, reik: 1.4, herlaad: 4.2, snel: 4, straal: .5, bonus: { voet: 1.55, ruiter: 1.15 }, door: .7, schot: { soort: 'bout', bereik: 76, v: 64, mis: 1.5 } }),
@@ -56,7 +57,12 @@ export const EENHEID_LIJST = Object.keys(EENHEDEN) as Eenheid[];
 export const LAND = EENHEID_LIJST.filter(e => !eenheid(e).zee), VLOOT = EENHEID_LIJST.filter(e => eenheid(e).zee);
 /** Soldaten vormen vendels van meer man; tuig en schepen staan per stuk op het veld. */
 export const isStuk = (e: Eenheid) => eenheid(e).man > 1;
-export const OPLEIDING: Record<Opleiding, { naam: string; icoon: string }> = { burcht: { naam: 'Burcht', icoon: 'kasteel' }, kazerne: { naam: 'Kazerne', icoon: 'kazerne' }, schietbaan: { naam: 'Schietbaan', icoon: 'schietbaan' }, stal: { naam: 'Koninklijke stallen', icoon: 'stal' }, werkplaats: { naam: 'Belegeringswerkplaats', icoon: 'werkplaats' }, scheepswerf: { naam: 'Scheepswerf', icoon: 'scheepswerf' } };
+export const OPLEIDING: Record<Opleiding, { naam: string; icoon: string; /** Gebouwen waar dit geleerd wordt. */ in: GebouwType[] }> = { burcht: { naam: 'Burcht', icoon: 'kasteel', in: ['kasteel'] }, kazerne: { naam: 'Kazerne', icoon: 'kazerne', in: ['kazerne'] }, schietbaan: { naam: 'Schietbaan', icoon: 'schietbaan', in: ['schietbaan'] }, stal: { naam: 'Koninklijke stallen', icoon: 'stal', in: ['stal'] }, werkplaats: { naam: 'Belegeringswerkplaats', icoon: 'werkplaats', in: ['werkplaats'] }, scheepswerf: { naam: 'Scheepswerf', icoon: 'scheepswerf', in: ['scheepswerf'] }, kerk: { naam: 'Kapel of kerk', icoon: 'geloof', in: ['kapel', 'kerk', 'kathedraal'] } };
+export const OPLEIDINGEN = Object.keys(OPLEIDING) as Opleiding[];
+/** Welke opleiding in dit gebouw thuishoort, of null. */
+export const opleidingVan = (t: GebouwType): Opleiding | null => OPLEIDINGEN.find(o => OPLEIDING[o].in.includes(t)) ?? null;
+/** Hoe snel dit ene gebouw opleidt: groter en beter bezet gaat vlotter. */
+export const lesTempo = (g: Gebouw) => (g.type === 'kasteel' ? 1 + g.stand * .3 : g.type === 'kapel' ? .7 : g.type === 'kathedraal' ? 1.5 : 1) * (.6 + .4 * Math.min(1, g.rendement));
 
 // ─── Troepen: aantal man per soort (tuig en schepen per stuk) ───
 export type Troepen = Partial<Record<Eenheid, number>>;

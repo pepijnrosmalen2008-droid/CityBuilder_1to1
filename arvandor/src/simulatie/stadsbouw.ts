@@ -72,7 +72,7 @@ export class Stadsbouw {
 
   // ─── Bouwen ───
   /** Elke seconde: de bouwplaatsen schieten op. Bij een belegering ligt het werk stil. */
-  stap(dt: number) { const r = this.r; for (const p of r.prov) { const k = p.werk; if (!k || r.o.belegeraars(p).length || r.o.strijden.some(s => s.prov === p.id)) continue; k.t += dt; if (k.t >= k.duur) this.klaar(p); else if (++this.beurt % 3 === 0) r.v.vordert(p.id); } r.v.brandt(dt); }
+  stap(dt: number) { const r = this.r; for (const p of r.prov) { const k = p.werk; if (!k || r.o.belegeraars(p).length || r.o.strijden.some(s => s.prov === p.id)) continue; k.t += dt * r.a.bouw(p.id); if (k.t >= k.duur) this.klaar(p); else if (++this.beurt % 3 === 0) r.v.vordert(p.id); } r.v.brandt(dt); }
   private klaar(p: Provincie) {
     const r = this.r, k = p.werk!, naam = stapInfo(k.s, p.bouw ?? '').naam, rijk = (n: number) => { p.welvaart = Math.min(.95, p.welvaart + n); }; p.bouw = (p.bouw ?? '') + k.s; p.werk = null; r.v.vordert(p.id, true);
     switch (k.s) { case 'h': p.bevolking += 55; break; case 'u': p.bevolking += 40; rijk(.003); break; case 'b': p.bevolking += 60; rijk(.015); break; case 'M': rijk(.04); break; case 'k': rijk(.02); p.onrust = Math.max(0, p.onrust - 10); break; case 'a': case 'd': rijk(.015); break; case 't': p.garnizoen += 12; break; case 'z': p.garnizoen += 30; break; case 'f': p.fort = Math.min(3, p.fort + 1); p.garnizoen += 40; r.versie++; break; }

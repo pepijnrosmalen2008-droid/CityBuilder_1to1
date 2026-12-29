@@ -15,8 +15,8 @@ const VACHT = 234 / 255, GRIP: V = [.262, .82, .045];
 const L_: O = { ...RUG };
 const hand = (e: 1 | -1): O => ({ deel: e > 0 ? DEEL.dingL : DEEL.dingR, w: 1.385 });
 const vacht = (B: Bouwer, s: keyof typeof STOF = 'hout'): O => ({ ...B.kleur(s), tint: VACHT });
-const huisK = (B: Bouwer) => kl(B, 'wit', 'kleed'), tweede = (B: Bouwer) => kl(B, 'wit', 'kap'), staal = (B: Bouwer) => kl(B, 'staal', 'metaal'), malie = (B: Bouwer) => kl(B, 'staalDonker', 'metaal');
-const ROK: Prof = [[.55, .25, .22, 0, .07, 1, 2], [.7, .232, .198, 0, .055, .6, 0], [.86, .21, .168, 0, .035, .2, 1], [1.02, .172, .13, 0, 0, 0, 2]];
+export const huisK = (B: Bouwer) => kl(B, 'wit', 'kleed'), tweede = (B: Bouwer) => kl(B, 'wit', 'kap'), staal = (B: Bouwer) => kl(B, 'staal', 'metaal'), malie = (B: Bouwer) => kl(B, 'staalDonker', 'metaal');
+export const ROK: Prof = [[.55, .25, .22, 0, .07, 1, 2], [.7, .232, .198, 0, .055, .6, 0], [.86, .21, .168, 0, .035, .2, 1], [1.02, .172, .13, 0, 0, 0, 2]];
 const dik = (P: Prof, f: number, g = f): Prof => P.map(q => [q[0], q[1] * f, q[2] * g, ...q.slice(3)] as unknown as Prof[0]);
 
 // ─── Wapens (x = zijkant van de hand) ───
@@ -56,9 +56,9 @@ const pothelm = (B: Bouwer, pluim = true) => {
 };
 const borstplaat = (B: Bouwer) => { huid(B, ringen(dik(TORSO, 1.09, 1.16)).filter(q => q.p[1] < 1.43).map(q => ({ ...q, w: 1.74 })), S(B, 16, 8, 5), { ...staal(B), ...RUG }); if (B.niv < 2) rok(B, [[.86, .225, .185, 0, 0, .1, 2], [.94, .205, .166, 0, 0, .05, 0], [1.03, .184, .145, 0, 0, 0, 2]], S(B, 16, 7, 5), staal(B), 4); };
 const schouders = (B: Bouwer) => { if (B.niv > 1) return; for (const e of [1, -1] as const) huid(B, [{ p: [e * .19, 1.31, 0], a: .07, b: .085 }, { p: [e * .2, 1.37, 0], a: .075, b: .09 }, { p: [e * .17, 1.45, 0], a: .045, b: .06 }, { p: [e * .13, 1.47, 0], a: 0, b: 0 }] as Ring[], S(B, 9, 5, 4), { ...staal(B), ...RUG }); };
-const gezicht = (B: Bouwer) => { hoofd(B); if (B.niv < 2) { snor(B, als(1, 0, 3)); baard(B, false, als(1, 3, 2)); } };
+export const gezicht = (B: Bouwer) => { hoofd(B); if (B.niv < 2) { snor(B, als(1, 0, 3)); baard(B, false, als(1, 3, 2)); } };
 interface Lijf { mouw: O; bies?: O; been: O; schoen?: O; laars?: number; rok: Prof; rokK: O; borst: O; dik?: number; handschoen?: O; riem?: boolean }
-function basis(B: Bouwer, o: Lijf, zit = false) {
+export function basis(B: Bouwer, o: Lijf, zit = false) {
   const leer = kl(B, 'leer'); for (const e of [1, -1] as const) { if (!zit) been(B, e, { k: o.been, schoen: o.schoen ?? leer, laars: o.laars ?? .34 }); arm(B, e, { k: o.mouw, bies: o.bies, handschoen: o.handschoen ?? leer, dun: o.dik ?? 1.06 }); }
   if (!zit) rok(B, o.rok, S(B, 24, 7, 5), o.rokK, 7); lijf(B, o.borst, dik(TORSO, 1.03, 1.06)); if (o.riem !== false) riem(B, 1.0, .188, .148, leer);
 }
@@ -81,7 +81,7 @@ M('s-vaandel', B => { const n = S(B, 8, 5, 3); B.balk([0, 0, 0], [0, 3.9, 0], .0
 
 // ─── Ruiterij ───
 /** Paard met gewelfde hals, manen en hoeven; `dek` = dekkleed in huiskleuren. */
-function ros(B: Bouwer, dek: 'vol' | 'half', pantser = false) {
+export function ros(B: Bouwer, dek: 'vol' | 'half', pantser = false) {
   const V_ = vacht(B), don = { ...kl(B, 'zwartgrijs') }, n = S(B, 14, 8, 6), z = (zz: number, y: number, a: number, b: number, o: Partial<Ring> = {}): Ring => ({ p: [0, y, zz], a, b, ...o }), N: O = { deel: DEEL.nek, w: 1.35 };
   huid(B, [z(-1.0, 1.3, 0, 0), z(-.97, 1.29, .14, .16, { f: 1 }), z(-.86, 1.27, .235, .27), z(-.62, 1.25, .29, .335, { f: 1 }), z(-.3, 1.2, .3, .335, { f: 0 }), z(0, 1.18, .31, .33), z(.3, 1.19, .285, .345, { f: 0 }), z(.55, 1.23, .255, .36), z(.74, 1.27, .19, .27, { f: 1 }), z(.84, 1.28, 0, 0)], n, V_);
   huid(B, [{ p: [0, 1.27, .5], a: .17, b: .3 }, { p: [0, 1.5, .78], a: .125, b: .235 }, { p: [0, 1.74, .99], a: .095, b: .175, f: 1 }, { p: [0, 1.94, 1.13], a: .075, b: .13 }, { p: [0, 2.0, 1.16], a: 0, b: 0 }] as Ring[], S(B, 12, 7, 5), { ...V_, ...N });
@@ -101,12 +101,12 @@ function ros(B: Bouwer, dek: 'vol' | 'half', pantser = false) {
   if (B.niv < 2) { huid(B, [{ p: [0, 1.6, -.36], a: .19, b: .09 }, { p: [0, 1.54, -.24], a: .2, b: .06 }, { p: [0, 1.53, .1], a: .17, b: .06 }, { p: [0, 1.6, .24], a: .12, b: .09 }] as Ring[], S(B, 8, 5, 4), kl(B, 'leer')); }
 }
 /** Zet alles wat `f` maakt als ruiter in het zadel. */
-function zadel(B: Bouwer, f: () => void) { const v0 = B.p.length / 3; f(); for (let i = v0; i < B.p.length / 3; i++) { B.p[i * 3 + 1] += ZADEL; B.p[i * 3 + 2] -= .08; if (B.ex[i * 4 + 1] >= DEEL.lijf) B.ex[i * 4 + 1] += RUITER; else { B.ex[i * 4 + 1] = DEEL.lijf + RUITER; B.w[i] = 1.74; } } }
-const zitbeen = (B: Bouwer, k: O, schoen: O) => { for (const e of [1, -1]) { huid(B, [{ p: [e * .08, .96, .0], a: .09, b: .1 }, { p: [e * .2, .97, .1], a: .09, b: .1, f: 1 }, { p: [e * .33, .84, .3], a: .068, b: .078 }, { p: [e * .36, .72, .32], a: .062, b: .07, f: 0 }, { p: [e * .355, .5, .24], a: .055, b: .062, f: 0 }, { p: [e * .345, .32, .2], a: .045, b: .05 }] as Ring[], S(B, 9, 5, 4), { ...k, ...RUG }); huid(B, [{ p: [e * .345, .36, .2], a: .055, b: .06 }, { p: [e * .345, .26, .19], a: .046, b: .055 }, { p: [e * .35, .21, .26], a: .042, b: .045, f: 0 }, { p: [e * .352, .19, .4], a: .02, b: .022 }] as Ring[], S(B, 8, 5, 3), { ...schoen, ...RUG }); if (!B.niv) { B.balk([e * .35, .165, .22], [e * .35, .165, .36], .022, 'stof', { ...staal(B), ...RUG }); B.balk([e * .35, .17, .28], [e * .3, .84, .06], .014, 'stof', { ...kl(B, 'leer'), ...RUG, kop: false }); } } };
+export function zadel(B: Bouwer, f: () => void) { const v0 = B.p.length / 3; f(); for (let i = v0; i < B.p.length / 3; i++) { B.p[i * 3 + 1] += ZADEL; B.p[i * 3 + 2] -= .08; if (B.ex[i * 4 + 1] >= DEEL.lijf) B.ex[i * 4 + 1] += RUITER; else { B.ex[i * 4 + 1] = DEEL.lijf + RUITER; B.w[i] = 1.74; } } }
+export const zitbeen = (B: Bouwer, k: O, schoen: O) => { for (const e of [1, -1]) { huid(B, [{ p: [e * .08, .96, .0], a: .09, b: .1 }, { p: [e * .2, .97, .1], a: .09, b: .1, f: 1 }, { p: [e * .33, .84, .3], a: .068, b: .078 }, { p: [e * .36, .72, .32], a: .062, b: .07, f: 0 }, { p: [e * .355, .5, .24], a: .055, b: .062, f: 0 }, { p: [e * .345, .32, .2], a: .045, b: .05 }] as Ring[], S(B, 9, 5, 4), { ...k, ...RUG }); huid(B, [{ p: [e * .345, .36, .2], a: .055, b: .06 }, { p: [e * .345, .26, .19], a: .046, b: .055 }, { p: [e * .35, .21, .26], a: .042, b: .045, f: 0 }, { p: [e * .352, .19, .4], a: .02, b: .022 }] as Ring[], S(B, 8, 5, 3), { ...schoen, ...RUG }); if (!B.niv) { B.balk([e * .35, .165, .22], [e * .35, .165, .36], .022, 'stof', { ...staal(B), ...RUG }); B.balk([e * .35, .17, .28], [e * .3, .84, .06], .014, 'stof', { ...kl(B, 'leer'), ...RUG, kop: false }); } } };
 /** Slippen van de tuniek over het zadel. */
-const slip = (B: Bouwer, k: O) => huid(B, [r(.86, .3, .26, .02, { plooi: .05 }), r(.95, .23, .19, .01, { f: 0 }), r(1.03, .182, .14, 0)], S(B, 16, 7, 5), { ...k, ...RUG, plooien: 7 });
+export const slip = (B: Bouwer, k: O) => huid(B, [r(.86, .3, .26, .02, { plooi: .05 }), r(.95, .23, .19, .01, { f: 0 }), r(1.03, .182, .14, 0)], S(B, 16, 7, 5), { ...k, ...RUG, plooien: 7 });
 const lans = (B: Bouwer, L: number, d: number, strepen: boolean) => { const x = -GRIP[0], n = strepen && !B.niv ? 8 : strepen && B.niv < 2 ? 4 : 1, z0 = GRIP[2] - .85, k = hand(-1); for (let i = 0; i < n; i++) buis(B, [[[x, GRIP[1], z0 + L * i / n], d * (1 - i / n * .45)], [[x, GRIP[1], z0 + L * (i + 1) / n], d * (1 - (i + 1) / n * .45)]], S(B, 6, 4, 3), { ...(strepen ? i % 2 ? huisK(B) : tweede(B) : kl(B, 'hout')), ...k }); punt(B, x, z0 + L, .2, .028); if (strepen && B.niv < 2) { huid(B, [{ p: [x, GRIP[1], GRIP[2] + .1], a: .09, b: .09 }, { p: [x, GRIP[1], GRIP[2] + .3], a: .025, b: .025 }] as Ring[], S(B, 9, 5, 4), { ...staal(B), ...k }); } if (B.niv < 2) for (const e of [1, -1]) { const q: V[] = [[x, GRIP[1] + .01, z0 + L - .5], [x, GRIP[1] + .01, z0 + L - .06], [x, GRIP[1] + .3, z0 + L - .3]]; B.drie(e > 0 ? q[0] : q[1], e > 0 ? q[1] : q[0], q[2], 'stof', { ...huisK(B), uv: [huisK(B).uv[0], huisK(B).uv[0], huisK(B).uv[0]], ...k }); } };
-const R_ = { bereik: 1, mens: true };
+export const R_ = { bereik: 1, mens: true };
 M('s-verkenner', B => { const T = huisK(B); ros(B, 'half'); zadel(B, () => { basis(B, { mouw: T, bies: kl(B, 'leer'), been: kl(B, 'leer'), rok: ROK, rokK: T, borst: kl(B, 'leer') }, true); zitbeen(B, kl(B, 'wit', 'broek'), kl(B, 'leer')); slip(B, T); gezicht(B); if (B.niv < 2) kraag(B, tweede(B)); neushelm(B); lans(B, 2.7, .018, false); schild(B, 'rond', .27); }); }, R_);
 M('s-ridder', B => { const T = huisK(B), P = staal(B); ros(B, 'vol', true); zadel(B, () => { basis(B, { mouw: P, been: P, rok: ROK, rokK: T, borst: T, handschoen: P, dik: 1.16 }, true); zitbeen(B, P, P); slip(B, T); schouders(B); if (B.niv < 2) MAL(B, .3); pothelm(B); lans(B, 3.5, .034, true); schild(B, 'ridder', .27); }); }, R_);
 M('s-boogruiter', B => { const T = huisK(B); ros(B, 'half'); zadel(B, () => { basis(B, { mouw: tweede(B), bies: kl(B, 'leer'), been: kl(B, 'leer'), rok: ROK, rokK: T, borst: T }, true); zitbeen(B, kl(B, 'wit', 'broek'), kl(B, 'leer')); slip(B, T); gezicht(B); if (B.niv < 2) haar(B); huid(B, [r(1.665, .108, .128, -.004), r(1.70, .125, .146, -.006, { plooi: .06 }), r(1.735, .108, .128, -.008, { k: T }), r(1.8, .08, .096, -.012), r(1.86, 0, 0, -.02)], S(B, 14, 7, 5), { ...kl(B, 'bruin'), ...HOOFD, plooien: 9 }); boog(B, 1, .56); koker(B); }); }, R_);

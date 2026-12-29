@@ -1,4 +1,5 @@
 import { ICONEN } from './iconen.gen';
+import { GOEDEREN, Goed } from '../core/goederen';
 import { MAAND } from '../simulatie/wereld';
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -18,6 +19,10 @@ export const balk = (v: number, k = '') => `<div class="balk ${k || toonKl(v)}">
 export const geleden = (t: number, nu: number) => { const d = Math.floor((nu - t) / (MAAND / 30)); return d < 1 ? 'vandaag' : d === 1 ? 'gisteren' : d < 31 ? `${d} dagen geleden` : d < 365 ? `${Math.floor(d / 30.4)} mnd geleden` : `${Math.floor(d / 365)} jr geleden`; };
 export const duur = (sec: number) => { const d = Math.max(1, Math.ceil(sec)); return d < 60 ? `${d} dagen` : `${Math.round(d / 30)} maanden`; };
 export const veilig = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+/** Knop met een opdracht; met een reden erbij staat hij uit. */
+export const knop = (d: string, t: string, k = '', uit: string | null = null) => `<button class="kn ${k}" data-do="${d}"${uit ? ` disabled title="${veilig(uit)}"` : ''}>${t}</button>`;
+export const rij = (i: string, l: string, v: string, b = '') => `<div class="rij">${ic(i)}<span>${l}</span>${b}<b>${v}</b></div>`;
+export const prijs = (goud: number, mat: Partial<Record<Goed, number>>, n = 1) => `<span class="prijs"><span>${ic('goud')}${getal(goud * n)}</span>${Object.entries(mat).map(([k, v]) => `<span title="${GOEDEREN[k as Goed].naam}">${ic(k)}${getal(Math.ceil(v! * n))}</span>`).join('')}</span>`;
 /** Schild in de huiskleur met het wapendier. */
 export const schild = (kleur: string, teken: string, k = '') => `<span class="schild ${k}"><svg viewBox="0 0 100 116" aria-hidden="true"><path d="M6 6h88v48c0 30-20 47-44 58C26 101 6 84 6 54z" fill="${kleur}" stroke="#d9b56a" stroke-width="5"/><path d="M14 13h72v14H14z" fill="#fff" opacity=".1"/></svg>${ic(teken)}</span>`;
 /** Lijngrafiekje zonder bibliotheek. */

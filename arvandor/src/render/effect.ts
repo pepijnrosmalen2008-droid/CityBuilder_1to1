@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Kern } from './kern';
 import { HEMEL_GLSL } from './lucht';
 import { LICHT_GLSL, PREC, UNIFORMS_GLSL } from './shaders';
-import { GOLF_GLSL } from './water';
+import { BLIK_GLSL, GOLF_GLSL } from './water';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // LICHTEFFECTEN (stand Hoog en Ultra)
@@ -28,10 +28,11 @@ float bundel(vec2 ndc, float z, float ruis) { vec3 rd = uKam * vec3(ndc * uLens.
 `;
 /** Weerspiegeling: volgt de teruggekaatste blik door de diepte van het beeld; mist hij, dan blijft de lucht staan die water.ts al spiegelt. */
 const SPIEGEL = /* glsl */`uniform mat3 uKam; uniform highp sampler2D uDk;
+${BLIK_GLSL}
 vec3 golfN(vec3 vW, float d, float t) { ${GOLF_GLSL} return n; }
 vec3 spiegel(vec2 ndc, vec3 k, float z) {
   vec3 rd = uKam * vec3(ndc * uLens.zw, 1.); if (rd.y > -.0005) return k; float tw = -uOog.y / rd.y; if (tw > z || tw > 2200.) return k; vec3 w = uOog + rd * tw, v = normalize(rd); float d = distance(w, uOog), rand = smoothstep(-.05, .35, -(uOog.y + rd.y * z)); if (rand <= 0.) return k;
-  vec3 n = golfN(w, d, uTijd.x), r = reflect(v, n); r.y = max(abs(r.y), .015); r = normalize(r); float fr = .025 + .975 * pow(1. - max(dot(-v, n), .02), 5.); vec3 P = vec3(ndc * uLens.zw * tw, tw), rv = reflect(v, normalize(vec3(n.x * .38, 1., n.z * .38))); rv.y = max(abs(rv.y), .012); /* wat ver weg staat spiegelt rustiger dan de lucht */ vec3 R = normalize(rv) * uKam; float l = 0., s = max(.5, tw * .004), ru = korrel(gl_FragCoord.xy), raak = 0.; vec2 uv = vec2(0.);
+  vec3 n = golfN(w, d, uTijd.x), vl = blik(v, normalize(uKam[2]), d), r = reflect(vl, n); r.y = max(abs(r.y), .015); r = normalize(r); gWolk = 1. - smoothstep(60., 300., d); float fr = .025 + .975 * pow(1. - max(dot(-vl, n), .02), 5.); vec3 P = vec3(ndc * uLens.zw * tw, tw), rv = reflect(v, normalize(vec3(n.x * .38, 1., n.z * .38))); rv.y = max(abs(rv.y), .012); /* wat ver weg staat spiegelt rustiger dan de lucht */ vec3 R = normalize(rv) * uKam; float l = 0., s = max(.5, tw * .004), ru = korrel(gl_FragCoord.xy), raak = 0.; vec2 uv = vec2(0.);
   for (int i = 0; i < 34; i++) { float vo = l; l += s * (i == 0 ? .3 + ru : 1.); s *= 1.16; vec3 q = P + R * l; if (q.z < uLens.x) break; uv = q.xy / (q.z * uLens.zw) * .5 + .5; if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) break; float zs = ver(textureLod(uDk, uv, 0.).r), dz = q.z - zs; if (dz > 0. && dz < s * 1.6 + 1.) { float a = vo, b = l; for (int j = 0; j < 5; j++) { float m = (a + b) * .5; q = P + R * m; uv = q.xy / (q.z * uLens.zw) * .5 + .5; zs = ver(textureLod(uDk, uv, 0.).r); if (q.z > zs) b = m; else a = m; } vec3 h = uOog + uKam * vec3((uv * 2. - 1.) * uLens.zw * zs, zs); if (h.y > .15 && zs < uLens.y * .8) { vec2 e = smoothstep(vec2(0.), vec2(.08), uv) * smoothstep(vec2(0.), vec2(.08), 1. - uv); raak = e.x * e.y; } break; } }
   if (raak <= 0.) return k; vec3 M = fr * rand * raak * (nevel(vec3(1.), w) - nevel(vec3(0.), w)), S = M * lucht(r, 0.) + 1e-5, q = k / S; /* nooit meer lucht weghalen dan er in de zwakste kleur zit, anders slaat het water bij tegenlicht rood of blauw uit */ return k - S * min(1., .85 * min(q.r, min(q.g, q.b))) + M * open(textureLod(uA, uv, 0.).rgb) * .92;
 }

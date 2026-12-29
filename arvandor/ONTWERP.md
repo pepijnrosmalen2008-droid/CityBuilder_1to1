@@ -50,7 +50,7 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 **Eén wereld, twee rekenlagen.** `simulatie/oorlog.ts` beslist wie waarheen trekt en wie wie tegenkomt; `simulatie/veldtocht.ts` geeft elk leger en elke vloot een echte plek in het landschap. Ontmoeten twee vijanden elkaar, dan kies je: zelf het bevel voeren, de maarschalk laten beslissen, een vesting insluiten of wijken. Zelf vechten gebeurt op de plek zelf (`simulatie/slag`), met de stad, de velden en de zee eromheen; daarna loopt het spel daar gewoon door.
 
 **Eenheden** staan in `core/eenheden.ts`. Elke soort heeft een gebouw, prijs, tegenstander die hij verslaat en een die hem verslaat:
-- Burcht: speerdragers, garde, veldmonniken. Kazerne: zwaardvechters, piekeniers. Schietbaan: boog, kruisboog, haakbus.
+- Burcht: speerdragers en garde. Kapel en kerk: veldmonniken. Kazerne: zwaardvechters, piekeniers. Schietbaan: boog, kruisboog, haakbus.
 - Stal: lichte ruiterij, ridders, bogenruiters. Werkplaats: stormram, katapult, blijde, bombarde.
 - Scheepswerf: galei, oorlogskogge, transportschip, brander, oorlogskarveel, kraak.
 
@@ -117,9 +117,30 @@ Alles staat in `simulatie/huishouden.ts`. Elk gezin (een huis) rekent één keer
 - **Humeur** is een som van redenen met een naam. Paneel en simulatie gebruiken dezelfde functie, dus wat je leest is wat er gebeurt.
 - **Besluiten** (Bevolking, tab Wonen en Werk): huren laag, gewoon of hoog; schuld kwijtschelden, geduld of streng; armenzorg geen, brood, of brood en huur; werkdagen kort, gewoon of lang. Elk heeft een prijs. Drie hofbeslissingen (huurstaking, koorts, dagloon) komen vanzelf als het misgaat.
 
-**In beeld.** Bevolking heeft de tabs Overzicht, Werk, Wonen, Ziekte en Humeur. Een huis toont het huishoudboekje, een bewoner zijn werk, gezondheid en elke reden van zijn humeur (met een lijn van huis naar werk op de kaart), een werkplek wie er werkt en wie ziek thuis zit. Kaartlagen: huur, werk en ziekte.
+**In beeld.** Bevolking heeft de tabs Overzicht, Werk, Ambten, Wonen, Ziekte en Humeur. Een huis toont het huishoudboekje, een bewoner zijn werk, gezondheid en elke reden van zijn humeur (met een lijn van huis naar werk op de kaart), een werkplek wie er werkt en wie ziek thuis zit. Kaartlagen: huur, werk en ziekte.
 
 `scripts/test/bewoners.ts` bewaakt dit: een gezin zonder werk raakt achter, wordt somber en ziek en moet eruit; armen zijn vaker ziek; zonder waterput meer buikloop; elk besluit doet wat het belooft; en een oud spel laadt gewoon. `scripts/test/volk.mjs` klikt de panelen na op muis en telefoon.
+
+## Opleiden, ambten en legers met een eigen wil
+Het voorbeeld is Age of Empires, maar dan met een bevolking die echt bestaat. Een rekruut is geen los poppetje uit een gebouw: hij heeft een naam, een huis en werk dat blijft liggen.
+
+**Elk gebouw leidt zelf op** (`simulatie/leerplaats.ts`, `core/eenheden.ts`). Kies een kazerne, schietbaan, stal, werkplaats, werf, burcht, kapel of kerk en bestel daar. Elk gebouw heeft een eigen rij en een eigen tempo; ook gebouwen buiten de hoofdstad doen mee.
+- De mensen komen uit de stad: eerst wie geen werk heeft, dan wie het makkelijkst gemist kan worden, boeren het laatst. Ze lopen elke dag van huis naar de les. Je ziet hun namen in het paneel en hun lege plek in het bedrijf.
+- **Verzamelpunt.** Rechtsklik met het gebouw gekozen (op een telefoon: Kies een plek). Verse troepen lopen daarheen, of sluiten zelf aan bij het leger dat je aanwijst.
+- **Blijf opleiden** begint een nieuwe groep zodra de rij leeg is en er genoeg goud over is.
+- Een deel van de soldij gaat naar het gezin. Sneuvelt iemand, dan rouwt het gezin en daalt het humeur in dat huis; zwaait hij af, dan komt hij terug naar huis en zoekt weer werk.
+
+**Ambten** (`core/ambten.ts`, `simulatie/ambten.ts`). Uit kerk, hospitaal, school, markt, raadhuis, werkplaats en burcht komen mensen met een naam: priester, heelmeester, geleerde, koopman, rentmeester, gezant, bouwmeester en aanvoerder. Wat zo iemand doet hangt af van de plek waar je hem neerzet: in de stad, in een streek, aan een vreemd hof of bij een leger. Ze reizen echt over de weg en over zee, worden beter in hun vak, kosten loon, en kunnen gevangen worden genomen, vrijgekocht of verdreven. Andere huizen sturen hun mensen ook naar jou.
+
+**Legers** (`simulatie/oorlog.ts`).
+- **Ervaring** hoort bij de mensen: verse rekruten halen het gemiddelde omlaag, een aanvoerder laat ze sneller leren.
+- **Houding**: aanvallen, standhouden of mijden. **Patrouille** tussen twee punten, of een **route** met meer punten (Shift en rechtsklik).
+- **Blijf op sterkte** vult verliezen vanzelf aan uit het garnizoen, en anders door nieuwe mensen op te leiden.
+- **Voorrang** per bedrijf (Bevolking, Werk) bepaalt wie als eerste zijn mensen houdt als er veel onder de wapenen gaan.
+
+**Ware grootte.** Figuren, schepen, vaandels en golven houden op elke zoom dezelfde maat in de wereld. Van ver wordt een leger dus kleiner, en wijst een bord met wapen en aantal het aan. Golven liggen vast aan de zee en schuiven niet mee met de camera.
+
+`scripts/test/leerplaats.ts` bewaakt opleiden, ambten, legers en dat hetzelfde spel hetzelfde verloopt; `scripts/test/leger.mjs muis|vinger opleiden` speelt het na op het scherm.
 
 ## Kroon: opdrachten, tijdperken en overwinning
 Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.

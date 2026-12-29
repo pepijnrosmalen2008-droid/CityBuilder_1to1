@@ -1,3 +1,4 @@
+import type { Eenheid } from './eenheden';
 import type { Bundel, Goed } from './goederen';
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -93,6 +94,7 @@ export interface Gebouw {
   waarde: number; tevreden: number; conditie: number; vuur: number; dek: number; /** Bitmasker van dekkingen. */
   plek: number; aanvoer: number; akkers: { x: number; z: number; rot: number; b: number; d: number; gewas: number }[] | null; leegMnd: number;
   /** Alleen bij een woonhuis. */ beurs?: Beurs; /** Zieken onder de bewoners of onder de werkers. */ ziek?: number;
+  /** Verzamelpunt voor wie hier wordt opgeleid: een plek in de wereld of het nummer van een leger. */ punt?: [number, number] | number; /** De groep die daar als laatste heen ging. */ groep?: number; /** Leidt deze soort op zolang er geld en plaats is. */ door?: Eenheid; /** Wie krijgt het eerst werkvolk: 1 eerst, -1 laatst. */ voorrang?: 1 | -1;
 }
 export const heeftDek = (g: Gebouw, d: Dekking) => (g.dek & (1 << DEK_LIJST.indexOf(d))) !== 0;
 export const maakt = (t: GebouwType, goed: Goed) => (info(t).maakt?.[goed] ?? 0) > 0;
