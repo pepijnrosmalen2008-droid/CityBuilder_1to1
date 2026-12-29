@@ -31,6 +31,8 @@ const stand: Stand = (P.get('stand') as Stand | null) ?? (I.kwaliteit === 'auto'
 const G = new Geluid(); G.aan = I.geluid;
 
 let B: Beeld, cam: StadCamera, spel: Spel, tools: Gereedschap, ui: UI | null = null, foto: Plaatjes, menu = true, laatst = 0, tijd = 0, bezig = false, laatsteBewaring = 0, maandBewaren = false;
+/** Viel het spel de vorige keer weg tijdens het starten, zonder dat je de pagina sloot? Dan had het toestel te weinig geheugen en blijven de zwaarste bestanden uit. */
+const merk = (aan: boolean) => { try { if (aan) sessionStorage.setItem('arvandor-start', '1'); else sessionStorage.removeItem('arvandor-start'); } catch { /* zonder opslag geen merkteken */ } }; let zuinig = false, kapot = false; try { zuinig = sessionStorage.getItem('arvandor-start') === '1'; } catch { /* idem */ }
 const F = { ms: 25, n: 0, traag: 0, vlot: 0 };
 
 function meet() { B.maat(innerWidth, innerHeight, devicePixelRatio || 1); }
@@ -44,7 +46,7 @@ function regel(ms: number) {
 function zetSpel(s: Spel, c?: Bewaard['camera']) {
   ui?.weg(); ui = null; tools?.ruimOp(); spel = s; B.begin(s.w, s.r.v); void B.metLegers(s.r.v).catch(e => console.warn('Legers niet geladen', e)); B.altijdMiddag = I.middag; if (cam) cam.t = s.w.kaart; else cam = new StadCamera(B.k.cam, doek, s.w.kaart); cam.volg = null; tools = new Gereedschap(s, B, cam, doek); if (c) cam.zet(c.x, c.z, c.afstand, c.yaw * 57.2958, c.pitch * 57.2958); else { const b = [...s.w.gebouwen.values()].find(g => g.type === 'kasteel') ?? s.begin; if (s.showcase) cam.zet(b.x * .55 - 60, b.z * .55 + 10, 560, 60, 18); else cam.zet(s.begin.x - 40, s.begin.z - 30, 290, 62, 16.5); /* met de riviermonding en de zee in beeld */ }
 }
-function speel() { menu = false; $('#begin')?.classList.add('uit'); setTimeout(() => $('#begin')?.remove(), 500); ui = new UI(spel, tools, cam, foto, { bewaar, menu: () => { void bewaar('auto').catch(() => {}).then(() => { ui?.weg(); ui = null; tools.kies({ soort: 'kies' }); toonMenu(); }); }, instelling, geluid: n => G.strijd(n), slag: s => void rijksSlag(s), stand: () => ({ kwaliteit: I.kwaliteit, middag: I.middag, geluid: I.geluid, fps: 1000 / F.ms, schaal: B.schaal, opdrachten: B.stats.opdrachten, driehoeken: B.stats.driehoeken, telMs: spel.telMs }) }, B); ui.straat = l => B.straat.beschrijf(l); ui.kamp = () => { const l = spel.r.o.legers.find(q => q.beleg && q.huis && q.prov === spel.r.thuis.id); return l ? spel.r.v.plek(l) : null; }; spel.pauze = false; cam.eenVingerPannen(); (window as unknown as Record<string, unknown>).A = { B, spel, cam, ui, tools }; }
+function speel() { menu = false; $('#begin')?.classList.add('uit'); setTimeout(() => $('#begin')?.remove(), 500); ui = new UI(spel, tools, cam, foto, { bewaar, menu: () => { void bewaar('auto').catch(() => {}).then(() => { ui?.weg(); ui = null; tools.kies({ soort: 'kies' }); toonMenu(); }); }, instelling, geluid: n => G.strijd(n), slag: s => void rijksSlag(s), stand: () => ({ kwaliteit: I.kwaliteit, middag: I.middag, geluid: I.geluid, fps: 1000 / F.ms, schaal: B.schaal, opdrachten: B.stats.opdrachten, driehoeken: B.stats.driehoeken, telMs: spel.telMs }) }, B); ui.straat = l => B.straat.beschrijf(l); ui.kamp = () => { const l = spel.r.o.legers.find(q => q.beleg && q.huis && q.prov === spel.r.thuis.id); return l ? spel.r.v.plek(l) : null; }; spel.pauze = false; cam.eenVingerPannen(); (window as unknown as Record<string, unknown>).A = { B, spel, cam, ui, tools }; if (zuinig && B.q.tex === 'hoog') ui.toast('info', 'oog', 'Lichte start', 'Vorige keer viel het spel weg bij het laden. De scherpste texturen blijven nu uit; ververs de pagina om ze weer te laden.'); }
 async function bewaar(p: Plek) { if (bezig) return; bezig = true; try { await spel.bewaar(p, cam.stand); laatsteBewaring = performance.now(); } finally { bezig = false; } }
 function instelling(n: string, v: string) {
   if (n === 'middag') { I.middag = v === 'ja'; B.altijdMiddag = I.middag; } else if (n === 'geluid') { I.geluid = v === 'ja'; G.zet(I.geluid); } else if (n === 'kwaliteit' && v !== I.kwaliteit) { I.kwaliteit = v as Stand; I.auto = null; bewaarI(); void bewaar('auto').then(() => { const u = new URL(location.href); u.search = '?verder'; location.href = u.href; }, () => ui?.toast('gevaar', 'nee', 'Bewaren lukte niet, dus het beeld blijft zoals het is')); return; } bewaarI();
@@ -92,7 +94,7 @@ async function kiesMenu(k: string, d: HTMLElement) {
 
 // ─── Hoofdlus ───
 function lus(nu: number) {
-  requestAnimationFrame(lus); const ms = Math.max(0, nu - laatst); laatst = nu; if (document.hidden) return; const dt = Math.min(.1, ms / 1000); tijd += dt; if (slag) { slag.stap(dt); if (!slag) return; cam.stap(dt); if (!(window as { STIL?: boolean }).STIL) B.teken(B.wereld, slag.pauze ? 0 : dt, cam.doel, cam.afstand); G.stap(dt, cam.afstand, 0, 0); regel(ms); return; }
+  if (kapot) return; requestAnimationFrame(lus); const ms = Math.max(0, nu - laatst); laatst = nu; if (document.hidden) return; const dt = Math.min(.1, ms / 1000); tijd += dt; if (slag) { slag.stap(dt); if (!slag) return; cam.stap(dt); if (!(window as { STIL?: boolean }).STIL) B.teken(B.wereld, slag.pauze ? 0 : dt, cam.doel, cam.afstand); G.stap(dt, cam.afstand, 0, 0); regel(ms); return; }
   const w = spel.w;
   if (menu) { cam.yaw += dt * .018; w.dagklok(dt * .5); } else if (ui?.dicht !== false) spel.stap(dt, stand === 'laag' ? 6 : 8);
   const loopt = menu || !spel.pauze; B.straat.beleg = spel.r.beleg; B.stad.beleg = !!spel.r.beleg; if (loopt) B.straat.stap(dt * (menu ? 1 : Math.min(2, spel.snelheid)), cam.doel, Math.min(420, Math.max(70, cam.afstand * 1.1)), 1);
@@ -101,9 +103,20 @@ function lus(nu: number) {
 }
 
 async function start() {
-  zetIconen(); try { B = new Beeld(doek, './', Q); } catch { $('#laden p').textContent = 'Dit apparaat ondersteunt geen WebGL 2, en dat heeft het spel nodig.'; return; }
+  merk(true);   zetIconen(); try { B = new Beeld(doek, './', Q); } catch { $('#laden p').textContent = 'Dit apparaat ondersteunt geen WebGL 2, en dat heeft het spel nodig.'; return; }
   const bk = $('#laden i'); await Promise.all([B.laad(f => { bk.style.width = `${4 + f * 88}%`; }), document.fonts.load('20px Marcellus').catch(() => {})]); $('#laden p').textContent = 'De stad wordt gebouwd'; await new Promise(k => setTimeout(k, 30));
   meet(); foto = new Plaatjes(B); const verder = P.has('verder') ? await haal('auto').catch(() => undefined) : undefined; if (verder) zetSpel(Spel.van(verder), verder.camera); else zetSpel(P.has('dorp') ? Spel.nieuw('dorp', +(P.get('seed') ?? 7)) : Spel.nieuw('stad', +(P.get('seed') ?? 7))); addEventListener('resize', meet); document.addEventListener('visibilitychange', () => { if (document.hidden && !menu) void bewaar('auto').catch(() => {}); }); B.teken(spel.w, .016, cam.doel, cam.afstand);
-  if (P.has('slag')) { Object.assign(L0, { soort: P.get('slag') || 'veld', kant: P.has('verdedig') ? 'verdedig' : 'aanval', groot: P.get('groot') ?? 'middel', tijdperk: +(P.get('tijdperk') ?? 1), vijand: +(P.get('vijand') ?? 1) }); await losseSlag(L0); } else if (verder) { history.replaceState(null, '', location.pathname); speel(); } else if (P.has('speel')) speel(); else await toonMenu(); laatst = performance.now(); requestAnimationFrame(lus); $('#laden').classList.add('uit'); setTimeout(() => { if (B.q.tex === 'hoog') void B.verfijn(); }, 1500);
+  if (P.has('slag')) { Object.assign(L0, { soort: P.get('slag') || 'veld', kant: P.has('verdedig') ? 'verdedig' : 'aanval', groot: P.get('groot') ?? 'middel', tijdperk: +(P.get('tijdperk') ?? 1), vijand: +(P.get('vijand') ?? 1) }); await losseSlag(L0); } else if (verder) { history.replaceState(null, '', location.pathname); speel(); } else if (P.has('speel')) speel(); else await toonMenu(); laatst = performance.now(); requestAnimationFrame(lus); $('#laden').classList.add('uit'); setTimeout(() => { if (B.q.tex === 'hoog' && !zuinig) void B.verfijn().catch(e => console.warn('scherpe texturen overgeslagen', e)).then(() => setTimeout(() => merk(false), 15000)); else setTimeout(() => merk(false), 15000); }, 1500);
 }
-void start().catch(e => { console.error(e); $('#laden p').textContent = 'Er ging iets mis bij het laden. Ververs de pagina om het opnieuw te proberen.'; });
+void start().catch(e => mislukt(e, 'Er ging iets mis bij het laden.'));
+
+// ─── Vangnet ───
+/** Laden mislukt of beeld weggevallen: zeg wat er misging en geef een uitweg, ook als juist deze stand het probleem is. */
+function mislukt(e: unknown, tekst: string, verder = false) {
+  console.error(e); const l = $('#laden'), n = ({ ultra: 'hoog', hoog: 'midden', midden: 'laag', laag: null } as const)[stand], p = $('#laden p'), k = document.createElement('small'), rij = document.createElement('nav'); l.classList.remove('uit'); l.querySelector('nav')?.remove(); p.textContent = tekst; k.textContent = `${stand} · ${String((e as Error)?.message ?? e).slice(0, 140)}`; p.append(k);
+  const ga = () => { const q = new URLSearchParams(location.search); q.delete('stand'); if (verder) q.set('verder', ''); location.href = `${location.pathname}?${q}`; }, kn = (t: string, c: string, f: () => void) => { const b = document.createElement('button'); b.className = `kn ${c}`; b.textContent = t; b.onclick = f; rij.append(b); };
+  kn(verder ? 'Verder spelen' : 'Opnieuw proberen', 'goud', verder ? ga : () => location.reload()); if (n) kn(`Start op ${n[0].toUpperCase()}${n.slice(1)}`, '', () => { I.kwaliteit = n; bewaarI(); ga(); }); l.append(rij);
+}
+/** De videokaart is gestopt (op een telefoon meestal te weinig geheugen): bewaar het spel en laat de speler verdergaan. */
+doek.addEventListener('webglcontextlost', () => { if (kapot) return; kapot = true; const bezigSpel = !!spel && !menu; void (bezigSpel ? bewaar('auto').catch(() => {}) : Promise.resolve()).then(() => mislukt('videokaart gestopt', bezigSpel ? 'Het beeld viel weg, waarschijnlijk door te weinig geheugen. Je spel is bewaard.' : 'Het beeld viel weg, waarschijnlijk door te weinig geheugen.', bezigSpel)); });
+addEventListener('pagehide', () => merk(false));

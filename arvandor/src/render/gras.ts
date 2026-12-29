@@ -49,7 +49,7 @@ export class Grasveld {
     RING.forEach((R, i) => {
       const n = Math.round(R.n * S * S), p: number[] = [], b: number[] = [], ix: number[] = []; let z = 7 + i; const h = () => (z = (z * 16807) % 2147483647) / 2147483647; for (let q = 0; q < n; q++) { const B = [h(), h(), h(), h()], o = p.length / 2; for (let s = 0; s <= R.st; s++) { const v = s / R.st; for (const x of s === R.st ? [0] : [-1, 1]) { p.push(x, v); b.push(...B); } } for (let s = 0; s < R.st; s++) { const a = o + s * 2; if (s === R.st - 1) ix.push(a, a + 1, a + 2); else ix.push(a, a + 1, a + 3, a, a + 3, a + 2); } }
       const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 2)); g.setAttribute('b', new THREE.BufferAttribute(new Float32Array(b), 4)); g.setIndex(ix); const a = new THREE.InstancedBufferAttribute(new Float32Array(1600 * 2), 2); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', a); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
-      const mat = k.mat({ vs: VS, fs: FS, kant: THREE.DoubleSide, u: { ...this.t.u, uKl: { value: tex.kleur }, uDicht: { value: n / S / S } } }), m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 9; k.scene.add(m); this.mat.push(mat); this.r.push({ m, g, a, n: 0 });
+      const mat = k.mat({ vs: VS, fs: FS, kant: THREE.DoubleSide, u: { ...this.t.u, uKl: tex.U.uKl, uDicht: { value: n / S / S } } }), m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 9; k.scene.add(m); this.mat.push(mat); this.r.push({ m, g, a, n: 0 });
     });
   }
   /** Tegels rond de camera die in beeld zijn en waar iets kan groeien. */

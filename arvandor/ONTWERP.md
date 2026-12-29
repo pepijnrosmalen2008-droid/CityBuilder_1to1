@@ -138,7 +138,8 @@ Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
 - **Maat.** Wie met de hoofdstad begint en niets doet, heeft na twee jaar 17.000 tot 20.000 goud en na vier jaar 30.000 tot 43.000. `scripts/test/schatkist.ts` bewaakt dat, samen met een gezonde start en een dorp dat zich redt.
 
 ## Beeld
-- Gescande foto's van echte materialen in gecomprimeerde textuurreeksen (KTX2), in twee maten.
+- Gescande foto's van echte materialen in gecomprimeerde textuurreeksen (KTX2), in twee maten. Alle lagen van één reeks hebben dezelfde kanalen; een iPhone geeft texturen met en zonder doorzichtigheid een ander formaat en kan een gemengde reeks niet laden. `scripts/check-textuur.mjs` keurt dat bij elke test.
+- Vangnet: ontbreekt een extra van Ultra, dan start het spel zonder. Mislukt het laden, of stopt de videokaart, dan staat er wat er misging, is je spel bewaard en kun je opnieuw proberen of een stand lager starten.
 - Eigen modellen met ingebakken schaduw en drie detailniveaus, getekend als instanties: alle huizen van één soort zijn één tekenopdracht.
 - Gebouwen zijn massief. Elk model is rondom dicht: de videokaart tekent geen achterkanten, dus één open vlak is een gat waar je doorheen kijkt. `scripts/check-dicht.mjs` bekijkt elk model op elk detailniveau van 36 kanten en keurt af boven 2% zichtbare achterkant (onderdeel van `npm test`). `--waar` noemt de vlakken die het gat maken.
 - Een gebouw lost nooit op voor de camera en is nooit een holle schil. In aanbouw zakt alles boven de bouwhoogte naar die hoogte (`deksel` in `src/render/bieb.ts`): je ziet een plankenvloer op de muren, met een schaduw die meegroeit.

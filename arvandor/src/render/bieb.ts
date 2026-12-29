@@ -292,13 +292,13 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
 const SCHIM_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + `flat in vec3 vKl; out vec4 uit; void main() { uit = uitvoer(vKl * 1.5 + .16); uit.a = .62; }`;
 export const LEEG_FS = PREC + `out vec4 uit; void main() { uit = pakDiep(gl_FragCoord.z); }`;
 export function bouwMaterialen(k: Kern, t: Texturen, b: Bieb) {
-  const u = { uKl: { value: t.kleur }, uNo: { value: t.norm } }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 0 };
+  const u = { uKl: t.U.uKl, uNo: t.U.uNo }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 0 };
   const uTint = { value: new THREE.Vector4(.6, 1, .5, .93) }; const SPOOK_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + `in vec3 vN; in vec2 vU; flat in vec4 vE; in float vAo; out vec4 uit; uniform vec4 uTint; void main() { vec3 t = texture(uKl, vec3(vU, vE.x)).rgb, n = normalize(vN); vec3 k = t * t * (uZonKl * max(dot(n, uZon), 0.) + hemel(n) * vAo); uit = uitvoer(mix(k, uTint.rgb * (dot(k, vec3(.33)) * 1.6 + .12), .46)); uit.a = uTint.a; }`;
   return { uTint, spook: k.mat({ vs: BOUW_VS, fs: SPOOK_FS, u: { ...u, uTint }, def: { ...def, MENS: 0 }, blend: true, diepte: true }), bouw: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), plaat: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0, HDR: 0 } }), mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 }, kant: THREE.DoubleSide }), diepte: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 0 }, kant: THREE.DoubleSide }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 1 }, kant: THREE.DoubleSide }), u };
 }
 /** Materialen voor soldaten, tuig en schepen; dezelfde belichting, eigen bewegingen en huiskleuren. */
 export function strijdMaterialen(k: Kern, t: Texturen, b: Bieb, uHuis: THREE.IUniform, kanten = 2) {
-  const u = { uKl: { value: t.kleur }, uNo: { value: t.norm }, uHuis }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 1, KANTEN: kanten }, D = THREE.DoubleSide;
+  const u = { uKl: t.U.uKl, uNo: t.U.uNo, uHuis }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 1, KANTEN: kanten }, D = THREE.DoubleSide;
   return { mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 }, kant: D }), tuig: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, u: { uHuis }, def: { ...def, MENS: 1 }, kant: D }), diepteTuig: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, u: { uHuis }, def: { ...def, MENS: 0 }, kant: D }), schim: [1, 0].map(MENS => { const m = k.mat({ vs: DIEPTE_VS, fs: SCHIM_FS, u: { uHuis }, def: { ...def, MENS, SCHIM: 1 }, kant: D }); m.depthFunc = THREE.GreaterDepth; m.depthWrite = false; m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; return m; }) };
 }
 export { DEEL, STOF };

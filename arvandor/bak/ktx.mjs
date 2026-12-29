@@ -27,6 +27,7 @@ if (isMainThread) {
   parentPort.on('message', async t => {
     const nor = t.naam.endsWith('-n') || t.naam === 'wolken';
     const data = new Uint8Array(ruw(t.pad, t.n, t.hoog));
+    /* Alle lagen van één reeks moeten hetzelfde formaat krijgen. Zonder doorzichtigheid kiest een iPhone (ETC2) een ander dan ermee. */ if (/^nat-.*-k$/.test(t.naam) && !data.some((v, i) => i % 4 === 3 && v < 255)) data[3] = 254;
     const uit = await encodeToKTX2(data, {
       isUASTC: false, generateMipmap: true, qualityLevel: nor ? 150 : 170, compressionLevel: 2,
       isPerceptual: !nor, isSetKTX2SRGBTransferFunc: !nor, isKTX2File: true, needSupercompression: false,

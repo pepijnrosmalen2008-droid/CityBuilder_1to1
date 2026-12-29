@@ -62,7 +62,7 @@ export function lijnStrook(M: Map<number, Deel>, P: { x: number; z: number; y: n
 const vul = (D: Deel, o: number) => { const n = (D.p.length / 3 - o) / 4 - 1; for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) { const k = o + i * 4 + q; D.i.push(k, k + 1, k + 5, k, k + 5, k + 4); } };
 export class Deklaag {
   mat: THREE.RawShaderMaterial; private mesh = new Map<string, THREE.Mesh>(); private vs = -1; private av = -1;
-  constructor(private k: Kern, t: Texturen, info: THREE.IUniform, private w: Wereld | null, veld: THREE.Vector4, mat?: THREE.RawShaderMaterial) { this.mat = mat ?? k.mat({ vs: VS, fs: FS, blend: true, offset: -2, u: { uInfo: info, uVeld: { value: veld }, uKl: { value: t.kleur }, uNo: { value: t.norm } } }); }
+  constructor(private k: Kern, t: Texturen, info: THREE.IUniform, private w: Wereld | null, veld: THREE.Vector4, mat?: THREE.RawShaderMaterial) { this.mat = mat ?? k.mat({ vs: VS, fs: FS, blend: true, offset: -2, u: { uInfo: info, uVeld: { value: veld }, uKl: t.U.uKl, uNo: t.U.uNo } }); }
   /** Materiaal voor wat er buiten het speelveld ligt. */ buiten: THREE.RawShaderMaterial | null = null;
   /** De grond eronder is verlegd: alles opnieuw leggen. */ opnieuw() { this.vs = this.av = -1; }
   /** Alles uit beeld halen en opruimen. */
