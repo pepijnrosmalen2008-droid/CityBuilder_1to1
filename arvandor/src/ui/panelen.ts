@@ -1,6 +1,5 @@
 import { AMBACHTEN, DEKKINGEN, Gebouw, STANDEN, heeftDek, info } from '../core/gebouwen';
 import { GOEDEREN, GOED_LIJST, Goed } from '../core/goederen';
-import { achternaam } from '../core/namen';
 import { Rijk, TECHNIEKEN, TIJDPERKEN } from '../simulatie/rijk';
 import { RELIEKNAMEN, ZEGES, Zege } from '../simulatie/kroon';
 import { vreemdeZege } from './raadpaneel';
@@ -8,7 +7,7 @@ import type { Loper } from '../simulatie/straat';
 import { BEGINJAAR, MAANDEN, Wereld } from '../simulatie/wereld';
 import { balk, duur, getal, grafiek, ic, pct, plus, schild, veilig } from './basis';
 import { opdrachtKaart } from './oorlogpaneel';
-import { gezinHtml, persoonHtml, werkplekHtml } from './bewonerspaneel';
+import { gezinHtml, gezinNaam, persoonHtml, werkplekHtml } from './bewonerspaneel';
 import { familiePaneel, koersPaneel, portret } from './hofpaneel';
 import { handelHtml } from './leefpanelen';
 import type { Plaatjes } from './plaatjes';
@@ -72,7 +71,7 @@ export { diplomatiePaneel } from './raadpaneel';
 // ─── Selectie ───
 const STAAT: Record<Gebouw['staat'], string> = { bouw: 'In aanbouw', klaar: 'In bedrijf', brand: 'Staat in brand!', leeg: 'Verlaten', bezet: 'In handen van de vijand' };
 export function gebouwPaneel(w: Wereld, r: Rijk, g: Gebouw, P: Plaatjes) {
-  const T = info(g.type), S = STANDEN[g.stand], huis = g.type === 'huis', kas = g.type === 'kasteel', naam = huis ? S.naam : kas ? w.burchtKosten(g.stand).naam : T.naam, foto = P.van(g.model), str = [...w.net.wegen.values()].find(q => q.a === g.knoop || q.b === g.knoop)?.naam ?? (g.langs ? 'Rijksweg' : 'Zonder weg'); let h = `<header>${foto ? `<img src="${foto}" alt="">` : `<div class="geenfoto">${ic(huis ? 'huis' : g.type, 'groot')}</div>`}<div><h3>${naam}</h3><small>${huis && g.bewoners ? `Familie ${achternaam(w.burgers.familie(g.id), w.seed)} · ` : ''}${str}</small><em class="${g.staat === 'brand' ? 'slecht' : g.staat === 'klaar' ? 'goed' : 'let'}">${huis && g.staat === 'klaar' ? (g.bewoners ? 'Bewoond' : 'Staat leeg') : STAAT[g.staat]}</em></div><button class="sluit" data-do="sluitkeus" aria-label="Sluiten">${ic('nee')}</button></header>`;
+  const T = info(g.type), S = STANDEN[g.stand], huis = g.type === 'huis', kas = g.type === 'kasteel', naam = huis ? S.naam : kas ? w.burchtKosten(g.stand).naam : T.naam, foto = P.van(g.model), str = [...w.net.wegen.values()].find(q => q.a === g.knoop || q.b === g.knoop)?.naam ?? (g.langs ? 'Rijksweg' : 'Zonder weg'); let h = `<header>${foto ? `<img src="${foto}" alt="">` : `<div class="geenfoto">${ic(huis ? 'huis' : g.type, 'groot')}</div>`}<div><h3>${naam}</h3><small>${huis && g.bewoners ? `${gezinNaam(w, g.id)} · ` : ''}${str}</small><em class="${g.staat === 'brand' ? 'slecht' : g.staat === 'klaar' ? 'goed' : 'let'}">${huis && g.staat === 'klaar' ? (g.bewoners ? 'Bewoond' : 'Staat leeg') : STAAT[g.staat]}</em></div><button class="sluit" data-do="sluitkeus" aria-label="Sluiten">${ic('nee')}</button></header>`;
   if (g.staat === 'bouw') h += `<div class="bouwt"><span>Bouw vordert</span><b>${pct(g.voortgang)}</b>${balk(g.voortgang, 'goudbalk')}<small>Nog ongeveer ${duur(w.bouwtijdOver(g))}</small></div>`;
   if (huis) h += gezinHtml(w, g);
   else {

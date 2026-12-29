@@ -1,5 +1,5 @@
 import { Continent, Zetel } from '../core/continent';
-import { Gebouw, GebouwType, info } from '../core/gebouwen';
+import { Gebouw, GebouwType, STANDEN, info } from '../core/gebouwen';
 import type { Goed } from '../core/goederen';
 import { Kaart } from '../core/kaart';
 import { Blok, Kavel, lokaal, overlap } from '../core/kavels';
@@ -29,6 +29,12 @@ export const BOUWSTAPPEN: Record<string, { naam: string; goud: number; duur: num
   h: { naam: 'een woonhuis', goud: 22, duur: .7 }, u: { naam: 'een groter huis', goud: 36, duur: .6 }, s: { naam: 'een nieuwe straat', goud: 40, duur: .3 }, b: { naam: 'een boerderij', goud: 65, duur: 1 }, M: { naam: 'een marktplein', goud: 95, duur: 1 }, k: { naam: 'een kerk', goud: 260, duur: 3 }, a: { naam: 'een werkplaats voor ambachten', goud: 45, duur: .9 }, d: { naam: 'een bedrijf voor grondstoffen', goud: 80, duur: 1.1 }, p: { naam: 'een waterput', goud: 25, duur: .4 },
   t: { naam: 'een wachttoren', goud: 85, duur: 1 }, z: { naam: 'een kazerne', goud: 230, duur: 2 }, y: { naam: 'een schietbaan', goud: 160, duur: 1.4 }, r: { naam: 'een stoeterij', goud: 230, duur: 1.8 }, w: { naam: 'een belegeringswerkplaats', goud: 260, duur: 1.8 }, f: { naam: 'een vesting', goud: 170, duur: 1.5 },
 };
+/** Huizen per stand, afgelezen uit het rijtje stappen: voor de markt er is bouwt men hutten, daarna ambachtshuizen. */
+export function huizenIn(rij: string, groot: boolean): number[] { const n = [0, 0, 0, 0], top = groot ? 3 : 2; let markt = 0; for (const c of rij) if (c === 'h') n[markt]++; else if (c === 'M') markt = 1; else if (c === 'u') { const s = n.findIndex((k, i) => k > 0 && i < top); if (s >= 0) { n[s]--; n[s + 1]++; } } return n; }
+/** Zoveel mensen kunnen er wonen: dezelfde maat per huis als in de eigen stad. */
+export const plaatsIn = (rij: string, groot: boolean) => huizenIn(rij, groot).reduce((s, k, i) => s + k * STANDEN[i].bewoners, 0);
+/** Meer woonhuizen passen er niet in een stadje. */
+export const MAXHUIZEN = { klein: 58, groot: 84 };
 const AMBACHT: GebouwType[] = ['smidse', 'bakkerij', 'weverij', 'brouwerij', 'timmerwerf'], GOED: Partial<Record<Goed, GebouwType>> = { hout: 'houthakker', steen: 'steengroeve', ijzer: 'ijzermijn', graan: 'graanschuur', wol: 'schaapskooi', vis: 'pakhuis' };
 /** Grote gebouwen met een vaste, vrijgehouden plek. */
 const VAST: [string, GebouwType, number, number, number, boolean][] = [['k', 'kerk', -60, 62, 130, true], ['M', 'markt', 30, 90, 120, true], ['z', 'kazerne', -70, 20, 130, true], ['y', 'schietbaan', 150, 178, 170, false], ['r', 'stal', 70, 30, 130, true], ['w', 'werkplaats', 110, 178, 190, false]];

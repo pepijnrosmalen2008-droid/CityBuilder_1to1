@@ -5,7 +5,7 @@ import { hash01 } from './rng';
 // Iedere inwoner is een eigen persoon met huis, werk, leeftijd, ziekte en humeur, bewaard in
 // platte reeksen: tienduizenden inwoners kosten zo maar een paar honderd kilobyte.
 // ════════════════════════════════════════════════════════════════════════════════════
-export const MAX_BURGERS = 60000;
+export const MAX_BURGERS = 120000;
 export type Bezigheid = 'slaapt' | 'ziek' | 'thuis' | 'werkt' | 'markt' | 'kerk' | 'herberg' | 'school' | 'water' | 'oefent';
 export const BEZIGHEID: Record<Bezigheid, string> = { slaapt: 'Slaapt', ziek: 'Ligt ziek op bed', thuis: 'Thuis', werkt: 'Aan het werk', markt: 'Naar de markt', kerk: 'In de kerk', herberg: 'In de herberg', school: 'Op school', water: 'Water halen', oefent: 'Aan het oefenen' };
 export class Burgers {
@@ -13,8 +13,10 @@ export class Burgers {
   n = 0; top = 0; private vrij: number[] = [];
   /** Bewoners per huis en werkers per werkplek. */
   leden = new Map<number, number[]>(); ploeg = new Map<number, number[]>();
-  nieuw(huis: number, leeftijd: number): number { if (this.n >= MAX_BURGERS - 1) return 0; const i = this.vrij.pop() ?? ++this.top; this.huis[i] = huis; this.werk[i] = 0; this.maand[i] = Math.round(leeftijd * 12); this.humeur[i] = 60; this.gezond[i] = 80; this.geleerd[i] = 0; this.ziek[i] = this.kwaal[i] = this.les[i] = 0; this.n++; let l = this.leden.get(huis); if (!l) this.leden.set(huis, l = []); this.stam[i] = l.length ? this.stam[l[0]] : huis * 7 + i; l.push(i); return i; }
-  /** Familie die een huis bewoont. */ familie(huis: number) { const l = this.leden.get(huis); return l?.length ? this.stam[l[0]] : huis; }
+  /** Zonder `stam` hoort een nieuwkomer bij een gezin dat er al woont. */ nieuw(huis: number, leeftijd: number, stam = 0): number { if (this.n >= MAX_BURGERS - 1) return 0; const i = this.vrij.pop() ?? ++this.top; this.huis[i] = huis; this.werk[i] = 0; this.maand[i] = Math.round(leeftijd * 12); this.humeur[i] = 60; this.gezond[i] = 80; this.geleerd[i] = 0; this.ziek[i] = this.kwaal[i] = this.les[i] = 0; this.n++; let l = this.leden.get(huis); if (!l) this.leden.set(huis, l = []); this.stam[i] = stam || (l.length ? this.stam[l[(i * 7) % l.length]] : huis * 7 + i); l.push(i); return i; }
+  /** Een nieuwe familienaam. */ nieuweStam(huis: number) { return huis * 7 + this.top + this.vrij.length * 13 + 1; }
+  /** Gezinnen onder één dak: naam en leden, het grootste eerst. */ gezinnen(huis: number): [stam: number, wie: number[]][] { const m = new Map<number, number[]>(); for (const i of this.leden.get(huis) ?? []) { const l = m.get(this.stam[i]); if (l) l.push(i); else m.set(this.stam[i], [i]); } return [...m].sort((a, c) => c[1].length - a[1].length || a[0] - c[0]); }
+  /** Oudste familie in een huis. */ familie(huis: number) { const l = this.leden.get(huis); return l?.length ? this.stam[l[0]] : huis; }
   weg(i: number) { if (!this.huis[i]) return; this.ontsla(i); const l = this.leden.get(this.huis[i]); if (l) { const k = l.indexOf(i); if (k >= 0) l.splice(k, 1); } this.huis[i] = this.les[i] = 0; this.vrij.push(i); this.n--; }
   verhuis(i: number, huis: number) { const l = this.leden.get(this.huis[i]); if (l) { const k = l.indexOf(i); if (k >= 0) l.splice(k, 1); } this.huis[i] = huis; let m = this.leden.get(huis); if (!m) this.leden.set(huis, m = []); m.push(i); }
   neemAan(i: number, werk: number) { this.ontsla(i); this.werk[i] = werk; let p = this.ploeg.get(werk); if (!p) this.ploeg.set(werk, p = []); p.push(i); }

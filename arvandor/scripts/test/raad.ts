@@ -9,7 +9,7 @@ import { MAAND } from '../../src/simulatie/wereld';
 const deel = process.argv[2] ?? 'plan', zaad = +(process.argv[3] ?? 7); let fout = 0; const ok = (n: string, v: boolean, x: unknown = '') => { if (!v) fout++; console.log(v ? '  goed ' : '  MIS  ', n, x); };
 const nieuw = (soort: 'stad' | 'dorp' = 'stad', fel = 1) => { const s = Spel.nieuw(soort, zaad); s.r.raad.tegenstand = fel; while (s.r.v.bouwVerder(0, 0)); return s; };
 /** Alleen het rijk laten lopen: de stad staat stil, dat is een stuk sneller. */
-const loop = (s: Spel, m: number, elke?: () => void) => { for (let i = 0; i < m * MAAND; i++) { s.w.tel++; s.r.stap(); while (s.r.o.strijden.length) s.r.o.maarschalk(s.r.o.strijden[0]); if (i % MAAND === 0) elke?.(); } };
+const loop = (s: Spel, m: number, elke?: () => void) => { for (let i = 0; i < m * MAAND; i++) { s.w.tel++; s.r.stap(); while (s.r.o.teBeslissen.length) s.r.o.laatVechten(s.r.o.teBeslissen[0]); if (i % MAAND === 0) elke?.(); } };
 
 if (deel === 'plan') {
   const s = nieuw('stad', 1), { w, r } = s, volgorde: string[] = []; let stap = 0, eisen = 0, zonder = 0; const was = new Map<number, number>(); r.raad.verklaartOns = (f => function (this: typeof r.raad, h) { if ((was.get(h.id) ?? 0) < 2 && h.leen === undefined) zonder++; f.call(this, h); })(r.raad.verklaartOns); let sprong = 0, legers = 0;

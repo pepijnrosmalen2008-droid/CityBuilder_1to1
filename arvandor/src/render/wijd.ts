@@ -113,7 +113,7 @@ export class Wijd {
   private stand(w: Wereld) { return `${w.versie}|${w.muurVersie}|${w.net.versie}`; }
   /** Stadjes groeien door: wat er veranderde wordt bijgewerkt, het dichtstbijzijnde eerst en nooit alles tegelijk. */
   private groei(x: number, z: number) {
-    let b: Plaats | null = null, bs = 1e9; for (const p of this.plaatsen.values()) { const nieuw = p.v !== this.stand(p.w), d = Math.hypot(p.x - x, p.z - z), s = d + (nieuw ? 0 : 1e5) + (p.beurt ?? 0); if (!nieuw && (d > 1500 || !p.stad.bouwers.length)) continue; if (s < bs) { bs = s; b = p; } } if (!b) return; for (const p of this.plaatsen.values()) p.beurt = p === b ? 6000 : (p.beurt ?? 0) * .7;
+    let b: Plaats | null = null, bs = 1e9; for (const p of this.plaatsen.values()) { const nieuw = p.v !== this.stand(p.w) || p.stad.kapot, d = Math.hypot(p.x - x, p.z - z), s = d + (nieuw ? 0 : 1e5) + (p.beurt ?? 0); if (!nieuw && (d > 1500 || !p.stad.bouwers.length)) continue; if (s < bs) { bs = s; b = p; } } if (!b) return; for (const p of this.plaatsen.values()) p.beurt = p === b ? 6000 : (p.beurt ?? 0) * .7;
     if (b.v !== this.stand(b.w)) { b.v = this.stand(b.w); this.k.scene.remove(b.huizen); b.huizen.geometry.dispose(); const aan = b.huizen.visible; b.huizen = this.blokjes(b.w); b.huizen.visible = aan; b.dek.werkBij(); this.versie++; } if (b.stad.werkBij()) this.versie++;
   }
   /** De wegen tussen de steden, met een brug waar ze water kruisen. */

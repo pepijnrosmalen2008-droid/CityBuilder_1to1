@@ -55,7 +55,7 @@ export class Vlakken {
   eind() { this.g.instanceCount = this.n; this.b.clearUpdateRanges(); this.b.addUpdateRange(0, this.n * 8); this.b.needsUpdate = true; }
 }
 /** Rondlopend vat met deeltjes; de videokaart rekent hun baan uit. */
-class Deeltjes {
+export class Deeltjes {
   private geo = new THREE.InstancedBufferGeometry(); private buf: THREE.InstancedInterleavedBuffer; private d: Float32Array; private i = 0; private van = 1e9; private tot = 0; klok = 0; readonly uKlok = { value: new THREE.Vector4() }; readonly mesh: THREE.Mesh;
   constructor(B: Beeld, readonly n: number) {
     this.d = new Float32Array(n * 16); for (let i = 0; i < n; i++) { this.d[i * 16 + 3] = -1e4; this.d[i * 16 + 7] = 1; } const g = this.geo; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.buf = new THREE.InstancedInterleavedBuffer(this.d, 16); this.buf.setUsage(THREE.DynamicDrawUsage); ['aP', 'aV', 'aK', 'aS'].forEach((k, j) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.buf, 4, j * 4))); g.instanceCount = n;

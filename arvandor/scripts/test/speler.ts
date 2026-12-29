@@ -17,7 +17,7 @@ export class Speler {
   aantal(t: GebouwType) { let n = 0; for (const g of this.w.gebouwen.values()) if (g.type === t) n++; return n; }
   private zeg(t: string) { this.log.push(`${this.w.jaar}-${this.w.maand + 1} ${t}`); }
 
-  private ver() { return 520 + this.w.stat.bewoners * .09; }
+  private ver() { return 520 + this.w.haarden * .09; }
 
   // ─── Straten en kavels ───
   private vrij(z: 'wonen' | 'ambacht') { let n = 0; for (const k of this.w.kavels.alle.values()) if (k.zone === z && !k.gebouw) n++; return n; }
@@ -48,7 +48,7 @@ export class Speler {
 
   // ─── Elke halve maand ───
   beurt() {
-    const { w, r } = this, s = w.stat, V = w.voorraad, B = s.bewoners, dek = (d: Dekking) => s.dekking[d] ?? 0; const u = r.uitgaven?.bind(r); void u;
+    const { w, r } = this, s = w.stat, V = w.voorraad, B = w.haarden, dek = (d: Dekking) => s.dekking[d] ?? 0; const u = r.uitgaven?.bind(r); void u;
     if (r.keuze) { const K = r.keuze.g.keuzes; for (let i = 0; i < K.length; i++) if (!K[i].kan?.(w, r)) { r.kies(i); break; } r.keuze = null; }
     const o = r.koers.open(); if (o) { const K = wegenVan(o), k = K[Math.floor(this.rng.next() * K.length)]; r.koers.kies(k); this.zeg(`kiest ${k}`); } for (const k of r.koers.van(0)) if (!r.koers.magDaad(k) && w.goud > 2600) r.koers.daad(k); const vrij = r.vorsten().find(h => !h.huwelijk && h.relatie > 30 && r.d.paar(h.id)); if (vrij && w.goud > 1400) r.actie(vrij, 'huwelijk');
     // Onderzoek en tijdperk.
@@ -68,5 +68,5 @@ export class Speler {
     if (w.goud > 900) { const k = w.breidBurchtUit(); if (k.ok) this.zeg('burcht uitgebreid'); } const wil2 = B * this.leger; if (B > 380 && r.w.soldaten + r.l.inOpleiding() < wil2 && w.goud > 250) { const e = (['ridder', 'zwaard', 'boog', 'speer'] as const).find((q, i) => (i > 2 || this.rng.next() < .4) && !r.l.werf(q, q === 'ridder' ? 3 : 8)); if (e) this.zeg(`leidt ${e} op`); }
   }
   /** Speelt een aantal maanden, met elke halve maand een beurt. */
-  speel(maanden: number) { for (let i = 0; i < maanden * 300; i++) { this.w.stap(); this.r.stap(); while (this.r.o.strijden.length) this.r.o.maarschalk(this.r.o.strijden[0]); if (i % 150 === 75) this.beurt(); } }
+  speel(maanden: number) { for (let i = 0; i < maanden * 300; i++) { this.w.stap(); this.r.stap(); while (this.r.o.teBeslissen.length) this.r.o.laatVechten(this.r.o.teBeslissen[0]); if (i % 150 === 75) this.beurt(); } }
 }

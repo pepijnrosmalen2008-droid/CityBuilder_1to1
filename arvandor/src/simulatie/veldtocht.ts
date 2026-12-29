@@ -46,7 +46,7 @@ export class Veldtocht {
   /** Zet het stadje neer zoals het er nu bij staat, of loopt achter wat er sindsdien gebouwd is. */
   private bouw(q: Zetel): Stadje {
     const P = this.r.prov[q.prov], rij = (P.bouw ?? '') + (P.werk?.s ?? ''); let s = this.stadjes.get(q.prov); if (!s || !rij.startsWith(s.gedaan)) { s = new Stadje(this.C, q, this.r.b.groot.has(q.prov), P.goed, b => this.vreemd(b)); s.w.naam = P.naam; this.stadjes.set(q.prov, s); this.versie++; }
-    for (let i = s.gedaan.length; i < rij.length; i++) s.stap(rij[i], i === (P.bouw ?? '').length ? P.werk!.t / P.werk!.duur : 1); s.vorder(P.werk ? P.werk.t / P.werk.duur : 1); return s;
+    for (let i = s.gedaan.length; i < rij.length; i++) s.stap(rij[i], i === (P.bouw ?? '').length ? P.werk!.t / P.werk!.duur : 1); s.vorder(P.werk ? P.werk.t / P.werk.duur : 1); this.r.bl?.toepas(P); return s;
   }
   /** Staat er op deze plek iets van de speler? Dan bouwt het stadje eromheen. */
   private vreemd(b: Blok) { const w = this.r.w, r = Math.hypot(b.b, b.d) / 2; if (Math.max(Math.abs(b.x), Math.abs(b.z)) + r < HALF && this.C.provincie(b.x, b.z) !== this.C.thuis) return null; return w.botst(b) || !w.kavels.wegVrij(b) || w.muurRaakt(b, 1.6) || w.akkerRaakt(b) ? 'Hier heeft de kroon al gebouwd' : null; }

@@ -22,9 +22,9 @@ export class StadCamera {
   rechtsVrij = false;
   private vingers = new Map<number, { x: number; y: number }>();
   /** Bovenkant van wat hier staat (gebouw, muur), met een helling eromheen. De camera komt daar nooit onder: gebouwen zijn massief. */
-  hinder: (x: number, z: number, /** Alleen het gebouw zelf, zonder helling. */ echt?: boolean) => number = () => -1e3; private op = 0; private til = 0; private voet = 0; /** Volgt een bewegend doel. */ volg: (() => { x: number; z: number } | null) | null = null; private vlucht: { x: number; z: number; a: number; t: number; x0: number; z0: number; a0: number } | null = null;
+  hinder: (x: number, z: number, /** Alleen het gebouw zelf, zonder helling. */ echt?: boolean) => number = () => -1e3; private op = 0; private til = 0; private voet = 0; /** Volgt een bewegend doel. */ volg: (() => { x: number; z: number } | null) | null = null; private vlucht: { x: number; z: number; a: number; t: number; x0: number; z0: number; a0: number; y0: number; dy: number } | null = null;
   /** Vliegt in ruim een seconde naar een plek. */
-  naar(x: number, z: number, afstand = Math.min(this.afstand, 260)) { this.volg = null; this.vlucht = { x, z, a: afstand, t: 0, x0: this.doel.x, z0: this.doel.z, a0: this.afstand }; }
+  naar(x: number, z: number, afstand = Math.min(this.afstand, 260), /** Kijkrichting aan het eind; zonder blijft hij gelijk. */ yaw = this.yaw) { this.volg = null; const d = (yaw - this.yaw) % (Math.PI * 2); this.vlucht = { x, z, a: afstand, t: 0, x0: this.doel.x, z0: this.doel.z, a0: this.afstand, y0: this.yaw, dy: d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d }; }
   get stand() { return { x: this.doel.x, z: this.doel.z, afstand: this.afstand, yaw: this.yaw, pitch: this.pitch }; }
   /** Aantal vingers op het scherm (voor het gereedschap). */
   get aantalVingers() { return this.vingers.size; }
@@ -166,7 +166,7 @@ export class StadCamera {
     if (k.has('r')) this.pitch = Math.min(THREE.MathUtils.degToRad(88), this.pitch + dt * 0.8);
     if (k.has('f')) this.pitch = Math.max(THREE.MathUtils.degToRad(10), this.pitch - dt * 0.8);
     if (v.lengthSq() > 0 || this.sleep || this.vingers.size) { this.vlucht = null; if (v.lengthSq() > 0) this.volg = null; }
-    if (this.vlucht) { const q = this.vlucht; q.t = Math.min(1, q.t + dt / 1.3); const e = q.t * q.t * (3 - 2 * q.t); this.doel.x = q.x0 + (q.x - q.x0) * e; this.doel.z = q.z0 + (q.z - q.z0) * e; this.doelAfstand = this.afstand = q.a0 + (q.a - q.a0) * e; if (q.t >= 1) this.vlucht = null; }
+    if (this.vlucht) { const q = this.vlucht; q.t = Math.min(1, q.t + dt / 1.3); const e = q.t * q.t * (3 - 2 * q.t); this.doel.x = q.x0 + (q.x - q.x0) * e; this.doel.z = q.z0 + (q.z - q.z0) * e; if (q.dy) this.yaw = q.y0 + q.dy * e; this.doelAfstand = this.afstand = q.a0 + (q.a - q.a0) * e; if (q.t >= 1) this.vlucht = null; }
     if (this.volg) { const p = this.volg(); if (p) { this.doel.x += (p.x - this.doel.x) * Math.min(1, dt * 4); this.doel.z += (p.z - this.doel.z) * Math.min(1, dt * 4); } else this.volg = null; }
     this.binnenGrens(); if (this.afstand > 1500) { const min = THREE.MathUtils.degToRad(10 + 46 * Math.min(1, (this.afstand - 1500) / 4200)); if (this.pitch < min) this.pitch += (min - this.pitch) * Math.min(1, dt * 5); }
     this.doel.y += (Math.max(0, this.t.hoogte(this.doel.x, this.doel.z)) - this.doel.y) * Math.min(1, dt * 6);

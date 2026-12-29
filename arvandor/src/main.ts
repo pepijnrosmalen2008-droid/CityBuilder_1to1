@@ -16,6 +16,7 @@ import { SlagBeeld } from './render/slagbeeld';
 import { SlagSpel } from './slagspel';
 import { SlagPlan, maakSlag, proefLeger } from './simulatie/slag/opzet';
 import type { Strijd } from './simulatie/oorlog';
+import type { Muurdeel } from './simulatie/slag/terrein';
 import type { SlagSoort, Uitslag } from './simulatie/slag/slag';
 import { HUIZEN } from './simulatie/rijk';
 
@@ -45,7 +46,7 @@ function regel(ms: number) {
 }
 
 function zetSpel(s: Spel, c?: Bewaard['camera']) {
-  ui?.weg(); ui = null; tools?.ruimOp(); spel = s; B.begin(s.w, s.r.v); void B.metLegers(s.r.v).catch(e => console.warn('Legers niet geladen', e)); B.altijdMiddag = I.middag; if (cam) cam.t = s.w.kaart; else cam = new StadCamera(B.k.cam, doek, s.w.kaart); cam.volg = null; tools = new Gereedschap(s, B, cam, doek); if (c) cam.zet(c.x, c.z, c.afstand, c.yaw * 57.2958, c.pitch * 57.2958); else { const b = [...s.w.gebouwen.values()].find(g => g.type === 'kasteel') ?? s.begin; if (s.showcase) cam.zet(b.x * .55 - 60, b.z * .55 + 10, 560, 60, 18); else cam.zet(s.begin.x - 40, s.begin.z - 30, 290, 62, 16.5); /* met de riviermonding en de zee in beeld */ }
+  ui?.weg(); ui = null; tools?.ruimOp(); spel = s; B.begin(s.w, s.r.v); void B.metLegers(s.r.v).then(l => { if (l) l.beleg.klank = (n, v) => { if (v > .05 && !menu) G.strijd(`s-${n}`, Math.min(1, v)); }; }).catch(e => console.warn('Legers niet geladen', e)); B.altijdMiddag = I.middag; if (cam) cam.t = s.w.kaart; else cam = new StadCamera(B.k.cam, doek, s.w.kaart); cam.volg = null; tools = new Gereedschap(s, B, cam, doek); if (c) cam.zet(c.x, c.z, c.afstand, c.yaw * 57.2958, c.pitch * 57.2958); else { const b = [...s.w.gebouwen.values()].find(g => g.type === 'kasteel') ?? s.begin; if (s.showcase) cam.zet(b.x * .55 - 60, b.z * .55 + 10, 560, 60, 18); else cam.zet(s.begin.x - 40, s.begin.z - 30, 290, 62, 16.5); /* met de riviermonding en de zee in beeld */ }
 }
 function speel() { menu = false; $('#begin')?.classList.add('uit'); setTimeout(() => $('#begin')?.remove(), 500); ui = new UI(spel, tools, cam, foto, { bewaar, menu: () => { void bewaar('auto').catch(() => {}).then(() => { ui?.weg(); ui = null; tools.kies({ soort: 'kies' }); toonMenu(); }); }, instelling, geluid: n => G.strijd(n), slag: s => void rijksSlag(s), stand: () => ({ kwaliteit: I.kwaliteit, middag: I.middag, geluid: I.geluid, fps: 1000 / F.ms, schaal: B.schaal, opdrachten: B.stats.opdrachten, driehoeken: B.stats.driehoeken, telMs: spel.telMs }) }, B); ui.straat = l => B.straat.beschrijf(l); ui.kamp = () => { const l = spel.r.o.legers.find(q => q.beleg && q.huis && q.prov === spel.r.thuis.id); return l ? spel.r.v.plek(l) : null; }; spel.pauze = false; cam.eenVingerPannen(); (window as unknown as Record<string, unknown>).A = { B, spel, cam, ui, tools }; if (zuinig && B.q.tex === 'hoog') ui.toast('info', 'oog', 'Lichte start', 'Vorige keer viel het spel weg bij het laden. De scherpste texturen blijven nu uit; ververs de pagina om ze weer te laden.'); }
 async function bewaar(p: Plek) { if (bezig) return; bezig = true; try { await spel.bewaar(p, cam.stand); laatsteBewaring = performance.now(); } finally { bezig = false; } }
@@ -58,14 +59,14 @@ let slag: SlagSpel | null = null; const FIG = { laag: 130, midden: 220, hoog: 34
 /** Verlaat stad of menu, speelt één slag en geeft de uitslag door. */
 async function vecht(plan: SlagPlan, titel: string, klaar: (u: Uitslag) => void, legers: number[] = []) {
   const hier = !!plan.toneel || !!plan.stad; /* in de wereld zelf: de stad, de zee en het land blijven gewoon staan */ if (!hier || !B.legers) await wacht('De legers trekken op'); const bieb = await B.laadOorlog(); ui?.weg(); ui = null; tools?.ruimOp(); plan.figMax = FIG[stand]; const s = maakSlag(plan); if (hier) { for (const i of legers) B.legers?.weg.add(i); if (s.w === B.wereld) { B.stad.beleg = s.t.muren.length > 0; B.leven.binnen = true; } else { B.wijd?.werkBij(s.t.mid.x, s.t.mid.z); B.wijd?.belegerd(s.w, true); } if (spel.w.uur < 6.5 || spel.w.uur > 19.5) B.altijdMiddag = true; } else { s.w.tel = spel.w.tel; s.w.uur = 15; B.begin(s.w); B.stad.beleg = true; cam.t = s.w.kaart; } const b = new SlagBeeld(B, s, bieb); menu = false; $('#begin')?.remove();
-  slag = new SlagSpel(B, cam, doek, s, b, { titel, geluid: (n, v) => G.strijd(n, v), klaar: u => { ruimSlag(); klaar(u); } }); slagBeeld = b; (window as unknown as Record<string, unknown>).A = { B, spel, cam, slag, s, beeld: b, tools }; cam.stap(.016); B.teken(B.wereld, .016, cam.doel, cam.afstand); $('#laden').classList.add('uit');
+  slag = new SlagSpel(B, cam, doek, s, b, { titel, geluid: (n, v) => G.strijd(n, v), klaar: u => { muren = [...b.s.t.muren]; ruimSlag(); klaar(u); } }); slagBeeld = b; (window as unknown as Record<string, unknown>).A = { B, spel, cam, slag, s, beeld: b, tools }; cam.stap(.016); B.teken(B.wereld, .016, cam.doel, cam.afstand); $('#laden').classList.add('uit');
 }
-let slagBeeld: SlagBeeld | null = null;
+let slagBeeld: SlagBeeld | null = null, /** De muur zoals hij er na de laatste slag bij stond. */ muren: Muurdeel[] = [];
 function ruimSlag() { slag?.weg(); slag = null; slagBeeld?.weg(); slagBeeld = null; B.legers?.weg.clear(); B.leven.binnen = false; B.altijdMiddag = I.middag; }
 /** Een slag uit het rijk zelf leiden: eerst bewaren, dan vechten op de plek zelf, en daarna gaat het spel daar gewoon verder. */
 async function rijksSlag(s: Strijd) {
   const o = spel.r.o, verder = () => { tools = new Gereedschap(spel, B, cam, doek); speel(); }; try {
-    await bewaar('auto').catch(() => {}); await vecht(o.plan(s, FIG[stand]), o.titel(s), u => { const n = spel.w.meldingen[spel.w.meldingen.length - 1]?.id ?? 0; o.zelfGeleid(s, u.winnaar, u.begin, u.rest); verder(); for (const m of spel.w.meldingen.filter(m => m.id > n).slice(-2)) ui?.toast(m.toon, m.icoon, m.kop, m.tekst); void bewaar('auto').catch(() => {}); }, [...s.a.legers, ...s.v.legers]);
+    await bewaar('auto').catch(() => {}); await vecht(o.plan(s, FIG[stand]), o.titel(s), u => { const n = spel.w.meldingen[spel.w.meldingen.length - 1]?.id ?? 0; if (o.inStad(s)) spel.r.bl.schade(spel.r.prov[s.prov], muren); o.zelfGeleid(s, u.winnaar, u.begin, u.rest); verder(); for (const m of spel.w.meldingen.filter(m => m.id > n).slice(-2)) ui?.toast(m.toon, m.icoon, m.kop, m.tekst); void bewaar('auto').catch(() => {}); }, [...s.a.legers, ...s.v.legers]);
   } catch (e) { console.error(e); ruimSlag(); tools?.ruimOp(); o.maarschalk(s); verder(); $('#laden').classList.add('uit'); ui?.toast('let', 'nee', 'De slag kon niet worden geladen', 'De maarschalk heeft het bevel overgenomen.'); }
 }
 interface Los { soort: SlagSoort; kant: 'aanval' | 'verdedig'; groot: 'klein' | 'middel' | 'groot'; tijdperk: 0 | 1 | 2; vijand: number }
@@ -101,7 +102,7 @@ function lus(nu: number) {
   if (menu) { cam.yaw += dt * .018; w.dagklok(dt * .5); } else if (ui?.dicht !== false) spel.stap(dt, stand === 'laag' ? 6 : 8);
   const loopt = menu || !spel.pauze; B.straat.beleg = spel.r.beleg; B.stad.beleg = !!spel.r.beleg; if (loopt) B.straat.stap(dt * (menu ? 1 : Math.min(2, spel.snelheid)), cam.doel, Math.min(420, Math.max(70, cam.afstand * 1.1)), 1);
   cam.stap(dt); if (!menu) tools.stap(); if (!(window as { STIL?: boolean }).STIL) B.teken(w, loopt ? dt : 0, cam.doel, cam.afstand); if (!menu) { foto.stap(); ui?.stap(dt, tijd); } G.stap(dt, cam.afstand, I.middag ? 1 : DRUKTE(w.uur), I.middag ? 0 : B.k.nacht);
-  for (const g of w.gebeurtenissen) if (g.soort === 'maand') maandBewaren = true; w.gebeurtenissen.length = 0; if (maandBewaren && !menu && performance.now() - laatsteBewaring > 60000 && !cam.aantalVingers) { maandBewaren = false; void bewaar('auto').catch(() => { laatsteBewaring = performance.now(); }); } regel(ms);
+  for (const g of w.gebeurtenissen) { if (g.soort === 'maand') maandBewaren = true; else if (g.soort === 'bres' && !menu) B.legers?.beleg.val(g.x!, g.z!); else if (g.soort === 'storm' && !menu && Math.hypot(g.x! - cam.doel.x, g.z! - cam.doel.z) < 700) G.strijd('s-hoorn', .7); } w.gebeurtenissen.length = 0; if (maandBewaren && !menu && performance.now() - laatsteBewaring > 60000 && !cam.aantalVingers) { maandBewaren = false; void bewaar('auto').catch(() => { laatsteBewaring = performance.now(); }); } regel(ms);
 }
 
 async function start() {

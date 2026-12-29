@@ -9,7 +9,7 @@ import { MAAND } from '../../src/simulatie/wereld';
 import { Speler } from './speler';
 const deel = process.argv[2] ?? 'markt', zaad = +(process.argv[3] ?? 7); let fout = 0; const ok = (n: string, v: boolean, x: unknown = '') => { if (!v) fout++; console.log(v ? '  goed ' : '  MIS  ', n, x); };
 const nieuw = (soort: 'stad' | 'dorp' = 'stad', fel = 1) => { const s = Spel.nieuw(soort, zaad); s.r.raad.tegenstand = fel; while (s.r.v.bouwVerder(0, 0)); return s; };
-const loop = (s: Spel, m: number, elke?: () => void) => { for (let i = 0; i < m * MAAND; i++) { s.w.tel++; s.r.stap(); while (s.r.o.strijden.length) s.r.o.maarschalk(s.r.o.strijden[0]); if (i % MAAND === 0) elke?.(); } };
+const loop = (s: Spel, m: number, elke?: () => void) => { for (let i = 0; i < m * MAAND; i++) { s.w.tel++; s.r.stap(); while (s.r.o.teBeslissen.length) s.r.o.laatVechten(s.r.o.teBeslissen[0]); if (i % MAAND === 0) elke?.(); } };
 /** Alleen de familie laten ouder worden. */
 const jaren = (s: Spel, j: number, elke?: () => void) => { for (let i = 0; i < j * 12; i++) { s.w.tel += MAAND; s.r.d.maand(); elke?.(); } };
 

@@ -74,12 +74,16 @@ export const info = (t: GebouwType): TypeInfo => TYPEN[t] as TypeInfo;
 /** Gebouwen met de voorkant naar het water; de weg komt achterlangs. */
 export const opKade = (t: GebouwType) => t === 'haven' || t === 'scheepswerf';
 
+/** Een huis telt meer gezinnen onder één dak. Werk, voorzieningen en verbruik zijn per haardstede van drie mensen
+ *  opgegeven, zoals schatmeesters vroeger telden; hier komt dat om te rekenen naar hoofden. */
+export const DICHT = 3;
+for (const t of Object.values(TYPEN) as TypeInfo[]) { if (t.werk) t.werk *= DICHT; if (t.dekt) t.dekt.cap *= DICHT; }
 /** Standen van het woonhuis. */
 export const STANDEN = [
-  { naam: 'Hut', bewoners: 7, belasting: .2, modellen: ['h1a', 'h1b', 'h1c', 'h1d'], eist: [] as Dekking[] },
-  { naam: 'Ambachtshuis', bewoners: 13, belasting: .34, modellen: ['h2a', 'h2b', 'h2c', 'h2d', 'h2e'], eist: ['water', 'markt'] as Dekking[] },
-  { naam: 'Burgerhuis', bewoners: 20, belasting: .52, modellen: ['h3a', 'h3b', 'h3c', 'h3d'], eist: ['water', 'markt', 'geloof', 'vermaak'] as Dekking[] },
-  { naam: 'Patriciërshuis', bewoners: 16, belasting: 1.15, modellen: ['h4a', 'h4b'], eist: ['water', 'markt', 'geloof', 'vermaak', 'zorg', 'onderwijs', 'veiligheid'] as Dekking[] },
+  { naam: 'Hut', bewoners: 21, belasting: .2, modellen: ['h1a', 'h1b', 'h1c', 'h1d'], eist: [] as Dekking[] },
+  { naam: 'Ambachtshuis', bewoners: 39, belasting: .34, modellen: ['h2a', 'h2b', 'h2c', 'h2d', 'h2e'], eist: ['water', 'markt'] as Dekking[] },
+  { naam: 'Burgerhuis', bewoners: 60, belasting: .52, modellen: ['h3a', 'h3b', 'h3c', 'h3d'], eist: ['water', 'markt', 'geloof', 'vermaak'] as Dekking[] },
+  { naam: 'Patriciërshuis', bewoners: 48, belasting: 1.15, modellen: ['h4a', 'h4b'], eist: ['water', 'markt', 'geloof', 'vermaak', 'zorg', 'onderwijs', 'veiligheid'] as Dekking[] },
 ];
 export type Bestemming = 'vrij' | 'wonen' | 'ambacht';
 export const AMBACHTEN: GebouwType[] = ['bakkerij', 'smidse', 'weverij', 'brouwerij', 'timmerwerf'];
@@ -91,7 +95,7 @@ export interface Gebouw {
   id: number; type: GebouwType; x: number; z: number; y: number; rot: number; model: string; schuur: string | null;
   stand: number; staat: Staat; voortgang: number; kavel: number; knoop: number; /** Ligt aan een rijksweg of een straat van een stadje. */ langs?: boolean; jaar: number;
   bewoners: number; werkers: number; /** 0-1: hoe goed draait het (werkers, aanvoer, ligging). */ rendement: number;
-  waarde: number; tevreden: number; conditie: number; vuur: number; dek: number; /** Bitmasker van dekkingen. */
+  waarde: number; tevreden: number; conditie: number; vuur: number; /** Wat een belegeraar er al van gesloopt heeft, 0 tot 1. */ schade?: number; dek: number; /** Bitmasker van dekkingen. */
   plek: number; aanvoer: number; akkers: { x: number; z: number; rot: number; b: number; d: number; gewas: number }[] | null; leegMnd: number;
   /** Alleen bij een woonhuis. */ beurs?: Beurs; /** Zieken onder de bewoners of onder de werkers. */ ziek?: number;
   /** Verzamelpunt voor wie hier wordt opgeleid: een plek in de wereld of het nummer van een leger. */ punt?: [number, number] | number; /** De groep die daar als laatste heen ging. */ groep?: number; /** Leidt deze soort op zolang er geld en plaats is. */ door?: Eenheid; /** Wie krijgt het eerst werkvolk: 1 eerst, -1 laatst. */ voorrang?: 1 | -1;

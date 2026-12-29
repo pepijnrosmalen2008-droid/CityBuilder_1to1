@@ -1,4 +1,4 @@
-import { DEKKINGEN, DEK_LIJST, Beurs, Gebouw, GebouwType, STANDEN, heeftDek, info } from '../core/gebouwen';
+import { DEKKINGEN, DEK_LIJST, DICHT, Beurs, Gebouw, GebouwType, STANDEN, heeftDek, info } from '../core/gebouwen';
 import { clamp, lerp } from '../core/math';
 import { achternaam, voornaam } from '../core/namen';
 import { hash01 } from '../core/rng';
@@ -7,12 +7,12 @@ import type { Wereld } from './wereld';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // HUISHOUDEN: werk, loon, ziekte, huur en humeur hangen aan elkaar
-// Elk huis is één gezin met een eigen beurs. Werk levert loon op, ziekte kost werk en loon, en van het loon
+// Onder één dak wonen een paar gezinnen die samen één beurs hebben. Werk levert loon op, ziekte kost werk en loon, en van het loon
 // gaan eten, brandhout, belasting en huur af. Wie tekortkomt teert in, krijgt achterstand en raakt op het laatst
 // zijn huis kwijt. Dat alles stuurt het humeur en de gezondheid, en die sturen weer het werk.
-// Bedragen op dit niveau zijn penningen: honderd penning is één goud. De kroon krijgt wat er echt betaald is.
+// Bedragen op dit niveau zijn penningen: driehonderd penning is één goud. De kroon krijgt wat er echt betaald is.
 // ════════════════════════════════════════════════════════════════════════════════════
-export const PENNING = 100;
+export const PENNING = 100 * DICHT;
 /** Loon per maand voor een geoefende volwassene. Wie thuis een ambacht heeft verdient naar de stand van het huis. */
 const LOON: Partial<Record<GebouwType, number>> = { boerderij: 68, schaapskooi: 64, visserij: 76, molen: 92, graanschuur: 70, houthakker: 74, steengroeve: 88, ijzermijn: 104, pakhuis: 78, haven: 98, bakkerij: 90, brouwerij: 90, weverij: 88, smidse: 108, timmerwerf: 102, markt: 112, herberg: 84, kapel: 86, kerk: 98, kathedraal: 124, school: 122, hospitaal: 112, raadhuis: 152, universiteit: 178, kasteel: 116, wachttoren: 80, kazerne: 94, schietbaan: 90, stal: 84, werkplaats: 104, scheepswerf: 108 };
 const THUISLOON = [61, 82, 111, 184];
@@ -31,7 +31,7 @@ export const KWALEN = [
 export const KOORTS = 1, BUIKLOOP = 2, LONGEN = 3, GEWOND = 4, PEST = 5, HONGER = 6;
 
 /** Huur per huis en belasting per hoofd, per stand. */
-const HUUR = [28, 70, 116, 190], TIENDE = [5.6, 6.2, 7.2, 12.5];
+const HUUR = [28, 70, 116, 190].map(n => n * DICHT), TIENDE = [5.6, 6.2, 7.2, 12.5];
 /** Kleren, kaarsen, meubels: wat een gezin van deze stand per hoofd uitgeeft. */
 const SPULLEN = [2, 5.5, 10, 25]; const ETEN = 12, THUIS = 9;
 /** Losse klussen van wie geen werk heeft, per seizoen: in de oogsttijd is er het meest te doen. */
@@ -63,7 +63,8 @@ export class Huishouden {
   /** Wat deze inwoner bij dat bedrijf per maand zou verdienen, in penningen. */
   loonBij(i: number, o: Gebouw): number {
     const B = this.w.burgers, thuis = o.type === 'huis', basis = thuis ? THUISLOON[o.stand] * (B.huis[i] === o.id ? 1 : .8) : (LOON[o.type] ?? 80) * (1 + (GELEERD[o.type] ?? .1) * (B.geleerd[i] / 100 - .3)), j = B.jaren(i);
-    return basis * (j < 18 ? .55 : j < 24 ? .85 : j > 58 ? .9 : 1.06) * (thuis ? 1 : .62 + .4 * clamp(o.rendement, 0, 1)) * this.w.beleid.dagen * (this.w.technieken.has('gilden') ? 1.04 : 1);
+    /* In het ene huis wonen meesters met een vaste plek, in het andere losse knechten. */ const plek = thuis ? 1 : .76 + .48 * hash01(B.huis[i], 79);
+    return basis * plek * (j < 18 ? .55 : j < 24 ? .85 : j > 58 ? .9 : 1.06) * (thuis ? 1 : .62 + .4 * clamp(o.rendement, 0, 1)) * this.w.beleid.dagen * (this.w.technieken.has('gilden') ? 1.04 : 1);
   }
   loon(i: number) { const B = this.w.burgers, o = B.werk[i] ? this.w.gebouwen.get(B.werk[i]) : null; return o && !B.ziek[i] ? this.loonBij(i, o) : 0; }
   /** Uit de gildebus: wie ziek ligt krijgt half loon door. */
@@ -89,7 +90,7 @@ export class Huishouden {
   maand(g: Gebouw) {
     const w = this.w, B = w.burgers, L = B.leden.get(g.id), n = L?.length ?? 0, C = this.nu; if (!n) { if (g.beurs && !g.beurs.eigen) g.beurs = undefined; else if (g.beurs) g.beurs.achter = 0; return; }
     const q = this.beurs(g), b = this.begroting(g), hulp = w.beleid.hulp, vast = b.belasting + b.huur; let pot = q.kas + b.inn, tekort = Math.max(0, b.nodig - pot); pot = Math.max(0, pot - b.nodig);
-    const aalmoes = (p: number) => { w.betaal('Armenzorg', p * 1.2 / PENNING); C.hulp += p; }; let geholpen = false; if (hulp > 0 && (tekort > .5 || q.klas === 0 || q.achter > vast * .5)) { /* De broodtafel: wie krap zit houdt zo geld over voor de huur. */ const brood = Math.max(tekort, b.eten * .6); aalmoes(brood); pot += brood - tekort; tekort = 0; geholpen = true; } else if (tekort > 0 && heeftDek(g, 'geloof')) tekort = Math.max(0, tekort - b.nodig * .25);
+    const aalmoes = (p: number) => { w.betaal('Armenzorg', p * 1.2 / PENNING); C.hulp += p; }; let geholpen = false; if (hulp > 0 && (tekort > .5 || q.klas === 0 || q.buffer < .7 || q.achter > vast * .5)) { /* De broodtafel: wie krap zit houdt zo geld over voor de huur. */ const brood = Math.max(tekort, b.eten * .6); aalmoes(brood); pot += brood - tekort; tekort = 0; geholpen = true; } else if (tekort > 0 && heeftDek(g, 'geloof')) tekort = Math.max(0, tekort - b.nodig * .25);
     q.honger = lerp(q.honger, b.nodig ? tekort / b.nodig : 0, .6);
     const zuinig = clamp((pot - vast) / Math.max(1, b.spullen), .35, 1), spul = Math.min(pot, b.spullen * zuinig); let geld = Math.max(0, pot - spul); /* Wie weet dat zijn schuld wordt kwijtgescholden houdt eerst wat achter de hand. */ const houd = w.beleid.geduld === 0 ? Math.min(geld, b.nodig * .5) : 0; geld -= houd; const tiende = Math.min(geld, b.belasting); geld -= tiende; const huur = Math.min(geld, b.huur); geld += houd - huur; let mis = b.belasting - tiende + b.huur - huur;
     if (mis > .5 && hulp > 1) { aalmoes(mis); w.ontvang('Huur', mis / PENNING); mis = 0; geholpen = true; } if (geholpen) C.geholpen++;
@@ -98,7 +99,8 @@ export class Huishouden {
     let los = 0; if (q.achter > 0 && geld > b.nodig * .4) { los = Math.min(q.achter, (geld - b.nodig * .4) * .6); q.achter -= los; geld -= los; } if (w.beleid.geduld === 0) q.achter = Math.min(q.achter, vast * 2); w.ontvang('Huur', (huur + los) * f / PENNING);
     const doel = 3 * (b.nodig + vast), ruim = geld > doel ? (geld - doel) * (q.eigen || !g.stand ? .3 : .2) : 0; geld -= ruim; q.weelde = lerp(q.weelde, ruim / n, .35); q.kas = geld; q.buffer = geld / Math.max(1, b.nodig + vast); q.last = b.inn > 1 ? Math.min(1.5, vast / b.inn) : 1.5;
     if (!q.eigen && !q.achter && g.stand > 0) { const som = b.huur * KOOPSOM; if (geld > som + doel * .4) { q.eigen = true; q.kas -= som; w.ontvang('Huizen verkocht', som / PENNING); C.gekocht++; } } else if (q.eigen && this.mnd(g, vast) > 3) { q.eigen = false; q.kas += HUUR[g.stand] * KOOPSOM * .5; }
-    q.klas = q.achter > vast * .9 || q.honger > .12 ? 0 : q.buffer < .8 ? 1 : q.buffer < 3.5 ? 2 : 3;
+    // Onder één dak zit altijd wel een gezin dat het minder heeft: is het huis door zijn geld heen, dan is dat gezin al in nood.
+    q.klas = q.achter > vast * .75 || q.honger > .1 || (q.buffer < .1 && !geholpen) ? 0 : q.buffer < 1.2 ? 1 : q.buffer < 3.5 ? 2 : 3;
     C.gezinnen++; C.klas[q.klas]++; C.schuld += q.achter; C.last += Math.min(1, q.last); C.weelde += q.weelde * n; C.mensen += n; if (q.eigen) C.eigen++; for (const i of L!) if (B.werk[i] && !B.ziek[i]) { C.loon += this.loon(i); C.lonen++; }
     if (this.mnd(g, vast) > GRENS[w.beleid.geduld]) this.uitzetten(g);
   }
@@ -132,7 +134,7 @@ export class Huishouden {
     const w = this.w, B = w.burgers, r = w.rng, q = g.beurs, zorg = heeftDek(g, 'zorg');
     if (B.ziek[i]) { const K = KWALEN[B.kwaal[i]] ?? KWALEN[1], stap = 1 + (zorg && r.next() < .55 ? 1 : 0); if (B.ziek[i] <= stap) { B.ziek[i] = B.kwaal[i] = 0; return 0; } B.ziek[i] -= stap; return K.dood / 5 * (zorg ? .45 : 1) * (j < 5 || j > 55 ? 2 : 1) * (1.6 - B.gezond[i] / 100); }
     const water = heeftDek(g, 'water'), arm = q ? q.klas === 0 ? 1.45 : q.klas === 1 ? 1.12 : 1 : 1, vol = (g.bewoners > STANDEN[g.stand].bewoners ? 1.3 : 1), zwak = 1 + Math.max(0, 62 - B.gezond[i]) / 50, basis = .0062 * arm * vol * zwak * (j < 6 || j > 55 ? 1.35 : 1) * (1 - Math.min(.5, w.mult.gezondheid)) * (B.humeur[i] < 35 ? 1.2 : 1) * w.beleid.dagen ** 3;
-    const koorts = basis * .5 * (1 + .45 * Math.min(4, g.ziek ?? 0)), buik = basis * (water ? .12 : .62) * (w.seizoen === 2 ? 1.6 : 1), long = basis * [.95, .35, .1, .4][w.seizoen], hon = q && q.honger > .1 ? q.honger * .05 : 0, pest = w.pest * .028 * (zorg ? .7 : 1), o = B.werk[i] ? w.gebouwen.get(B.werk[i]) : null, val = o ? (GEVAAR[o.type] ?? .0015) / 5 * w.beleid.dagen ** 4 : 0;
+    const koorts = basis * .5 * (1 + .45 * Math.min(4, (g.ziek ?? 0) / DICHT)), buik = basis * (water ? .12 : .62) * (w.seizoen === 2 ? 1.6 : 1), long = basis * [.95, .35, .1, .4][w.seizoen], hon = q && q.honger > .1 ? q.honger * .05 : 0, pest = w.pest * .028 * (zorg ? .7 : 1), o = B.werk[i] ? w.gebouwen.get(B.werk[i]) : null, val = o ? (GEVAAR[o.type] ?? .0015) / 5 * w.beleid.dagen ** 4 : 0;
     let x = r.next(); const kans = [0, koorts, buik, long, val, pest, hon]; for (let k = 1; k < kans.length; k++) { if (x < kans[k]) { this.maakZiek(i, k); return 0; } x -= kans[k]; } return 0;
   }
   maakZiek(i: number, k: number) { const B = this.w.burgers, D = KWALEN[k].duur; B.kwaal[i] = k; B.ziek[i] = D[0] + Math.floor(this.w.rng.next() * (D[1] - D[0] + 1)); this.zieken[k]++; }
@@ -157,7 +159,7 @@ export class Huishouden {
     for (const d of DEK_LIJST) if (heeftDek(g, d)) bij('voorziening', DEKKINGEN[d].naam, GEWICHT[d]); else bij('voorziening', DEKKINGEN[d].mist, -GEWICHT[d] * .35 * (g.stand > 0 || d === 'water' || d === 'markt' ? 1 : .4));
     if (!q || q.honger <= .05 || s.voedselMnd <= .3) bij('eten', s.voedselMnd > 2 ? 'Volle schuren' : s.voedselMnd > .3 ? 'Genoeg te eten' : 'De schuren zijn leeg', s.voedselMnd > 2 ? 9 : s.voedselMnd > .3 ? 2 : -26); if (b.rantsoen !== 1) bij('eten', b.rantsoen > 1 ? 'Royale porties' : 'Karige porties', (b.rantsoen - 1) * 14);
     if (q) {
-      const m = q.achter > 0 ? this.mnd(g) : 0; if (m > .3) { bij('geld', R ? `${m < 1.5 ? 'Achter' : `${Math.round(m)} maanden achter`} met de huur` : '', -(3 + 2.6 * Math.min(6, m)) * (b.geduld ? 1 : .5)); if (b.geduld === 2) bij('geld', 'Bang om op straat te staan', -4); } else if (q.klas === 1) bij('geld', 'Het is krap thuis', -3); else if (q.klas === 3) bij('geld', 'Spaargeld in de kist', 4); if (q.last > .42) bij('geld', 'Huur en belasting te hoog', -Math.min(8, (q.last - .42) * 22)); if (q.eigen) bij('geld', 'Een eigen huis', 4); if (q.weelde > 1) bij('geld', 'Geld over voor bier', Math.min(4, q.weelde * .4)); if (q.honger > .05) bij('eten', 'Met honger naar bed', -Math.min(18, q.honger * 60));
+      const m = q.achter > 0 ? this.mnd(g) : 0; if (m > .3) { bij('geld', R ? `${m < 1.5 ? 'Achter' : `${Math.round(m)} maanden achter`} met de huur` : '', -(3 + 2.6 * Math.min(6, m)) * (b.geduld ? 1 : .5)); if (b.geduld === 2) bij('geld', 'Bang om op straat te staan', -4); } else if (q.klas === 1) bij('geld', 'Het is krap thuis', -3); else if (q.klas === 3) bij('geld', 'Spaargeld in de kist', 4); if (q.klas === 0 && q.buffer < .1) bij('geld', 'Het geld is op', -5); if (q.last > .42) bij('geld', 'Huur en belasting te hoog', -Math.min(8, (q.last - .42) * 22)); if (q.eigen) bij('geld', 'Een eigen huis', 4); if (q.weelde > 1) bij('geld', 'Geld over voor bier', Math.min(4, q.weelde * .4)); if (q.honger > .05) bij('eten', 'Met honger naar bed', -Math.min(18, q.honger * 60));
       if (b.hulp && q.klas < 2) bij('beleid', 'Hulp van de armenzorg', b.hulp * 2);
     }
     if (b.belasting !== 1) bij('beleid', b.belasting > 1 ? 'Hoge belasting' : 'Lage belasting', -(b.belasting - 1) * 11); if (b.huur !== 1) bij('beleid', b.huur > 1 ? 'Hoge huren' : 'Lage huren', -(b.huur - 1) * 9); if (b.dagen !== 1) bij('beleid', b.dagen > 1 ? 'Werken op heiligendagen' : 'Vrij op heiligendagen', -(b.dagen - 1) * 78); if (b.feest) bij('beleid', 'Feesten in de stad', b.feest * 6); if (w.mult.tevreden) bij('beleid', 'Ontdekkingen', w.mult.tevreden * 100);
@@ -166,7 +168,7 @@ export class Huishouden {
   private vanZelf(i: number, g: Gebouw, R?: Reden[]): number {
     const w = this.w, B = w.burgers, o = B.werk[i] ? w.gebouwen.get(B.werk[i]) : null, ziek = B.ziek[i] > 0; let h = 0; const bij = (gr: Groep, t: string, n: number) => { h += n; if (R && Math.abs(n) >= .4) R.push([gr, t, n]); };
     if (o) { const l = this.loonBij(i, o), dx = o.x - g.x, dz = o.z - g.z, d = o === g ? 0 : Math.sqrt(dx * dx + dz * dz), z = GEVAAR[o.type] ?? 0; bij('werk', 'Heeft werk', 6); bij('werk', l > 78 ? 'Goed loon' : 'Laag loon', clamp((l - 78) / 11, -4, 5)); if (z > .008) bij('werk', 'Zwaar en gevaarlijk werk', -z * 160); if (d > 520) bij('werk', 'Lange weg naar het werk', -Math.min(4, (d - 520) / 160)); } else if (B.les[i]) bij('werk', 'Leert een vak bij de kroon', 6); else if (B.kanWerken(i)) bij('werk', 'Zoekt werk', -9); else bij('huis', B.maand[i] < 168 ? 'Speelt met de buurkinderen' : 'Rust in huis', 3);
-    if (ziek) bij('gezond', KWALEN[B.kwaal[i]]?.naam ?? 'Ziek', -8 - (KWALEN[B.kwaal[i]]?.zwaar ?? 10) * .2); else if (B.gezond[i] < 45) bij('gezond', 'Voelt zich zwak', -4); const mee = Math.max(0, (g.ziek ?? 0) - (ziek ? 1 : 0)); if (mee) bij('gezond', mee > 1 ? R ? `${mee} zieken in huis` : '' : 'Een zieke in huis', -Math.min(6, mee * 2)); return h;
+    if (ziek) bij('gezond', KWALEN[B.kwaal[i]]?.naam ?? 'Ziek', -8 - (KWALEN[B.kwaal[i]]?.zwaar ?? 10) * .2); else if (B.gezond[i] < 45) bij('gezond', 'Voelt zich zwak', -4); const mee = Math.max(0, (g.ziek ?? 0) - (ziek ? 1 : 0)); if (mee) bij('gezond', mee > 1 ? R ? `${mee} zieken in huis` : '' : 'Een zieke in huis', -Math.min(6, mee * 2 / DICHT)); return h;
   }
 
   // ─── Maandwissel ───

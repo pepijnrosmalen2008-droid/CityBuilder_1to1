@@ -67,7 +67,7 @@ export class Verzameling {
   hoogteOp(x: number, z: number, echt = false): number {
     const C = Verzameling.CEL; let y = -1e3; for (let i = Math.floor(x / C) - 2; i <= Math.floor(x / C) + 2; i++) for (let j = Math.floor(z / C) - 2; j <= Math.floor(z / C) + 2; j++) { const c = this.cel.get((i + 256) * 512 + j + 256); if (!c) continue; for (let k = 0; k < c.n; k++) {
       const o = k * STAP_I, d = c.d, s = d[o + 4], dx = (x - d[o]) / s, dz = (z - d[o + 2]) / s, I = this.bieb.info[c.m[k]], r = I.r + I.h / HELLING; if (I.r < 2.4 || dx * dx + dz * dz > r * r) continue; const K = this.bieb.hoogteKaart(c.m[k]), co = Math.cos(d[o + 3]), si = Math.sin(d[o + 3]), u = (co * dx - si * dz + K.R) / K.c, w = (si * dx + co * dz + K.R) / K.c, a = Math.floor(u), b = Math.floor(w); if (a < 0 || b < 0 || a >= K.n - 1 || b >= K.n - 1) continue;
-      const f = u - a, g = w - b, q = b * K.n + a, T = K.h, h = echt ? K.echt[(b + Math.round(g)) * K.n + a + Math.round(f)] : (T[q] * (1 - f) + T[q + 1] * f) * (1 - g) + (T[q + K.n] * (1 - f) + T[q + K.n + 1] * f) * g; y = Math.max(y, d[o + 1] + Math.min(h, d[o + 7]) * s);
+      const f = u - a, g = w - b, q = b * K.n + a, T = K.h, h = echt ? K.echt[(b + Math.round(g)) * K.n + a + Math.round(f)] : (T[q] * (1 - f) + T[q + 1] * f) * (1 - g) + (T[q + K.n] * (1 - f) + T[q + K.n + 1] * f) * g; y = Math.max(y, d[o + 1] + Math.min(h, Math.abs(d[o + 7])) * s);
     } } return y;
   }
   leeg() { this.cel.clear(); this.aantal = 0; this.versie++; }
@@ -96,7 +96,9 @@ in vec4 p; in vec4 n; in vec2 u; in vec4 e; in vec4 iA; in vec4 iB; uniform mat4
 mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 #if MENS == 0 && STRIJD == 0
 /** In aanbouw: alles boven de bouwhoogte zakt naar die hoogte. Zo blijft het gebouw op elk moment dicht, met een vloer als deksel, en is de schaduw net zo hoog als het werk. */
-bool deksel(inout vec3 q) { if (q.y <= iB.w) return false; q.y = iB.w; return true; }
+/** Een negatieve hoogte is een ruïne: dan is de rand grillig, met diepe happen, in plaats van een rechte bouwlaag. */
+float rafel(vec2 p) { return .5 + .5 * sin(p.x * .41 + iB.y * 40. + 1.9 * sin(p.y * .23 + iB.y * 9.)) * sin(p.y * .47 + 1.6 * sin(p.x * .19)) + .16 * sin(p.x * 1.9 + p.y * 1.3); }
+bool deksel(inout vec3 q) { float t = iB.w < 0. ? -iB.w * mix(.5, 1.45, rafel(q.xz)) : iB.w; if (q.y <= t) return false; q.y = t; return true; }
 #endif
 #if MENS == 1
 void knik(inout vec3 q, inout vec3 nn, float y, float h) { mat2 R = mat2(cos(h), sin(h), -sin(h), cos(h)); vec2 a = R * vec2(q.y - y, q.z); q.y = a.x + y; q.z = a.y; nn.yz = R * nn.yz; }
@@ -135,6 +137,9 @@ void beweeg(inout vec3 q, inout vec3 nn, float deel, float w) {
 const BOUW_VS = PREC + UNIFORMS_GLSL + INST_VS + /* glsl */`
 const float MAAT_L[14] = float[14](${LAGEN.slice(0, 14).map(l => num(MAAT[l])).join(', ')});
 out vec3 vW; out vec3 vN; out vec2 vU; out vec3 vL; flat out vec4 vE; flat out vec4 vI; out float vAo;
+#if MENS == 0 && STRIJD == 0
+out float vRu;
+#endif
 #if MENS == 1
 flat out vec4 vK; // kleur en soort: 0 stof, 1 huid, 2 metaal, 3 haar, 4 dier
 #if STRIJD == 1
@@ -171,7 +176,7 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
   beweeg(q, nn, e.y, p.w * 4.);
   vU = u;
 #if MENS == 0 && STRIJD == 0
-  { float y0 = q.y; if (deksel(q) && e.x < ${num(LAGEN.indexOf('schors') + 1)} && abs(nn.y) < .5) vU.y += (y0 - q.y) / MAAT_L[int(e.x + .5)]; } // stenen houden hun maat
+  vRu = 0.; { float y0 = q.y; bool weg = deksel(q); if (iB.w < 0. && weg) vRu = 1.; if (weg && e.x < ${num(LAGEN.indexOf('schors') + 1)} && abs(nn.y) < .5) vU.y += (y0 - q.y) / MAAT_L[int(e.x + .5)]; } // stenen houden hun maat
 #endif
   vL = q; q *= MAATVAN; float c = cos(iA.w), s = sin(iA.w); mat3 R = mat3(c, 0., -s, 0., 1., 0., s, 0., c); vW = R * q + iA.xyz; vN = R * nn;
 #if STRIJD == 1 && MENS == 0
@@ -179,7 +184,11 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
 #endif
   vE = vec4(e.x, e.y, e.z / 255., e.w / 255.); vI = iB; vAo = n.w * .5 + .5; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const BOUW_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + /* glsl */`
-in vec3 vW; in vec3 vN; in vec2 vU; in vec3 vL; flat in vec4 vE; flat in vec4 vI; in float vAo; out vec4 uit;
+in vec3 vW; in vec3 vN; in vec2 vU; in vec3 vL; flat in vec4 vE; flat in vec4 vI; in float vAo;
+#if MENS == 0 && STRIJD == 0
+in float vRu;
+#endif
+ out vec4 uit;
 #ifdef ULTRA
 ${HEMEL_GLSL}
 /** Hoe hoog een steen of pan uitsteekt, afgelezen uit de foto: voegen zijn donker. */
@@ -206,7 +215,8 @@ void main() {
   float lg = vE.x, eigen = vE.z; vec2 U = vU; vec3 nW = vN;
 #if MENS == 0 && STRIJD == 0
   // De bouwlaag: een vloer van planken over de muren, tot het dak erop zit.
-  bool vloer = vL.y > vI.w - .004; if (vloer) { lg = ${L('plank')}; U = vL.xz / 1.7; nW = vec3(0., 1., 0.); eigen = 0.; }
+  // Bij een ruïne ligt daar los puin.
+  bool vloer = vI.w < 0. ? vRu > .97 : vL.y > vI.w - .004; if (vloer && vI.w < 0.) { lg = ${L('breuk')}; U = vL.xz / 2.6; nW = normalize(cross(dFdx(vW), dFdy(vW))); if (nW.y < 0.) nW = -nW; eigen = .3; } else if (vloer) { lg = ${L('plank')}; U = vL.xz / 1.7; nW = vec3(0., 1., 0.); eigen = 0.; }
 #endif
 #if defined(ULTRA) && MENS == 0
   float dO = distance(vW, uOog); bool steen = lg < 8.5 && lg != ${L('riet')}; vec3 re = vec3(U, .6), nR = normalize(gl_FrontFacing ? nW : -nW); vec2 gx = dFdx(U), gy = dFdy(U); if (steen && dO < 48.) { re = relief(U, lg, nR, dO); U = re.xy; }
@@ -243,7 +253,7 @@ void main() {
 #if STRIJD == 1
   float s = fract(vI.y), vlek = texture(uRuis, vL.xz / 9. + vL.y / 7.).g; alb *= mix(.84, 1.12, vlek);
 #else
-  if (vloer) { ao = .9; alb *= 1.15; } float s = vI.y, vlek = texture(uRuis, vW.xz / 37. + vW.y / 23.).g; alb *= mix(vec3(1.), palet(fract(s * 5.3)) * (.84 + .3 * fract(s * 17.7)), eigen) * mix(.84, 1.12, vlek);
+  if (vloer) { ao = .9; alb *= vI.w < 0. ? .62 : 1.15; } float s = vI.y, vlek = texture(uRuis, vW.xz / 37. + vW.y / 23.).g; alb *= mix(vec3(1.), palet(fract(s * 5.3)) * (.84 + .3 * fract(s * 17.7)), eigen) * mix(.84, 1.12, vlek);
   // Opspattend vuil onderaan, mos en strepen naar beneden.
   float muur = 1. - abs(ng.y); alb *= mix(vec3(1.), vec3(.66, .61, .53), muur * (1. - smoothstep(.0, 1.5, vL.y)) * .75); float regen = texture(uRuis, vec2(dot(vW.xz, vec2(.71, .7)) / 5., vW.y / 60.)).a; alb *= mix(1., .8, muur * smoothstep(.5, .85, regen)); if (ng.y > .3) alb = mix(alb, alb * vec3(.72, .86, .5), smoothstep(.6, .85, vlek) * .55);
 #ifdef ULTRA

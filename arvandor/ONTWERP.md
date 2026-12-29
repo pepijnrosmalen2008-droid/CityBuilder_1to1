@@ -26,7 +26,8 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 | Andere vorsten | Schatkist, bouwplannen, groeiende steden, eigen tijdperk | `simulatie/stadsbouw`, `simulatie/nederzetting` |
 | De raad | Plannen van vorsten, gezanten met eisen, onderhandelen, leenmannen, een bond, huurlingen, tegenstand | `simulatie/raad`, `simulatie/huurlingen` |
 | Levend rijk | Voorraden, karavanen, koopvaarders, belasting, onrust, opstand, proviand | `simulatie/handel`, `simulatie/staatkunde`, `simulatie/proviand` |
-| Oorlog | Opleiding, legers, vloten, belegering, blokkade, oorlogen tussen alle huizen, veldslagen | `core/eenheden`, `simulatie/oorlog`, `simulatie/slag` |
+| Beleg | Muurdelen die breken, de burcht slopen, uithongeren, moed, overgave | `simulatie/beleg` |
+| Oorlog | Opleiding, legers, vloten, blokkade, oorlogen tussen alle huizen, veldslagen | `core/eenheden`, `simulatie/oorlog`, `simulatie/slag` |
 
 **Je ziet waarom.** Tik op een huis en je ziet het huishoudboekje, de bewoners, wat hun humeur drukt en waarom het niet doorgroeit. Kaartlagen tonen bereik, grondwaarde, humeur, huur, werk en ziekte.
 
@@ -60,7 +61,7 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 
 **Op zee.** Vloten varen van zee naar zee. Een vijandelijke vloot voor je haven blokkeert de handel. Soldaten in het ruim landen op een vijandelijke kust. Branders ontbranden bij een schip en ook als ze vlakbij worden geraakt.
 
-**Belegeren.** Na twaalf dagen bouwt een leger zonder tuig zelf een stormram. Een belegerde vesting verliest garnizoen door honger. Bij een aanval op je hoofdstad vecht je in je eigen straten; soldaten achter huizen zie je als silhouet in hun huiskleur.
+**Belegeren.** Zie [Beleg](#beleg-muren-breken-of-uithongeren). Bij een aanval op je hoofdstad vecht je in je eigen straten; soldaten achter huizen zie je als silhouet in hun huiskleur.
 
 **Een getal, twee manieren.** De snelle uitslag (`berekenSlag`) en het slagveld gebruiken dezelfde eigenschappen. `node scripts/draai.mjs scripts/test/slag.ts counters` vergelijkt ze per koppel.
 
@@ -71,6 +72,22 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 - `scripts/test/bevel.ts` bewaakt de regels, `scripts/test/leger.mjs` speelt het met echte muis- en vingerbewegingen na (`npm test -- --scherm`).
 
 **Andere huizen** voeren ook onderling oorlog, sluiten vrede en varen met eigen vloten. `scripts/test/oorlog.ts <zaad> <maanden>` speelt dat zonder beeld na.
+
+## Beleg: muren breken of uithongeren
+Alles staat in `simulatie/beleg.ts` en geldt voor iedereen: voor ons, voor onze vijanden en tussen andere vorsten. Het beleg speelt in de wereld zelf; één tel is een tiende dag.
+
+**Vier stappen.** Omsingelen, een bres slaan, de straten nemen, de burcht laten vallen. Pas dan wisselt de stad van heer.
+
+1. **Muur.** Elk stuk muur, elke toren en elke poort heeft een eigen stevigheid (`Deel`). Het tuig slaat op één plek; jij kiest welke, op de kaart of door het stuk muur aan te klikken. Een stormram moet bij de muur staan, katapult, blijde en bombarde schieten er ook overheen op de burcht. Zonder tuig breekt een stenen muur niet; na twaalf dagen hebben de timmerlieden een stormram klaar.
+2. **Bres.** Eén gat haalt 62% van het voordeel van de muur weg, drie gaten 84%. Een bestorming duurt twaalf tot dertig dagen. Het gevecht schuift van de bres naar de burcht en je kunt de aftocht blazen.
+3. **Burcht.** Wie de straten verliest, trekt zich terug in de burcht (1.300, 3.200 of 5.200 punten). Hij brokkelt zichtbaar af en blijft daarna als ruïne staan tot hij herbouwd is.
+4. **Uithongeren.** Met genoeg man (150 plus 45 per vestingtrap, plus een buitenmuur) zitten alle wegen dicht. De stad eet dan haar eigen schuren leeg. Een zeehaven blijft open tot er een oorlogsvloot voor ligt. Is het eten op, dan zakt de moed elke dag, lopen soldaten over en gaat onder de 14% de poort open. Onder de 36% geeft de stad toe als je de overgave eist.
+
+**Moed** is de som van redenen, en die staan allemaal op de kaart: muren, aantallen, bressen, honger, verloren straten, hulp onderweg. Verdedigers steken 's nachts soms tuig in brand. De belegeraars eten het land kaal en moeten daarna van proviand leven.
+
+**Schade blijft.** `wereld.breuk` onthoudt wat stuk is. Het stadsbeeld, het slagveld en een zelf geleide slag lezen en schrijven dezelfde schade. Na het beleg metselen bouwlieden de muur in de maanden erna weer dicht.
+
+**Beeld** (`render/beleg.ts`, modellen in `bak/belegen.ts`): tuig dat laadt en schiet, stenen en pijlen in de lucht, schutters op de weergang, wachtposten met tenten rond een uitgehongerde stad, gevecht in de bres, rook, puin en een burcht die in rafels eindigt. Alles gaat in de tekenopdrachten van legers en muren; per stand is er een vast maximum aan mannen en stof.
 
 ## Open wereld
 Het hele land van de landkaart bestaat ook in 3D. Je zoomt van je eigen straat uit tot heel het rijk, zonder laadscherm.
@@ -111,6 +128,8 @@ Alles wat op de landkaart staat hangt economisch, politiek en militair aan elkaa
 - **Elke eenheid los.** Klik één soldaat of schip, dubbelklik voor alles van die soort in beeld, sleep een kader met shift, bewaar groepen met Ctrl en een cijfer. Rechts slepen trekt een slaglinie. Wie een eigen bevel krijgt maakt zich los van het leger; Verzamelen roept iedereen terug. Op een telefoon staan soorten als knoppen en zet je met één knop slagveldbesturing aan. Regels in `simulatie/oorlog.ts`, bewaakt door `scripts/test/los.ts`.
 
 ## Bewoners: werk, loon, huur, ziekte en humeur
+**Eén maat voor elk huis.** In een huis wonen meer gezinnen onder één dak (`DICHT` = 3 haardsteden): gemiddeld 26 tot 35 mensen. Dat geldt voor onze hoofdstad, onze andere stadjes en de steden van andere vorsten. Een vorst heeft dus precies zoveel volk als er huizen staan. Voor 10.000 inwoners zijn ongeveer 300 tot 365 huizen nodig. Werkplaatsen, voorzieningen en verbruik rekenen per haardstede, zodat een stad met minder huizen evenveel werk en voedsel nodig heeft als eerst. De plaatskaart toont huizen en mensen per huis. Zoekt meer dan een kwart van de mensen werk, dan komen er steeds minder nieuwe gezinnen; een stad groeit dus alleen door met werkplaatsen.
+
 Alles staat in `simulatie/huishouden.ts`. Elk gezin (een huis) rekent één keer per maand af; elke inwoner komt elke 60 tellen langs voor werk, ziekte en humeur.
 
 **De kring.** Werk geeft loon. Van het loon gaan eerst eten, brandhout en kruiden af, dan belasting en huur, en wat overblijft is spaargeld. Komt een gezin tekort, dan loopt de huurschuld op. Schuld en honger drukken het humeur en de gezondheid, wie zwak is wordt eerder ziek, en wie ziek is verdient niets. Een zieke ploeg levert ook minder, dus een griepgolf is te merken in de voorraad.
@@ -260,7 +279,7 @@ Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,57 milj
 - De scherpte daalt vanzelf tot 60% als beelden te lang duren en komt terug als er ruimte is. Blijft het traag, dan vervalt op Hoog eerst de hoekschaduw, dan gaat het detail omlaag en daarna de stand.
 - Bij een stilstaande camera gaan er geen lijsten naar de videokaart; schaduwkaarten worden alleen vernieuwd als het nodig is, nooit twee in één beeld.
 - Een slag op Midden toont hooguit 440 figuren en blijft onder 100 opdrachten en 0,43 miljoen driehoeken, ook in je eigen stad. De slagsimulatie kost 1 tot 3 ms per tel.
-- De open wereld blijft lichter dan de hoofdstad zelf: op Midden een leger van dichtbij 127 opdrachten en 0,22 miljoen driehoeken, het hele land in beeld 108 en 0,25 miljoen, een belegering 91 en 0,27 miljoen. Een volgroeide stad van een andere vorst (125 bouwstappen, 93 gebouwen) kost van 300 tot 400 meter 60 tot 70 opdrachten en 0,08 miljoen driehoeken.
+- De open wereld blijft lichter dan de hoofdstad zelf: op Midden een leger van dichtbij 127 opdrachten en 0,22 miljoen driehoeken, het hele land in beeld 108 en 0,25 miljoen. Een beleg door duizend man van dichtbij kost op Laag 67 opdrachten en 0,09 miljoen driehoeken, op Midden 71 en 0,17 miljoen en op Hoog 156 en 0,74 miljoen; een belegerend leger krijgt daarvoor twee keer zoveel figuren (`DRUK` in `src/render/legers.ts`). Een volgroeide stad van een andere vorst (125 bouwstappen, 93 gebouwen) kost van 300 tot 400 meter 60 tot 70 opdrachten en 0,08 miljoen driehoeken.
 - Een stad die groeit wordt hooguit één keer per zes beelden bijgewerkt en alleen als ze in de buurt is; ver weg rekent alleen de simulatie door (gemiddeld 0,03 tot 0,04 ms per tel voor het hele rijk).
 - Wagens en schepen onderweg gaan in dezelfde tekenopdrachten als het straatleven. Laag bij de grond vervallen ze voorbij 600 meter, van hoog blijven ze zichtbaar en worden ze iets groter. Hun plek bijhouden kost minder dan 0,05 ms per beeld, de handel van het hele rijk ongeveer 0,1 ms per tel.
 - De simulatie van een stad met 30.000 inwoners kost ongeveer 1 ms per tel, dus 10 ms per seconde op normale snelheid.
