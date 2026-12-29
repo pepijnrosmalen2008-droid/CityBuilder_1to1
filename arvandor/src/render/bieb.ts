@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DEEL, LAGEN, ModelInfo, Bibliotheek, STOF, ZADEL, laagNr } from './lagen';
+import { DEEL, LAGEN, MAAT, ModelInfo, Bibliotheek, STOF, ZADEL, laagNr } from './lagen';
 import { STRIJD_FS, STRIJD_KL, STRIJD_VS } from './strijd';
 import { Kern } from './kern';
 import { HEMEL_GLSL } from './lucht';
@@ -13,11 +13,21 @@ import type { Texturen } from './texturen';
 // ════════════════════════════════════════════════════════════════════════════════════
 
 export const STAP_I = 8;
+/** Zo steil loopt de onzichtbare helling rond gebouwen op (meter omhoog per meter). */ const HELLING = 4;
+export interface HoogteKaart { h: Float32Array; /** Zonder helling. */ echt: Float32Array; n: number; c: number; R: number }
 export class Bieb {
   geos: THREE.InstancedBufferGeometry[][] = []; info: ModelInfo[] = []; nr = new Map<string, number>(); namen: string[]; bomen: Record<string, { R: number; cen: [number, number, number]; hoogte: number; breed: number }>; private at: Record<string, THREE.BufferAttribute>; private ix: THREE.BufferAttribute; schaal: number;
   constructor(j: Bibliotheek & { bomen: Bieb['bomen'] }, buf: ArrayBuffer) {
     const v = j.vc; let o = 0; const p = new Int16Array(buf, o, v * 4); o += v * 8; const n = new Int8Array(buf, o, v * 4); o += v * 4; const u = new Uint16Array(buf, o, v * 2); o += v * 4; const e = new Uint8Array(buf, o, v * 4); o += v * 4; const ix = new Uint32Array(buf, o, j.ic); this.schaal = j.schaal; this.bomen = j.bomen;
     this.at = { p: new THREE.BufferAttribute(p, 4, true), n: new THREE.BufferAttribute(n, 4, true), u: new THREE.Float16BufferAttribute(u, 2), e: new THREE.BufferAttribute(e, 4, false) }; this.ix = new THREE.BufferAttribute(ix, 1); this.namen = Object.keys(j.modellen); this.namen.forEach((k, i) => { this.nr.set(k, i); this.info.push(j.modellen[k]); });
+  }
+  private hk: (HoogteKaart | undefined)[] = [];
+  /** Hoogte van een model per plek, met een helling rondom: daarmee schuift de camera er soepel overheen in plaats van erdoor. */
+  hoogteKaart(m: number): HoogteKaart {
+    const oud = this.hk[m]; if (oud) return oud; const I = this.info[m], c = Math.max(.75, I.r / 26), rand = I.h / HELLING + c, R = I.r + rand, n = Math.ceil(2 * R / c) + 1, h = new Float32Array(n * n).fill(-99), P = this.at.p.array as Int16Array, ix = this.ix.array as Uint32Array, F = this.schaal / 32767, { is, ic } = I.niv[I.niv.length - 1];
+    for (let t = is; t < is + ic; t += 3) { const v = [0, 1, 2].map(k => { const i = ix[t + k] * 4; return [(P[i] * F + R) / c, P[i + 1] * F, (P[i + 2] * F + R) / c]; }), L = Math.max(...[0, 1, 2].map(k => Math.hypot(v[k][0] - v[(k + 1) % 3][0], v[k][2] - v[(k + 1) % 3][2]))), s = Math.max(1, Math.ceil(L * 1.5)); for (let a = 0; a <= s; a++) for (let b = 0; a + b <= s; b++) { const u = a / s, w = b / s, q = 1 - u - w, i = Math.round(v[0][0] * q + v[1][0] * u + v[2][0] * w), j = Math.round(v[0][2] * q + v[1][2] * u + v[2][2] * w), y = v[0][1] * q + v[1][1] * u + v[2][1] * w; if (i >= 0 && j >= 0 && i < n && j < n && y > h[j * n + i]) h[j * n + i] = y; } }
+    const echt = h.slice(), d1 = HELLING * c, d2 = d1 * 1.414, zak = (i: number, j: number, a: number, b: number, d: number) => { const x = i + a, z = j + b; if (x >= 0 && z >= 0 && x < n && z < n) { const y = h[z * n + x] - d; if (y > h[j * n + i]) h[j * n + i] = y; } }; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { zak(i, j, -1, 0, d1); zak(i, j, 0, -1, d1); zak(i, j, -1, -1, d2); zak(i, j, 1, -1, d2); } for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { zak(i, j, 1, 0, d1); zak(i, j, 0, 1, d1); zak(i, j, 1, 1, d2); zak(i, j, -1, 1, d2); }
+    return this.hk[m] = { h, echt, n, c, R };
   }
   /** Ruimt een geometrie op zonder de gedeelde buffers van de bibliotheek te wissen. */
   los(g: THREE.BufferGeometry) { for (const k in this.at) if (g.getAttribute(k) === this.at[k]) g.deleteAttribute(k); if (g.index === this.ix) g.setIndex(null); g.dispose(); }
@@ -50,6 +60,13 @@ export class Verzameling {
   }
   /** Haalt alles met deze id weg uit de cel bij (x, z). */
   haal(id: number, x: number, z: number, r = 0) { for (let i = Math.floor((x - r) / 64); i <= Math.floor((x + r) / 64); i++) for (let j = Math.floor((z - r) / 64); j <= Math.floor((z + r) / 64); j++) { const c = this.cel.get((i + 256) * 512 + j + 256); if (!c) continue; for (let k = c.n - 1; k >= 0; k--) if (c.id[k] === id) { const l = --c.n; c.d.copyWithin(k * STAP_I, l * STAP_I, (l + 1) * STAP_I); c.m[k] = c.m[l]; c.id[k] = c.id[l]; this.aantal--; } } this.versie++; }
+  /** Hoogte van wat hier staat (met de helling eromheen, of `echt` alleen het gebouw zelf), of heel laag als er niets in de buurt is. */
+  hoogteOp(x: number, z: number, echt = false): number {
+    const C = Verzameling.CEL; let y = -1e3; for (let i = Math.floor(x / C) - 2; i <= Math.floor(x / C) + 2; i++) for (let j = Math.floor(z / C) - 2; j <= Math.floor(z / C) + 2; j++) { const c = this.cel.get((i + 256) * 512 + j + 256); if (!c) continue; for (let k = 0; k < c.n; k++) {
+      const o = k * STAP_I, d = c.d, s = d[o + 4], dx = (x - d[o]) / s, dz = (z - d[o + 2]) / s, I = this.bieb.info[c.m[k]], r = I.r + I.h / HELLING; if (I.r < 2.4 || dx * dx + dz * dz > r * r) continue; const K = this.bieb.hoogteKaart(c.m[k]), co = Math.cos(d[o + 3]), si = Math.sin(d[o + 3]), u = (co * dx - si * dz + K.R) / K.c, w = (si * dx + co * dz + K.R) / K.c, a = Math.floor(u), b = Math.floor(w); if (a < 0 || b < 0 || a >= K.n - 1 || b >= K.n - 1) continue;
+      const f = u - a, g = w - b, q = b * K.n + a, T = K.h, h = echt ? K.echt[(b + Math.round(g)) * K.n + a + Math.round(f)] : (T[q] * (1 - f) + T[q + 1] * f) * (1 - g) + (T[q + K.n] * (1 - f) + T[q + K.n + 1] * f) * g; y = Math.max(y, d[o + 1] + Math.min(h, d[o + 7]) * s);
+    } } return y;
+  }
   leeg() { this.cel.clear(); this.aantal = 0; this.versie++; }
   /** Zichtbare instanties voor de camera. `f` schaalt de detailafstanden. */
   voorCamera(E: Emmers, fr: THREE.Frustum, oog: THREE.Vector3, f: number, ver: number) {
@@ -74,6 +91,10 @@ export const INST_VS = /* glsl */`
 #endif
 in vec4 p; in vec4 n; in vec2 u; in vec4 e; in vec4 iA; in vec4 iB; uniform mat4 viewMatrix, projectionMatrix;
 mat2 rot2(float a) { float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+#if MENS == 0 && STRIJD == 0
+/** In aanbouw: alles boven de bouwhoogte zakt naar die hoogte. Zo blijft het gebouw op elk moment dicht, met een vloer als deksel, en is de schaduw net zo hoog als het werk. */
+bool deksel(inout vec3 q) { if (q.y <= iB.w) return false; q.y = iB.w; return true; }
+#endif
 #if MENS == 1
 void knik(inout vec3 q, inout vec3 nn, float y, float h) { mat2 R = mat2(cos(h), sin(h), -sin(h), cos(h)); vec2 a = R * vec2(q.y - y, q.z); q.y = a.x + y; q.z = a.y; nn.yz = R * nn.yz; }
 void draai(inout vec3 q, inout vec3 nn, float h) { mat2 R = mat2(cos(h), -sin(h), sin(h), cos(h)); q.xz = R * q.xz; nn.xz = R * nn.xz; }
@@ -109,6 +130,7 @@ void beweeg(inout vec3 q, inout vec3 nn, float deel, float w) {
 #endif
 `;
 const BOUW_VS = PREC + UNIFORMS_GLSL + INST_VS + /* glsl */`
+const float MAAT_L[14] = float[14](${LAGEN.slice(0, 14).map(l => num(MAAT[l])).join(', ')});
 out vec3 vW; out vec3 vN; out vec2 vU; out vec3 vL; flat out vec4 vE; flat out vec4 vI; out float vAo;
 #if MENS == 1
 flat out vec4 vK; // kleur en soort: 0 stof, 1 huid, 2 metaal, 3 haar, 4 dier
@@ -143,7 +165,12 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
 #if MENS == 1
   vK = kleurMens(e.z, e.y); if (!draagt(e.w)) q = vec3(0., .9, 0.); else
 #endif
-  beweeg(q, nn, e.y, p.w * 4.); vL = q; q *= MAATVAN; float c = cos(iA.w), s = sin(iA.w); mat3 R = mat3(c, 0., -s, 0., 1., 0., s, 0., c); vW = R * q + iA.xyz; vN = R * nn; vU = u;
+  beweeg(q, nn, e.y, p.w * 4.);
+  vU = u;
+#if MENS == 0 && STRIJD == 0
+  { float y0 = q.y; if (deksel(q) && e.x < ${num(LAGEN.indexOf('schors') + 1)} && abs(nn.y) < .5) vU.y += (y0 - q.y) / MAAT_L[int(e.x + .5)]; } // stenen houden hun maat
+#endif
+  vL = q; q *= MAATVAN; float c = cos(iA.w), s = sin(iA.w); mat3 R = mat3(c, 0., -s, 0., 1., 0., s, 0., c); vW = R * q + iA.xyz; vN = R * nn;
 #if STRIJD == 1 && MENS == 0
   if (e.y > 3.5 && e.y < 4.5) { float a = iB.w / max(p.w * 4., .2) * sign(n.x), ca = cos(a), sa = sin(a); vU = vec2(.625, .875) + mat2(ca, sa, -sa, ca) * (u - vec2(.625, .875)); } // wielen rollen in de textuur
 #endif
@@ -172,13 +199,14 @@ flat in vec3 vH;
 void main() {
 #if STRIJD == 1 && MENS == 0
   ${STRIJD_FS}
-#elif MENS == 0
-  // In aanbouw: het gebouw groeit van onder naar boven uit de steigers.
-  if (vL.y > vI.w || inDeWeg(vW)) discard;
 #endif
-  float lg = vE.x; vec2 U = vU;
+  float lg = vE.x, eigen = vE.z; vec2 U = vU; vec3 nW = vN;
+#if MENS == 0 && STRIJD == 0
+  // De bouwlaag: een vloer van planken over de muren, tot het dak erop zit.
+  bool vloer = vL.y > vI.w - .004; if (vloer) { lg = ${L('plank')}; U = vL.xz / 1.7; nW = vec3(0., 1., 0.); eigen = 0.; }
+#endif
 #if defined(ULTRA) && MENS == 0
-  float dO = distance(vW, uOog); bool steen = lg < 8.5 && lg != ${L('riet')}; vec3 re = vec3(U, .6), nR = normalize(gl_FrontFacing ? vN : -vN); vec2 gx = dFdx(vU), gy = dFdy(vU); if (steen && dO < 48.) { re = relief(U, lg, nR, dO); U = re.xy; }
+  float dO = distance(vW, uOog); bool steen = lg < 8.5 && lg != ${L('riet')}; vec3 re = vec3(U, .6), nR = normalize(gl_FrontFacing ? nW : -nW); vec2 gx = dFdx(U), gy = dFdy(U); if (steen && dO < 48.) { re = relief(U, lg, nR, dO); U = re.xy; }
   vec4 t = textureGrad(uKl, vec3(U, lg), gx, gy); vec2 U2 = U; float af = 0.;
   if (lg == ${L('breuk')} || lg == ${L('veld')} || lg == ${L('blok')} || lg == ${L('pleister')}) { /* tweede stuk van dezelfde foto, met ruis gemengd: geen zichtbare herhaling */ af = smoothstep(.44, .56, texture(uRuis, vec2(dot(vW.xz, vec2(.73, .68)), vW.y) / 11.).b); U2 = U + (lg == ${L('blok')} ? vec2(.5, .5) : vec2(.37, .61)); if (af > .01) t = mix(t, textureGrad(uKl, vec3(U2, lg), gx, gy), af); }
 #else
@@ -188,7 +216,7 @@ void main() {
 #if STRIJD == 1 && MENS == 0
   alb *= vH * roet;
 #endif
-  vec3 ng = normalize(gl_FrontFacing ? vN : -vN), nn = ng; float glas = 0., ao = vAo, ruw = .82; vec3 em = vec3(0.);
+  vec3 ng = normalize(gl_FrontFacing ? nW : -nW), nn = ng; float glas = 0., ao = vAo, ruw = .82; vec3 em = vec3(0.);
 #if NORMAAL == 1
   
 #if defined(ULTRA) && MENS == 0
@@ -212,7 +240,7 @@ void main() {
 #if STRIJD == 1
   float s = fract(vI.y), vlek = texture(uRuis, vL.xz / 9. + vL.y / 7.).g; alb *= mix(.84, 1.12, vlek);
 #else
-  float s = vI.y, vlek = texture(uRuis, vW.xz / 37. + vW.y / 23.).g; alb *= mix(vec3(1.), palet(fract(s * 5.3)) * (.84 + .3 * fract(s * 17.7)), vE.z) * mix(.84, 1.12, vlek);
+  if (vloer) { ao = .9; alb *= 1.15; } float s = vI.y, vlek = texture(uRuis, vW.xz / 37. + vW.y / 23.).g; alb *= mix(vec3(1.), palet(fract(s * 5.3)) * (.84 + .3 * fract(s * 17.7)), eigen) * mix(.84, 1.12, vlek);
   // Opspattend vuil onderaan, mos en strepen naar beneden.
   float muur = 1. - abs(ng.y); alb *= mix(vec3(1.), vec3(.66, .61, .53), muur * (1. - smoothstep(.0, 1.5, vL.y)) * .75); float regen = texture(uRuis, vec2(dot(vW.xz, vec2(.71, .7)) / 5., vW.y / 60.)).a; alb *= mix(1., .8, muur * smoothstep(.5, .85, regen)); if (ng.y > .3) alb = mix(alb, alb * vec3(.72, .86, .5), smoothstep(.6, .85, vlek) * .55);
 #ifdef ULTRA
@@ -248,7 +276,11 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
 #if MENS == 1
   if (!draagt(e.w)) q = vec3(0., .9, 0.); else
 #endif
-  beweeg(q, nn, e.y, p.w * 4.); q *= MAATVAN; float c = cos(iA.w), s = sin(iA.w); vec3 w = mat3(c, 0., -s, 0., 1., 0., s, 0., c) * q + iA.xyz; vec4 z = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * z;
+  beweeg(q, nn, e.y, p.w * 4.);
+#if MENS == 0 && STRIJD == 0
+  deksel(q);
+#endif
+  q *= MAATVAN; float c = cos(iA.w), s = sin(iA.w); vec3 w = mat3(c, 0., -s, 0., 1., 0., s, 0., c) * q + iA.xyz; vec4 z = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * z;
 #ifdef SCHIM
   vKl = huisKleur(0); z.z += 1.6; vec4 v = projectionMatrix * z; gl_Position.z = v.z / v.w * gl_Position.w; // pas zichtbaar als er echt iets voor staat
 #endif
@@ -258,7 +290,7 @@ const SCHIM_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + `flat in vec3 
 export const LEEG_FS = PREC + `out vec4 uit; void main() { uit = pakDiep(gl_FragCoord.z); }`;
 export function bouwMaterialen(k: Kern, t: Texturen, b: Bieb) {
   const u = { uKl: { value: t.kleur }, uNo: { value: t.norm } }, def = { SCHAAL: b.schaal.toFixed(1) as never, STRIJD: 0 };
-  const uTint = { value: new THREE.Vector4(.6, 1, .5, .8) }; const SPOOK_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + `in vec3 vN; in vec2 vU; flat in vec4 vE; in float vAo; out vec4 uit; uniform vec4 uTint; void main() { vec3 t = texture(uKl, vec3(vU, vE.x)).rgb, n = normalize(vN); vec3 k = t * t * (uZonKl * max(dot(n, uZon), 0.) + hemel(n) * vAo); uit = uitvoer(mix(k, uTint.rgb * (dot(k, vec3(.33)) * 1.6 + .12), .62)); uit.a = uTint.a; }`;
+  const uTint = { value: new THREE.Vector4(.6, 1, .5, .93) }; const SPOOK_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + `in vec3 vN; in vec2 vU; flat in vec4 vE; in float vAo; out vec4 uit; uniform vec4 uTint; void main() { vec3 t = texture(uKl, vec3(vU, vE.x)).rgb, n = normalize(vN); vec3 k = t * t * (uZonKl * max(dot(n, uZon), 0.) + hemel(n) * vAo); uit = uitvoer(mix(k, uTint.rgb * (dot(k, vec3(.33)) * 1.6 + .12), .46)); uit.a = uTint.a; }`;
   return { uTint, spook: k.mat({ vs: BOUW_VS, fs: SPOOK_FS, u: { ...u, uTint }, def: { ...def, MENS: 0 }, blend: true, diepte: true }), bouw: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0 } }), plaat: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 0, HDR: 0 } }), mens: k.mat({ vs: BOUW_VS, fs: BOUW_FS, u, def: { ...def, MENS: 1 }, kant: THREE.DoubleSide }), diepte: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 0 }, kant: THREE.DoubleSide }), diepteMens: k.mat({ vs: DIEPTE_VS, fs: LEEG_FS, def: { ...def, MENS: 1 }, kant: THREE.DoubleSide }), u };
 }
 /** Materialen voor soldaten, tuig en schepen; dezelfde belichting, eigen bewegingen en huiskleuren. */

@@ -11,7 +11,7 @@ export type Stand = 'laag' | 'midden' | 'hoog' | 'ultra';
 export interface Kwaliteit { stand: Stand; dpr: number; aa: boolean; sch0: number; sch1: number; zacht: 0 | 1; /** Levensecht: schaduw die zachter wordt met de afstand, weerkaatst licht, spiegelend water, lichtbundels, echt gras. */ ultra: boolean; lod: number; boomNabij: number; mensen: number; gras: number; hdr: boolean; tex: 'laag' | 'hoog'; norm: 0 | 1; rook: number; buitenbomen: number }
 export const STANDEN_K: Record<Stand, Kwaliteit> = {
   laag: { stand: 'laag', dpr: 1, aa: false, sch0: 1024, sch1: 0, zacht: 0, ultra: false, lod: .6, boomNabij: .5, mensen: 60, gras: 0, hdr: false, tex: 'laag', norm: 0, rook: .5, buitenbomen: 0 },
-  midden: { stand: 'midden', dpr: 1.25, aa: true, sch0: 1024, sch1: 1024, zacht: 0, ultra: false, lod: 1, boomNabij: .8, mensen: 170, gras: .5, hdr: false, tex: 'laag', norm: 1, rook: 1, buitenbomen: .5 },
+  midden: { stand: 'midden', dpr: 1.25, aa: true, sch0: 1024, sch1: 1024, zacht: 0, ultra: false, lod: .88, boomNabij: .8, mensen: 170, gras: .5, hdr: false, tex: 'laag', norm: 1, rook: 1, buitenbomen: .5 },
   hoog: { stand: 'hoog', dpr: 2, aa: true, sch0: 2048, sch1: 2048, zacht: 1, ultra: false, lod: 1.9, boomNabij: 1.5, mensen: 420, gras: 1, hdr: true, tex: 'hoog', norm: 1, rook: 1, buitenbomen: 1 },
   ultra: { stand: 'ultra', dpr: 2, aa: true, sch0: 4096, sch1: 4096, zacht: 1, ultra: true, lod: 2.8, boomNabij: 2.4, mensen: 520, gras: 1, hdr: true, tex: 'hoog', norm: 1, rook: 1, buitenbomen: 1 },
 };

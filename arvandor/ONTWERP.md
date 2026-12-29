@@ -140,6 +140,10 @@ Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
 ## Beeld
 - Gescande foto's van echte materialen in gecomprimeerde textuurreeksen (KTX2), in twee maten.
 - Eigen modellen met ingebakken schaduw en drie detailniveaus, getekend als instanties: alle huizen van één soort zijn één tekenopdracht.
+- Gebouwen zijn massief. Elk model is rondom dicht: de videokaart tekent geen achterkanten, dus één open vlak is een gat waar je doorheen kijkt. `scripts/check-dicht.mjs` bekijkt elk model op elk detailniveau van 36 kanten en keurt af boven 2% zichtbare achterkant (onderdeel van `npm test`). `--waar` noemt de vlakken die het gat maken.
+- Een gebouw lost nooit op voor de camera en is nooit een holle schil. In aanbouw zakt alles boven de bouwhoogte naar die hoogte (`deksel` in `src/render/bieb.ts`): je ziet een plankenvloer op de muren, met een schaduw die meegroeit.
+- De camera gaat om gebouwen heen (`ontwijk` in `src/render/camera.ts`). Hij gebruikt een hoogtekaart per model met een steile helling eromheen. Dreigt hij in een huis te komen, dan kantelt hij tot je weer vrij zicht hebt; bij een kasteel draait hij om het dak. Wie je volgt blijft in beeld.
+- Een poort is een poortgebouw: anderhalve meter dikke wangen, een gewelfde doorgang van bijna zeven meter, een boog van hardsteen, een valhek van losse staven en twee eiken deuren van twintig centimeter dik. Muren en torens staan op een schuine voet met steunberen.
 - Bomen dichtbij als model, verder weg als opname uit 64 richtingen; veraf staan er minder en bredere bomen, zodat het bos even dicht oogt.
 - Mensen zijn echte figuren met gezicht, handen, plooien en gewrichten: man, vrouw, kind, monnik, soldaat, edelman en edelvrouw (`bak/mensen.ts`). Hoofddeksel, haar, baard, kleding, huidskleur en wat iemand draagt volgen uit het zaad; één model geeft zo honderden verschillende mensen in dezelfde tekenopdracht.
 - Op Hoog komt daar gloed bij rond zon, ramen, vuur en schittering op het water, plus zachte schaduw in hoeken (`src/render/effect.ts`). Laag en Midden tekenen rechtstreeks en betalen daar niets voor.

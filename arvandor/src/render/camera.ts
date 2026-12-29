@@ -21,8 +21,8 @@ export class StadCamera {
   /** Op het slagveld is de rechterknop voor bevelen; draaien gaat dan met Alt, Q/E of twee vingers. */
   rechtsVrij = false;
   private vingers = new Map<number, { x: number; y: number }>();
-  /** Bovenkant van een obstakel op deze plek (gebouw, muur). */
-  hinder: (x: number, z: number) => number = () => -1e3; private op = 0; /** Volgt een bewegend doel. */ volg: (() => { x: number; z: number } | null) | null = null; private vlucht: { x: number; z: number; a: number; t: number; x0: number; z0: number; a0: number } | null = null;
+  /** Bovenkant van wat hier staat (gebouw, muur), met een helling eromheen. De camera komt daar nooit onder: gebouwen zijn massief. */
+  hinder: (x: number, z: number, /** Alleen het gebouw zelf, zonder helling. */ echt?: boolean) => number = () => -1e3; private op = 0; private til = 0; private voet = 0; /** Volgt een bewegend doel. */ volg: (() => { x: number; z: number } | null) | null = null; private vlucht: { x: number; z: number; a: number; t: number; x0: number; z0: number; a0: number } | null = null;
   /** Vliegt in ruim een seconde naar een plek. */
   naar(x: number, z: number, afstand = Math.min(this.afstand, 260)) { this.volg = null; this.vlucht = { x, z, a: afstand, t: 0, x0: this.doel.x, z0: this.doel.z, a0: this.afstand }; }
   get stand() { return { x: this.doel.x, z: this.doel.z, afstand: this.afstand, yaw: this.yaw, pitch: this.pitch }; }
@@ -148,7 +148,7 @@ export class StadCamera {
     this.afstand = this.doelAfstand = afstand;
     if (yawGraden !== undefined) this.yaw = THREE.MathUtils.degToRad(yawGraden);
     if (pitchGraden !== undefined) this.pitch = THREE.MathUtils.degToRad(pitchGraden);
-    this.pasToe();
+    this.til = this.voet = this.op = 0; this.ontwijk(9); this.pasToe();
   }
 
   stap(dt: number) {
@@ -171,16 +171,39 @@ export class StadCamera {
     this.binnenGrens(); if (this.afstand > 1500) { const min = THREE.MathUtils.degToRad(10 + 46 * Math.min(1, (this.afstand - 1500) / 4200)); if (this.pitch < min) this.pitch += (min - this.pitch) * Math.min(1, dt * 5); }
     this.doel.y += (Math.max(0, this.t.hoogte(this.doel.x, this.doel.z)) - this.doel.y) * Math.min(1, dt * 6);
     this.afstand += (this.doelAfstand - this.afstand) * Math.min(1, dt * 10);
+    this.ontwijk(dt);
     this.pasToe();
   }
 
+  /** Gebouwen zijn massief, dus de camera gaat eromheen. Zou hij erin zitten, dan kantelt hij tot je je plek weer ziet; is wat je bekijkt hoger dan de camera (een kasteel), dan draait hij om het dak. Wie je volgt blijft altijd in beeld. */
+  private ontwijk(dt: number) {
+    let til = 0, voet = 0; if (this.afstand < 420) {
+      const hoog = Math.sin(this.pitch) * this.afstand, ver = Math.cos(this.pitch) * this.afstand, raak = this.hinder(this.doel.x + Math.sin(this.yaw) * ver, this.doel.z + Math.cos(this.yaw) * ver) + 1.5 > this.doel.y + hoog, top = raak && !this.volg ? this.hinder(this.doel.x, this.doel.z) - this.doel.y : 0;
+      if (top > hoog * .9) voet = top; else if (raak || (this.volg && this.afstand < 160) || this.muurVoor(hoog, ver)) til = this.vrijZicht();
+    }
+    if (til) this.til = Math.max(this.til, this.pitch); else if (this.til < this.pitch + .01) this.til = 0; if (this.til) this.til += ((til || this.pitch) - this.til) * Math.min(1, dt * (til > this.til ? 3 : 1.6)); this.voet += (voet - this.voet) * Math.min(1, dt * 4); if (Math.abs(voet - this.voet) < .02) this.voet = voet;
+  }
+
+  /** Staat er een huis vlak voor de lens, zodat je alleen nog dak of muur ziet? */
+  private muurVoor(hoog: number, ver: number): boolean {
+    if (this.afstand > 120) return false; const sx = Math.sin(this.yaw), sz = Math.cos(this.yaw); for (let r = 1; r < Math.min(12, ver * .7); r += 1.6) { const d = ver - r; if (this.hinder(this.doel.x + sx * d, this.doel.z + sz * d, true) > this.doel.y + 1.4 + (hoog - 1.4) * d / ver) return true; } return false;
+  }
+
+  /** De kanteling waarbij niets tussen de camera en het midden van het beeld staat. */
+  private vrijZicht(): number {
+    const N = 20, A = this.afstand, D = Math.cos(this.pitch) * A, sx = Math.sin(this.yaw), sz = Math.cos(this.yaw), y = this.doel.y, y0 = y + (this.volg ? 1.4 : Math.max(1.4, this.hinder(this.doel.x, this.doel.z, true) - y + .6)), h: number[] = []; for (let i = 1; i <= N; i++) h.push(this.hinder(this.doel.x + sx * D * i / N, this.doel.z + sz * D * i / N, true) + .6);
+    let p = this.pitch; for (; p < 1.42; p += .04) { const ver = Math.cos(p) * A, hel = (y + Math.sin(p) * A - y0) / ver; if (h.every((q, i) => { const d = D * (i + 1) / N; return d > ver + 2 || q < y0 + hel * Math.min(d, ver); })) break; } return Math.min(1.42, p + .03);
+  }
+
   private pasToe() {
-    const cp = Math.cos(this.pitch);
-    const pos = new THREE.Vector3(this.doel.x + Math.sin(this.yaw) * cp * this.afstand, this.doel.y + Math.sin(this.pitch) * this.afstand, this.doel.z + Math.cos(this.yaw) * cp * this.afstand);
-    // Nooit in een gebouw of onder de grond: de camera schuift er soepel overheen.
-    const grond = Math.max(this.t.hoogte(pos.x, pos.z) + 2, 2, this.hinder(pos.x, pos.z) + 1.5), tekort = Math.max(0, grond - pos.y);
-    this.op += (tekort - this.op) * (tekort > this.op ? .35 : .12); if (Math.abs(tekort - this.op) < .05) this.op = tekort; pos.y = Math.max(pos.y + this.op, Math.max(this.t.hoogte(pos.x, pos.z), 0) + 1.6);
+    const pitch = Math.max(this.pitch, this.til), cp = Math.cos(pitch);
+    const pos = new THREE.Vector3(this.doel.x + Math.sin(this.yaw) * cp * this.afstand, this.doel.y + this.voet + Math.sin(pitch) * this.afstand, this.doel.z + Math.cos(this.yaw) * cp * this.afstand);
+    const hoog = pos.y; // Nooit in een gebouw of onder de grond: de camera schuift er soepel overheen.
+    const bouw = this.hinder(pos.x, pos.z), grond = Math.max(this.t.hoogte(pos.x, pos.z) + 2, 2, bouw + 1.5), tekort = Math.max(0, grond - pos.y);
+    this.op += (tekort - this.op) * (tekort > this.op ? .35 : .12); if (Math.abs(tekort - this.op) < .05) this.op = tekort; pos.y = Math.max(pos.y + this.op, Math.max(this.t.hoogte(pos.x, pos.z), 0) + 1.6, bouw + 1.2);
+    // Moet de camera ergens overheen, dan kijkt hij naar het dak in het midden van je scherm en niet naar de grond eronder.
+    const kijk = this.doel.clone(), lift = pos.y - hoog; kijk.y += this.voet; if (lift > .05 && !this.volg) kijk.y += Math.min(lift, Math.max(0, this.hinder(this.doel.x, this.doel.z) - kijk.y));
     this.cam.position.copy(pos);
-    this.cam.lookAt(this.doel);
+    this.cam.lookAt(kijk);
   }
 }

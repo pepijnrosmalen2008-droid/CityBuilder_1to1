@@ -33,6 +33,8 @@ export class Bouwer {
   private wereld(v: V): V { const { o, c, s, f } = this.T; return [o[0] + (v[0] * c + v[2] * s) * f, o[1] + v[1] * f, o[2] + (-v[0] * s + v[2] * c) * f]; }
   private draai(v: V): V { const { c, s } = this.T; return [v[0] * c + v[2] * s, v[1], -v[0] * s + v[2] * c]; }
 
+  /** Richting in het huidige assenstelsel. */
+  richting(v: V): V { return this.draai(v); }
   punt(p: V, n: V, u: number, v: number, laag: number, o: O, i = 0) {
     this.p.push(...this.wereld(p)); this.n.push(...this.draai(n)); this.uv.push(u, v);
     this.ex.push(laag, o.deel ?? 0, Math.round((o.tint ?? 0) * 255), Math.round((o.gloed ?? 0) * 255));
@@ -72,7 +74,7 @@ export class Bouwer {
   }
   /** Balk tussen twee punten (vierkante doorsnede), nerf in de lengte. */
   balk(a: V, b: V, dik: number, laag: Laag = 'balk', o: O & { dik2?: number; kop?: boolean } = {}) {
-    const as = nrm(min(b, a)), L = len(min(b, a)), m = MAAT[laag]; let u: V = Math.abs(as[1]) > .95 ? [1, 0, 0] : [0, 1, 0]; const s = nrm(kruis(as, u)); u = kruis(s, as);
+    const as = nrm(min(b, a)), L = len(min(b, a)), m = MAAT[laag]; let u: V = Math.abs(as[1]) > .95 ? [1, 0, 0] : [0, 1, 0]; const s = nrm(kruis(u, as)); u = kruis(as, s); // s, u, as: rechtsdraaiend, zodat de vlakken naar buiten wijzen
     const h = dik / 2, k = (o.dik2 ?? dik) / 2, r = this.rnd();
     const P = (q: V, x: number, y: number): V => plus(q, plus(maal(s, x * h), maal(u, y * k)));
     const zijde = (x0: number, y0: number, x1: number, y1: number, i: number) => { const w = i * .23 + r; this.vier(P(a, x0, y0), P(a, x1, y1), P(b, x1, y1), P(b, x0, y0), laag, laag === 'stof' && o.uv ? o : { ...o, uv: [[w, 0], [w + dik / m, 0], [w + dik / m, L / m / 1.6], [w, L / m / 1.6]] }); };
@@ -109,6 +111,12 @@ export class Bouwer {
     const [k, r] = RAAM[soort], e = .004, u0 = k / 4 + e, u1 = (k + 1) / 4 - e, v1 = 1 - r / 4 - e, v0 = 1 - (r + 1) / 4 + e;
     this.in(c, richting, () => this.vier([-b / 2, 0, o.diep ?? .03], [b / 2, 0, o.diep ?? .03], [b / 2, h, o.diep ?? .03], [-b / 2, h, o.diep ?? .03], 'ramen', { ...o, uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] }));
   }
+  /** Rond wiel uit de atlas, met een loopvlak: zijkanten op x ± d. */
+  wiel(x: number, z: number, R: number, d: number, o: O = {}, band: () => O = () => this.kleur('staalDonker'), laag: Laag = 'stof') {
+    const n = [14, 9, 7][this.niv], [k, r] = RAAM.wiel, uc = (k + .5) / 4, vc = 1 - (r + .5) / 4, ur = .125 - .004, L = laagNr('ramen');
+    for (const f of [1, -1]) { const N: V = [f, 0, 0], c = this.punt([x + f * d, R, z], N, uc, vc, L, o), o0 = this.p.length / 3; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, s = Math.sin(a), q = Math.cos(a); this.punt([x + f * d, R + q * R, z + s * R], N, uc - f * s * ur, vc + q * ur, L, o); } for (let i = 0; i < n; i++) if (f > 0) this.idx.push(c, o0 + i, o0 + i + 1); else this.idx.push(c, o0 + i + 1, o0 + i); }
+    for (let i = 0; i < n; i++) { const P = (j: number, w: number): V => { const a = j / n * Math.PI * 2; return [x + w, R + Math.cos(a) * R, z + Math.sin(a) * R]; }; this.vier(P(i, d), P(i, -d), P(i + 1, -d), P(i + 1, d), laag, band()); }
+  }
   /** UV-midden van een effen kleur. */
   kleur(k: keyof typeof STOF): { uv: [number, number][] } { const i = 16 + STOF[k], u = (i % 8 + .5) / 8, v = 1 - (Math.floor(i / 8) + .5) / 8; const q: [number, number] = [u, v]; return { uv: [q, q, q, q] }; }
   /** Markiesstrepen: vak 0-3 (rood, blauw, groen, zand), herhaald over n banen. */
@@ -119,7 +127,7 @@ export class Bouwer {
    * Zadeldak over breedte b (x) en diepte d (z). nok 'x' = nok evenwijdig aan de straat, 'z' = kop aan de straat.
    * Met overstek, windveren, en een licht doorgezakte nok.
    */
-  zadel(b: number, d: number, y: number, h: number, nok: 'x' | 'z', dak: Laag, gevel: Laag, o: { over?: number; kopover?: number; zak?: number; tint?: number; wolf?: number; gevelUV?: (x: number, y: number) => [number, number]; c?: [number, number]; gevelO?: O } = {}) {
+  zadel(b: number, d: number, y: number, h: number, nok: 'x' | 'z', dak: Laag, gevel: Laag, o: { over?: number; kopover?: number; zak?: number; tint?: number; wolf?: number; gevelUV?: (x: number, y: number) => [number, number]; c?: [number, number]; gevelO?: O; /** Afdak zonder kamer eronder: het dak heeft dan ook een binnenkant. */ open?: boolean } = {}) {
     const doe = (B: number, D: number) => { // nok langs z, lokaal
       const ov = o.over ?? .4, ko = o.kopover ?? .35, hb = B / 2, hd = D / 2, s = h / hb, yo = y - ov * s, X = hb + ov, Z = hd + ko, L = Math.hypot(X, h + ov * s), m = MAAT[dak];
       const zak = this.niv === 0 ? o.zak ?? .12 : 0, seg = this.niv === 0 ? 4 : 1, wolf = o.wolf ?? 0;
@@ -137,18 +145,24 @@ export class Bouwer {
           const dk = dak === 'riet' ? .32 : .13;
           this.vier([k * X, yo - dk, k * Z], [k * X, yo - dk, -k * Z], [k * X, yo, -k * Z], [k * X, yo, k * Z], dak === 'riet' ? 'riet' : 'plankgrijs', { tint: .4 });
           this.vier([k * X, yo - dk, -Z * k], [k * X, yo - dk, Z * k], [k * hb, y - dk, Z * k], [k * hb, y - dk, -Z * k], 'plankgrijs');
+          if (ko > .02) for (const e of [1, -1]) { // Onderkant van het overstek langs de kopgevel, evenwijdig aan het dakvlak.
+            const t = wolf ? 1 - wolf * .5 : 1, P = (f: number, z: number): V => [k * X * (1 - f), yo - dk + (y + h - yo) * f, e * z], q: [V, V, V, V] = [P(0, hd - .02), P(0, Z), P(t, Z), P(t, hd - .02)]; if (k * e < 0) this.vier(q[1], q[0], q[3], q[2], 'plankgrijs', { tint: .4 }); else this.vier(q[0], q[1], q[2], q[3], 'plankgrijs', { tint: .4 });
+          }
           for (const e of [1, -1]) { // Windveren langs de kopgevels.
-            const zz = e * (Z + .01), top: V = [0, y + h + .04 - (wolf ? wolf * h * .5 : 0), zz], on: V = [k * X, yo - .02, zz]; const q = [on, top, [top[0], top[1] - .24, zz] as V, [on[0], on[1] - .22, zz] as V] as [V, V, V, V];
+            const zz = e * (Z + .01), top: V = [0, y + h + .04 - (wolf ? wolf * h * .5 : 0), zz], on: V = [k * X, yo - .02, zz], hv = Math.max(.22, dk + .02); const q = [on, top, [top[0], top[1] - hv - .06, zz] as V, [on[0], on[1] - hv, zz] as V] as [V, V, V, V];
             if (!wolf) { if (k * e > 0) this.vier(q[3], q[0], q[1], q[2], 'balk'); else this.vier(q[2], q[1], q[0], q[3], 'balk'); }
           }
         }
       }
       if (wolf) for (const e of [1, -1]) { // Wolfseinden: afgeschuinde koppen.
         const yw = y + h * (1 - wolf * .5), xw = (y + h - yw) / s, zi = Z - wolf * h * .5 / s; const a: V = [e * xw * 1, yw - .02, e * Z], b2: V = [-e * xw, yw - .02, e * Z];
-        void a; void b2; this.drie([-e * -xw, yw, e * Z], [-e * xw, yw, e * Z], [0, y + h, e * zi], dak, { tint: 1 });
+        void a; void b2; this.drie([-e * xw, yw, e * Z], [e * xw, yw, e * Z], [0, y + h, e * zi], dak, { tint: 1 });
+        for (const k of [1, -1]) { const P: V = [k * X, yo, e * Z], Q: V = [k * xw, yw, e * Z], R: V = [0, y + h, e * zi]; if (k * e > 0) this.drie(P, R, Q, dak, { tint: 1 }); else this.drie(P, Q, R, dak, { tint: 1 }); } // de hoek tussen dakvlak en wolfseind
+        if (this.niv < 2) { const dk = dak === 'riet' ? .32 : .13, A: V = [-e * xw, yw - dk, e * Z], C: V = [e * xw, yw - dk, e * Z]; this.vier(A, C, [e * xw, yw, e * Z], [-e * xw, yw, e * Z], dak === 'riet' ? 'riet' : 'plankgrijs', { tint: .4 }); this.vier([-e * xw, yw - dk, e * (hd - .02)], [e * xw, yw - dk, e * (hd - .02)], C, A, 'plankgrijs', { tint: .4 }); for (const k of [1, -1]) { const a: V = [k * X, yo - dk, e * Z], b: V = [k * xw, yw - dk, e * Z], c: V = [k * xw, yw, e * Z], d: V = [k * X, yo, e * Z]; if (k * e > 0) this.vier(a, d, c, b, dak === 'riet' ? 'riet' : 'plankgrijs', { tint: .4 }); else this.vier(d, a, b, c, dak === 'riet' ? 'riet' : 'plankgrijs', { tint: .4 }); } }
       }
+      if (o.open) for (const k of [1, -1]) { const a: V = [k * hb, y - .02, k * hd], b: V = [k * hb, y - .02, -k * hd], c: V = [0, y + h - .1, -k * hd], d: V = [0, y + h - .1, k * hd]; this.vier(b, a, d, c, 'plankgrijs', { tint: 0 }); } if (o.open) for (const e of [1, -1]) this.drie([e * hb, y, e * (hd - .05)], [-e * hb, y, e * (hd - .05)], [0, y + h, e * (hd - .05)], 'plankgrijs', { tint: 0 });
       // Kopgevels.
-      const g = o.gevelUV; for (const e of [1, -1]) { const A: V = [-e * hb, y, e * hd], C: V = [e * hb, y, e * hd], T: V = [0, y + h, e * hd]; const f = (p: V): [number, number] => g ? g(p[0] * e, p[1]) : [(p[0] * e) / MAAT[gevel], p[1] / MAAT[gevel]]; this.drie(A, C, T, gevel, { ...o.gevelO, uv: [f(A), f(C), f(T)] }); }
+      const g = o.gevelUV; for (const e of [1, -1]) { const A: V = [-e * hb, y, e * hd], C: V = [e * hb, y, e * hd], T: V = [0, y + h, e * hd]; const f = (p: V): [number, number] => g ? g(p[0] * e, p[1]) : [(p[0] * e) / MAAT[gevel], p[1] / MAAT[gevel]]; const yg = y + h * (1 - wolf * .5) + ko * s; if (wolf && yg < y + h) { const xg = (y + h - yg) / s, D: V = [e * xg, yg, e * hd], F: V = [-e * xg, yg, e * hd]; this.vier(A, C, D, F, gevel, { ...o.gevelO, uv: [f(A), f(C), f(D), f(F)] }); } else this.drie(A, C, T, gevel, { ...o.gevelO, uv: [f(A), f(C), f(T)] }); }
     };
     const [cx, cz] = o.c ?? [0, 0];
     if (nok === 'z') this.in([cx, 0, cz], 0, () => doe(b, d)); else this.in([cx, 0, cz], Math.PI / 2, () => doe(d, b));
@@ -171,15 +185,15 @@ export class Bouwer {
   /** Kegeldak met uitgebogen voet (typisch voor kasteeltorens), bol en windvaan. */
   kegel(cx: number, y: number, cz: number, r: number, h: number, dak: Laag = 'lei', o: { vaan?: boolean; tint?: number; n?: number } = {}) {
     const n = o.n ?? [16, 10, 6][this.niv];
-    this.draaibank(cx, cz, this.niv < 2 ? [[r * 1.0, y - .05], [r * 1.16, y - .12], [r * .86, y + h * .16], [r * .1, y + h * .93], [0, y + h]] : [[r * 1.14, y - .1], [0, y + h]], n, dak, { tint: o.tint ?? 1 });
-    if (o.vaan !== false && this.niv < 2) { this.balk([cx, y + h - .3, cz], [cx, y + h + 1.3, cz], .09, 'stof', { ...this.kleur('brons'), kop: false }); if (this.niv === 0) this.vier([cx, y + h + .8, cz], [cx + .75, y + h + .86, cz], [cx + .7, y + h + 1.2, cz], [cx, y + h + 1.24, cz], 'stof', { ...this.kleur('goud') }); }
+    this.draaibank(cx, cz, this.niv < 2 ? [[r * 1.0, y - .05], [r * 1.16, y - .12], [r * .86, y + h * .16], [r * .1, y + h * .93], [0, y + h]] : [[r * .84, y - .02], [r * 1.14, y - .1], [0, y + h]], n, dak, { tint: o.tint ?? 1 });
+    if (o.vaan !== false && this.niv < 2) { this.balk([cx, y + h - .3, cz], [cx, y + h + 1.3, cz], .09, 'stof', { ...this.kleur('brons'), kop: false }); if (this.niv === 0) for (const e of [1, -1]) { const q: V[] = [[cx, y + h + .8, cz], [cx + .75, y + h + .86, cz], [cx + .7, y + h + 1.2, cz], [cx, y + h + 1.24, cz]]; if (e < 0) q.reverse(); this.vier(q[0], q[1], q[2], q[3], 'stof', { ...this.kleur('goud') }); } }
   }
   /** Kantelen langs een gesloten of open lijn van punten (buitenkant links van de looprichting = +normaal). */
   kantelen(pts: V[], dik: number, h: number, laag: Laag, o: { stap?: number; dicht?: boolean } = {}) {
     const st = o.stap ?? 1.7, L = o.dicht ? pts.length : pts.length - 1;
     for (let i = 0; i < L; i++) {
       const a = pts[i], b = pts[(i + 1) % pts.length], l = len(min(b, a)), n = Math.max(1, Math.round(l / st)), r = Math.atan2(-(b[2] - a[2]), b[0] - a[0]);
-      this.in(a, r, () => { this.blok(l / 2, 0, 0, l, h * .45, dik, laag, { zonder: 'olr' }); if (this.niv < 2) for (let k = 0; k < n; k++) this.blok((k + .5) * l / n, h * .45, 0, l / n * .58, h * .55, dik, laag, { zonder: 'o' }); else this.blok(l / 2, h * .45, 0, l, h * .3, dik, laag, { zonder: 'olr' }); });
+      this.in(a, r, () => { const zij = o.dicht ? 'olr' : 'o'; this.blok(l / 2, 0, 0, l, h * .45, dik, laag, { zonder: zij }); if (this.niv < 2) for (let k = 0; k < n; k++) this.blok((k + .5) * l / n, h * .45, 0, l / n * .58, h * .55, dik, laag, { zonder: 'o' }); else this.blok(l / 2, h * .45, 0, l, h * .3, dik, laag, { zonder: zij }); });
     }
   }
 }
