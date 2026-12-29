@@ -28,17 +28,17 @@ const pakFijn = (uit: string) => pakDeel('', uit, 'fijn', FIJN, false);
 async function pakDeel(werk: string, uit: string, bestand: string, mee: (n: string) => boolean, metBomen: boolean, voor = '') {
   const SCHAAL = 80, P: number[] = [], N: number[] = [], U: number[] = [], E: number[] = [], I: number[] = [], info: Record<string, ModelInfo> = {}; const t0 = Date.now(); const rap: string[] = [];
   const voeg = (naam: string, nivs: { p: number[]; n: number[]; uv: number[]; ex: number[]; w: number[]; ao: ArrayLike<number>; idx: number[]; flip: boolean }[]) => {
-    let r = 0, h = 0, b = 0, d = 0, y0 = 0; const niv = nivs.map((m, k) => {
+    let r = 0, h = 0, b = 0, d = 0, y0 = 0, a = 0; const niv = nivs.map((m, k) => {
       const v0 = P.length / 4, s = I.length, map = new Map<string, number>(), her = new Int32Array(m.p.length / 3); 
       for (let i = 0; i < m.p.length / 3; i++) {
-        const x = m.p[i * 3], y = m.p[i * 3 + 1], z = m.p[i * 3 + 2]; if (k === 0) { r = Math.max(r, Math.hypot(x, y, z)); h = Math.max(h, y); y0 = Math.min(y0, y); b = Math.max(b, Math.abs(x) * 2); d = Math.max(d, Math.abs(z) * 2); }
+        const x = m.p[i * 3], y = m.p[i * 3 + 1], z = m.p[i * 3 + 2]; if (k === 0) { r = Math.max(r, Math.hypot(x, y, z)); h = Math.max(h, y); y0 = Math.min(y0, y); b = Math.max(b, Math.abs(x) * 2); d = Math.max(d, Math.abs(z) * 2); if (y > 0 && y < 2.6 && Math.abs(x) < 4) a = Math.max(a, -z); }
         const q = [Math.round(x / SCHAAL * 32767), Math.round(y / SCHAAL * 32767), Math.round(z / SCHAAL * 32767), Math.round(Math.max(-1, Math.min(1, m.w[i] / 4)) * 32767)], n = [0, 1, 2].map(c => Math.round(m.n[i * 3 + c] * 127)).concat(Math.round((m.ao[i] * 2 - 1) * 127)), u = [f16(m.uv[i * 2]), f16(m.flip ? 1 - m.uv[i * 2 + 1] : m.uv[i * 2 + 1])], e = m.ex.slice(i * 4, i * 4 + 4);
         const sl = [...q, ...n, ...u, ...e].join(); let j = map.get(sl); if (j === undefined) { j = P.length / 4; map.set(sl, j); P.push(...q); N.push(...n); U.push(...u); E.push(...e); } her[i] = j;
       }
       for (let i = 0; i < m.idx.length; i += 3) { const [a, b2, c] = [her[m.idx[i]], her[m.idx[i + 1]], her[m.idx[i + 2]]]; if (a !== b2 && b2 !== c && a !== c) I.push(a, b2, c); }
       void v0; return { is: s, ic: I.length - s };
     });
-    info[naam] = { niv, r: +r.toFixed(2), h: +h.toFixed(2), b: +b.toFixed(2), d: +d.toFixed(2), y0: +y0.toFixed(2) }; rap.push(`${naam} ${niv.map(q => q.ic / 3).join('/')}`);
+    info[naam] = { niv, r: +r.toFixed(2), h: +h.toFixed(2), b: +b.toFixed(2), d: +d.toFixed(2), y0: +y0.toFixed(2), a: +a.toFixed(2) }; rap.push(`${naam} ${niv.map(q => q.ic / 3).join('/')}`);
   };
   let zaad = 1; const opslag = new URL('./ao', import.meta.url).pathname; mkdirSync(opslag, { recursive: true });
   for (const [naam, m] of Object.entries(MODELLEN)) {

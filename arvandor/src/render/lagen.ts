@@ -31,5 +31,5 @@ export const TUIG = { doek: 2, arm: 3, wiel: 4, riem: 5, balk: 6 } as const;
 export const RUITER = 20, ZADEL = .56;
 
 export interface NivInfo { is: number; ic: number }
-export interface ModelInfo { niv: NivInfo[]; r: number; h: number; b: number; d: number; y0: number }
+export interface ModelInfo { niv: NivInfo[]; r: number; h: number; b: number; d: number; y0: number; /** Hoe ver het model achter zijn midden uitsteekt op manshoogte, met aanbouw. */ a?: number }
 export interface Bibliotheek { schaal: number; vc: number; ic: number; modellen: Record<string, ModelInfo> }
