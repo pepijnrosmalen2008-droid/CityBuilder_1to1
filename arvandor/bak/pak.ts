@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { Bouwer, occlusie } from './bouwer';
 import { MODELLEN } from './modellen';
 import './modellen2';
@@ -18,7 +18,13 @@ const f16 = (v: number) => { const s = v < 0 ? 0x8000 : 0; v = Math.abs(v); if (
 function bewaard(map: string, wat: unknown[], reken: () => Float32Array): Float32Array { const f = `${map}/${createHash('sha1').update(JSON.stringify(wat)).digest('hex')}.ao`; if (existsSync(f)) { const b = readFileSync(f); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); } const a = reken(); writeFileSync(f, new Uint8Array(a.buffer)); return a; }
 /** Wat alleen op het slagveld nodig is, staat in een eigen pakket dat pas bij de eerste slag wordt geladen. */
 const strijd = (n: string) => /^[stv]-|^(pijl|kei|puin)$/.test(n);
-export async function pak(werk: string, uit: string) { await pakDeel(werk, uit, 'modellen', n => !strijd(n), true); await pakDeel(werk, uit, 'oorlog', strijd, false); /* fijne bomen voor stand Ultra */ if (existsSync(`${werk}/bomen-uit/fijn-eik.json`)) await pakDeel(werk, uit, 'bomen', () => false, true, 'fijn-'); }
+/** Rekent alvast de occlusie van een deel van de modellen uit, zodat meerdere processen het werk verdelen. */
+export function vooraf(i: number, n: number) { let z = 1, q = 0; const beurt = () => q++ % n === i; const opslag = new URL('./ao', import.meta.url).pathname; mkdirSync(opslag, { recursive: true }); for (const [naam, m] of Object.entries(MODELLEN)) { z++; if (m.mens) continue; const a = [0, 1, 2].map(k => { const b = new Bouwer(k, z); m.f(b); return b; }); if (beurt()) for (const b of a) schaduw(opslag, m, b, a[0]); if (!FIJN(naam)) continue; const b = new Bouwer(0, z); b.fijn = true; m.f(b); if (a[0].idx.length !== b.idx.length && beurt()) schaduw(opslag, m, b, b); } }
+const schaduw = (opslag: string, m: { bereik?: number; grond?: boolean; mens?: boolean }, b: Bouwer, bron: { p: number[]; idx: number[] }) => bewaard(opslag, ['v1', b.p, b.n, b.aoVast, bron.p, bron.idx, m.bereik, m.grond, m.mens], () => occlusie(b, bron, m.bereik ?? 3, m.grond !== false, m.mens ? .012 : .05, m.mens ? 160 : 40));
+export async function pak(werk: string, uit: string) { await pakDeel(werk, uit, 'modellen', n => !strijd(n), true); await pakDeel(werk, uit, 'oorlog', strijd, false); /* fijne bomen voor stand Ultra */ if (existsSync(`${werk}/bomen-uit/fijn-eik.json`)) await pakDeel(werk, uit, 'bomen', () => false, true, 'fijn-'); /* huizen van dichtbij, stand Ultra */ await pakFijn(uit); /* ondergroei en stenen */ if (existsSync(`${werk}/natuur-uit/varen1.json`)) await pakDeel(werk, uit, 'natuur', () => false, false); }
+/** Eén niveau per model, en alleen modellen waar het fijnste niveau echt iets toevoegt. */
+const FIJN = (n: string) => !strijd(n) && !MODELLEN[n].mens && !/^(kasteel[23]|universiteit|kathedraal|molen)/.test(n);
+const pakFijn = (uit: string) => pakDeel('', uit, 'fijn', FIJN, false);
 async function pakDeel(werk: string, uit: string, bestand: string, mee: (n: string) => boolean, metBomen: boolean, voor = '') {
   const SCHAAL = 80, P: number[] = [], N: number[] = [], U: number[] = [], E: number[] = [], I: number[] = [], info: Record<string, ModelInfo> = {}; const t0 = Date.now(); const rap: string[] = [];
   const voeg = (naam: string, nivs: { p: number[]; n: number[]; uv: number[]; ex: number[]; w: number[]; ao: ArrayLike<number>; idx: number[]; flip: boolean }[]) => {
@@ -36,16 +42,20 @@ async function pakDeel(werk: string, uit: string, bestand: string, mee: (n: stri
   };
   let zaad = 1; const opslag = new URL('./ao', import.meta.url).pathname; mkdirSync(opslag, { recursive: true });
   for (const [naam, m] of Object.entries(MODELLEN)) {
-    zaad++; if (!mee(naam)) continue; const B = [0, 1, 2].map(n => { const b = new Bouwer(n, zaad); m.f(b); return b; });
+    zaad++; if (!mee(naam)) continue; const maak = (n: number, fijn = false) => { const b = new Bouwer(n, zaad); b.fijn = fijn; m.f(b); return b; }; const B = bestand === 'fijn' ? [maak(0, true)] : [0, 1, 2].map(n => maak(n)); if (bestand === 'fijn' && B[0].idx.length === maak(0).idx.length) continue;
     // Mensen: wisselende spullen werpen geen ingebakken schaduw, want ze zijn er niet altijd.
     const vast = (b: Bouwer) => ({ p: b.p, idx: b.idx.filter((_, i, a) => b.ex[a[i - i % 3] * 4 + 3] === 0) });
-    voeg(naam, B.map(b => { const bron = m.mens ? vast(b) : B[0]; return { p: b.p, n: b.n, uv: b.uv, ex: b.ex, w: b.w, ao: bewaard(opslag, ['v1', b.p, b.n, b.aoVast, bron.p, bron.idx, m.bereik, m.grond, m.mens], () => occlusie(b, bron, m.bereik ?? 3, m.grond !== false, m.mens ? .012 : .05, m.mens ? 160 : 40)), idx: b.idx, flip: true }; }));
+    voeg(naam, B.map(b => { const bron = m.mens ? vast(b) : B[0]; return { p: b.p, n: b.n, uv: b.uv, ex: b.ex, w: b.w, ao: schaduw(opslag, m, b, bron), idx: b.idx, flip: true }; }));
   }
   const bomen: Record<string, unknown> = {};
   if (metBomen) for (const naam of ['eik', 'linde', 'wilg', 'spar', 'den']) {
     const f = `${werk}/bomen-uit/${voor}${naam}.json`; if (!existsSync(f)) { console.log('ontbreekt', naam); continue; } const t = JSON.parse(readFileSync(f, 'utf8'));
     voeg(naam, t.niv.map((m: { pos: number[]; nor: number[]; uv: number[]; ex: number[]; idx: number[] }) => { const n = m.pos.length / 3, ex: number[] = [], w: number[] = [], ao: number[] = []; for (let i = 0; i < n; i++) { ex.push(m.ex[i * 3 + 1], 0, 0, 0); ao.push(Math.max(.08, m.ex[i * 3])); w.push(m.ex[i * 3 + 2]); } return { p: m.pos, n: m.nor, uv: m.uv, ex, w, ao, idx: m.idx, flip: false }; }));
     bomen[naam] = { R: t.R, cen: t.cen, hoogte: t.hoogte, breed: t.breed };
+  }
+  if (bestand === 'natuur') for (const f of readdirSync(`${werk}/natuur-uit`).filter(f => f.endsWith('.json')).sort()) {
+    const t = JSON.parse(readFileSync(`${werk}/natuur-uit/${f}`, 'utf8')) as { hard: boolean; niv: { pos: number[]; nor: number[]; uv: number[]; ex: number[]; ao?: number[]; idx: number[] }[] }, bron = { p: t.niv[0].pos, idx: t.niv[0].idx };
+    voeg(f.slice(0, -5), t.niv.map(m => { const n = m.pos.length / 3, ex: number[] = [], w: number[] = [], doel = { p: m.pos, n: m.nor, aoVast: new Array(n).fill(-1) } as unknown as Bouwer; for (let i = 0; i < n; i++) { ex.push(m.ex[i * 3], m.ex[i * 3 + 1], 0, 0); w.push(m.ex[i * 3 + 2]); } return { p: m.pos, n: m.nor, uv: m.uv, ex, w, ao: m.ao ? m.ao.map(a => Math.max(.1, a)) : bewaard(opslag, ['n1', m.pos, m.nor, bron.p, bron.idx, t.hard], () => occlusie(doel, bron, t.hard ? 1.5 : .5, true, t.hard ? .03 : .008, 48)), idx: m.idx, flip: false }; }));
   }
   const vc = P.length / 4, ic = I.length, buf = new ArrayBuffer(vc * 20 + ic * 4); let o = 0;
   new Int16Array(buf, o, vc * 4).set(P); o += vc * 8; new Int8Array(buf, o, vc * 4).set(N); o += vc * 4; new Uint16Array(buf, o, vc * 2).set(U); o += vc * 4; new Uint8Array(buf, o, vc * 4).set(E); o += vc * 4; new Uint32Array(buf, o, ic).set(I);

@@ -1,4 +1,5 @@
 import { Laag, laagNr, MAAT, RAAM, STOF, DEEL } from '../src/render/lagen';
+import type { Dak, Gat } from './fijn';
 
 export type V = [number, number, number];
 export const plus = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -18,7 +19,13 @@ export class Bouwer {
   p: number[] = []; n: number[] = []; uv: number[] = []; ex: number[] = []; w: number[] = []; aoVast: number[] = []; idx: number[] = [];
   private T: { o: V; c: number; s: number; f: number } = { o: [0, 0, 0], c: 1, s: 0, f: 1 };
   private stapel: typeof this.T[] = [];
-  private z = 1;
+  private z = 1; private dn = 0;
+  /** Het fijnste niveau: niveau 0 met alles uit fijn.ts erbij. */
+  fijn = false;
+  /** Voert details uit met een eigen toevalsrij, alleen op het fijnste niveau. */
+  detail(f: () => void) { if (!this.fijn) return; const z = this.z; this.z = (++this.dn * 48271 + 11) % 2147483647; this.rnd(); this.rnd(); f(); this.z = z; }
+  /** Dakvlak en dakdetail, gezet door fijn.ts (anders verwijzen de bestanden in een kring). */
+  static dak: { vlak(B: Bouwer, D: Dak, k: number): void; detail(B: Bouwer, D: Dak): void } | null = null;
   constructor(readonly niv: number, seed = 1) { this.z = seed * 7919 + 13; }
   rnd() { this.z = (this.z * 16807) % 2147483647; return this.z / 2147483647; }
   tussen(a: number, b: number) { return a + (b - a) * this.rnd(); }
@@ -127,12 +134,13 @@ export class Bouwer {
    * Zadeldak over breedte b (x) en diepte d (z). nok 'x' = nok evenwijdig aan de straat, 'z' = kop aan de straat.
    * Met overstek, windveren, en een licht doorgezakte nok.
    */
-  zadel(b: number, d: number, y: number, h: number, nok: 'x' | 'z', dak: Laag, gevel: Laag, o: { over?: number; kopover?: number; zak?: number; tint?: number; wolf?: number; gevelUV?: (x: number, y: number) => [number, number]; c?: [number, number]; gevelO?: O; /** Afdak zonder kamer eronder: het dak heeft dan ook een binnenkant. */ open?: boolean } = {}) {
-    const doe = (B: number, D: number) => { // nok langs z, lokaal
+  zadel(b: number, d: number, y0: number, h: number, nok: 'x' | 'z', dak: Laag, gevel: Laag, o: { over?: number; kopover?: number; zak?: number; tint?: number; wolf?: number; gevelUV?: (x: number, y: number) => [number, number]; c?: [number, number]; gevelO?: O; /** Afdak zonder kamer eronder: het dak heeft dan ook een binnenkant. */ open?: boolean; /** Ramen in de topgevel, voor het reliëf eromheen. */ gaten?: Gat[] } = {}) {
+    const doe = (B: number, D: number) => { // nok langs z, lokaal; het dak ligt met zijn dikte óp de muur, zodat er geen balken doorheen steken
+      const ym = y0; let y = ym + (this.niv < 2 && !o.open ? dak === 'riet' ? .24 : .1 : 0);
       const ov = o.over ?? .4, ko = o.kopover ?? .35, hb = B / 2, hd = D / 2, s = h / hb, yo = y - ov * s, X = hb + ov, Z = hd + ko, L = Math.hypot(X, h + ov * s), m = MAAT[dak];
-      const zak = this.niv === 0 ? o.zak ?? .12 : 0, seg = this.niv === 0 ? 4 : 1, wolf = o.wolf ?? 0;
+      const zak = this.niv === 0 ? o.zak ?? .12 : 0, seg = this.niv === 0 ? 4 : 1, wolf = o.wolf ?? 0; const F = this.fijn ? Bouwer.dak : null, fD: Dak = { hb, hd, X, Z, yo, y, ym, h, s, dak, zak, e: wolf * h * .5 / s, dk: dak === 'riet' ? .32 : .13, gevel, g: o.gevelUV, gaten: o.gaten, open: o.open, tint: o.tint ?? 1 };
       for (const k of [1, -1]) {
-        for (let i = 0; i < seg; i++) {
+        if (F) F.vlak(this, fD, k); else for (let i = 0; i < seg; i++) {
           const t0 = i / seg, t1 = (i + 1) / seg, z0 = Z - 2 * Z * t0, z1 = Z - 2 * Z * t1; const zk = (t: number) => zak * Math.sin(t * Math.PI);
           const inw = (z: number, t: number): number => { const e = wolf * (h * .5) / s; return t === 0 ? Z - e : t === 1 ? -Z + e : z; };
           const A: V = [k * X, yo - zk(t0) * .3, z0], Bq: V = [k * X, yo - zk(t1) * .3, z1], C: V = [0, y + h - zk(t1), inw(z1, t1)], Dq: V = [0, y + h - zk(t0), inw(z0, t0)];
@@ -161,8 +169,10 @@ export class Bouwer {
         if (this.niv < 2) { const dk = dak === 'riet' ? .32 : .13, A: V = [-e * xw, yw - dk, e * Z], C: V = [e * xw, yw - dk, e * Z]; this.vier(A, C, [e * xw, yw, e * Z], [-e * xw, yw, e * Z], dak === 'riet' ? 'riet' : 'plankgrijs', { tint: .4 }); this.vier([-e * xw, yw - dk, e * (hd - .02)], [e * xw, yw - dk, e * (hd - .02)], C, A, 'plankgrijs', { tint: .4 }); for (const k of [1, -1]) { const a: V = [k * X, yo - dk, e * Z], b: V = [k * xw, yw - dk, e * Z], c: V = [k * xw, yw, e * Z], d: V = [k * X, yo, e * Z]; if (k * e > 0) this.vier(a, d, c, b, dak === 'riet' ? 'riet' : 'plankgrijs', { tint: .4 }); else this.vier(d, a, b, c, dak === 'riet' ? 'riet' : 'plankgrijs', { tint: .4 }); } }
       }
       if (o.open) for (const k of [1, -1]) { const a: V = [k * hb, y - .02, k * hd], b: V = [k * hb, y - .02, -k * hd], c: V = [0, y + h - .1, -k * hd], d: V = [0, y + h - .1, k * hd]; this.vier(b, a, d, c, 'plankgrijs', { tint: 0 }); } if (o.open) for (const e of [1, -1]) this.drie([e * hb, y, e * (hd - .05)], [-e * hb, y, e * (hd - .05)], [0, y + h, e * (hd - .05)], 'plankgrijs', { tint: 0 });
+      y = ym;
       // Kopgevels.
-      const g = o.gevelUV; for (const e of [1, -1]) { const A: V = [-e * hb, y, e * hd], C: V = [e * hb, y, e * hd], T: V = [0, y + h, e * hd]; const f = (p: V): [number, number] => g ? g(p[0] * e, p[1]) : [(p[0] * e) / MAAT[gevel], p[1] / MAAT[gevel]]; const yg = y + h * (1 - wolf * .5) + ko * s; if (wolf && yg < y + h) { const xg = (y + h - yg) / s, D: V = [e * xg, yg, e * hd], F: V = [-e * xg, yg, e * hd]; this.vier(A, C, D, F, gevel, { ...o.gevelO, uv: [f(A), f(C), f(D), f(F)] }); } else this.drie(A, C, T, gevel, { ...o.gevelO, uv: [f(A), f(C), f(T)] }); }
+      const g = o.gevelUV; for (const e of [1, -1]) { const A: V = [-e * hb, y, e * hd], C: V = [e * hb, y, e * hd], T: V = [0, y + h, e * hd]; const f = (p: V): [number, number] => g ? g(p[0] * e, p[1]) : [(p[0] * e) / MAAT[gevel], p[1] / MAAT[gevel]]; const yg = y + h * (1 - wolf * .5) + ko * s; if (wolf && yg < y + h) { const xg = (y + h - yg) / s, D: V = [e * xg, yg, e * hd], F: V = [-e * xg, yg, e * hd]; this.vier(A, C, D, F, gevel, { ...o.gevelO, ao: this.niv ? .8 : undefined, seg: this.niv ? undefined : [4, 4], uv: [f(A), f(C), f(D), f(F)] }); } else if (this.niv) this.drie(A, C, T, gevel, { ...o.gevelO, ao: .8, uv: [f(A), f(C), f(T)] }); else for (let j = 0, R = 5; j < R; j++) { /* in stroken, anders kleurt de schaduw onder de nok de hele gevel donker */ const P = (q: number, k: number): V => [k * hb * (1 - q / R), y + h * q / R, e * hd], a = P(j, -e), b = P(j, e), c = P(j + 1, e), d = P(j + 1, -e); if (j < R - 1) this.vier(a, b, c, d, gevel, { ...o.gevelO, seg: [4, 1], uv: [f(a), f(b), f(c), f(d)] }); else this.drie(a, b, T, gevel, { ...o.gevelO, uv: [f(a), f(b), f(T)] }); } }
+      if (F) this.detail(() => F.detail(this, fD));
     };
     const [cx, cz] = o.c ?? [0, 0];
     if (nok === 'z') this.in([cx, 0, cz], 0, () => doe(b, d)); else this.in([cx, 0, cz], Math.PI / 2, () => doe(d, b));

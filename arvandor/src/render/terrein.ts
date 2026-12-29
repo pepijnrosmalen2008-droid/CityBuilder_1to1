@@ -15,6 +15,11 @@ import type { Texturen } from './texturen';
 
 const V = (n: number) => n.toFixed(3), Lg = (l: Laag) => laagNr(l).toFixed(1);
 export const GROND_GLSL = RUIS_GLSL + /* glsl */`
+#ifdef ULTRA
+#define BOSLICHT mix(vec3(1.72, 1.6, 1.4), vec3(1.25, 1.7, .85), smoothstep(.45, .7, r2.b * .6 + r.r * .4)) // bladstrooisel, met plekken mos
+#else
+#define BOSLICHT 1.45
+#endif
 uniform mediump sampler2D uInfo; uniform mediump sampler2D uMasker; uniform vec4 uRooster; // aan, x, z, straal
 vec3 lt(float l, vec2 uv, vec2 dx, vec2 dy) { vec3 t = textureGrad(uKl, vec3(uv, l), dx, dy).rgb; return t * t; }
 /** Zelfde foto, maar elk stuk grond pakt een ander deel ervan: wo kiest twee verschuivingen en hoe ze mengen. Alleen in de overgang wordt er twee keer gelezen. */
@@ -31,18 +36,28 @@ Grond grond(vec3 w, vec3 ng, vec4 m, float ao) {
   k = mix(k, gr * mix(vec3(.92, 1.16, .42), vec3(1.42, 1.24, .56), dr), .55) * mix(.8, 1.18, r.b * .45 + ma.g * .55) * mix(.86, 1.14, r2.r) * mix(vec3(.9, 1., .86), vec3(1.1, 1., 1.08), ma.b); // van fris naar droog groen
   // Zelfde foto, veel groter: pollen en plekken die ook van honderden meters zichtbaar blijven.
   if (d > 14.) { float c1 = losG(${Lg('weide')}, Ra * w.zx / 37., clamp(log2(d / 60.) + 2., 0., 7.)), c2 = losG(${Lg('gras')}, Rb * w.xz / 143., clamp(log2(d / 240.) + 2., 0., 7.)); k *= mix(1., clamp(.42 + c1 * 1.55, .55, 1.6), .62 * smoothstep(14., 70., d) * (1. - smoothstep(300., 1400., d))) * mix(1., clamp(.5 + c2 * 1.35, .6, 1.5), .5 * smoothstep(60., 400., d) * (1. - .9 * smoothstep(900., 3000., d))); }
-  float ruw = .95, nm = 0.; vec2 nuv = g1;
-  float wb = smoothstep(.32, .68, m.g + (r2.r - .5) * .5); if (wb > .01) k = mix(k, los(${Lg('bos')}, w.xz / ${V(TM.bos)}, dx / ${V(TM.bos)}, dy / ${V(TM.bos)}) * .85, wb);
+  float ruw = .95, nm = 0., kw = 0.; vec2 nuv = g1;
+  float wb = smoothstep(.32, .68, m.g + (r2.r - .5) * .5); if (wb > .01) k = mix(k, los(${Lg('bos')}, w.xz / ${V(TM.bos)}, dx / ${V(TM.bos)}, dy / ${V(TM.bos)}) * BOSLICHT, wb);
   float stl = 1. - ng.y, oever = 1. - smoothstep(.35, 1.35, w.y + (r2.b - .5) * 1.1 + (r.g - .5) * .8), wa = max(smoothstep(.34, .62, m.r + (r2.g - .5) * .55), smoothstep(.12, .24, stl + (r2.b - .5) * .12) * (1. - wb) * .75); if (wa > .01 || oever > .01) { vec3 e = los(${Lg('aarde')}, w.xz / ${V(TM.aarde)}, dx / ${V(TM.aarde)}, dy / ${V(TM.aarde)});
 #ifdef ULTRA
-    /* Aangestampte grond is nooit egaal: steentjes, vochtige plekken en sprieterige randen. */ { vec3 st = lt(${Lg('grind')}, q * w.xz / 3.1, dx / 3.1, dy / 3.1); vec4 r4 = texture(uRuis, w.zx / 7.3); e = mix(e, st * vec3(1.02, .92, .78), smoothstep(.42, .7, r4.r * .6 + r2.a * .4) * .75); e *= mix(1.12, .68, smoothstep(.45, .75, r2.r * .5 + r4.b * .5)); wa = clamp(wa + (.5 - smoothstep(.02, .16, gr)) * .35 * wa * (1. - wa) * 4., 0., 1.); ruw = mix(ruw, .8, wa * smoothstep(.55, .75, r2.r)); }
+    /* Aangestampte grond is nooit egaal: steentjes, vochtige plekken en sprieterige randen. */ { vec3 st = lt(${Lg('grind')}, q * w.xz / 3.1, dx / 3.1, dy / 3.1); vec4 r4 = texture(uRuis, w.zx / 7.3); e = mix(e, st * vec3(1.02, .92, .78), smoothstep(.42, .7, r4.r * .6 + r2.a * .4) * .75); e *= mix(1.12, .68, smoothstep(.45, .75, r2.r * .5 + r4.b * .5)); { /* gras en onkruid dat terugkomt waar niemand loopt */ vec4 r5 = texture(uRuis, w.xz / 19. + .4); wa *= 1. - smoothstep(.5, .62, r5.g * .75 + r2.b * .25 + (gr - .08) * .8) * smoothstep(1., .8, m.r) * .85; } e *= vec3(.9, .95, 1.04); wa = clamp(wa + (.5 - smoothstep(.02, .16, gr)) * .35 * wa * (1. - wa) * 4., 0., 1.); ruw = mix(ruw, .8, wa * smoothstep(.55, .75, r2.r)); }
 #endif
-    k = mix(k, e, wa); k = mix(k, vec3(.4, .33, .225) * mix(.84, 1.12, r2.r) * mix(.8, 1.14, smoothstep(.05, .26, e.g)) * mix(.46, 1., smoothstep(-.35, .7, w.y + (r2.g - .5) * .35)), oever); nuv = mix(g1, w.xz / ${V(TM.aarde)}, step(.5, wa)); }
+    k = mix(k, e, wa); 
+#ifdef ULTRA
+    /* Oever: zand met kiezelbanken, onderaan donker van het water. */ if (oever > .01) { vec2 kp = w.xz / ${V(TM.kiezel)}; float nt = smoothstep(.62, .02, w.y + (r2.r - .5) * .4), pv = smoothstep(.42, .6, r2.g * .5 + r.b * .25 + .3 * smoothstep(1., .1, abs(w.y - .3))); vec3 za = vec3(.37, .305, .21) * mix(.8, 1.14, r2.r) * mix(.72, 1.18, smoothstep(.05, .26, e.g)); if (pv > .01) za = mix(za, los(${Lg('kiezel')}, kp, dx / ${V(TM.kiezel)}, dy / ${V(TM.kiezel)}) * mix(.95, 1.25, r.g), pv); za = mix(za, e, .5 * smoothstep(.55, 1.2, w.y)); za *= mix(vec3(1.), vec3(.4, .39, .37), nt); k = mix(k, za, oever); ruw = mix(ruw, mix(.9, .34, nt), oever); kw = pv * step(.5, oever); if (kw > .5) nuv = kp; }
+#else
+    k = mix(k, vec3(.4, .33, .225) * mix(.84, 1.12, r2.r) * mix(.8, 1.14, smoothstep(.05, .26, e.g)) * mix(.46, 1., smoothstep(-.35, .7, w.y + (r2.g - .5) * .35)), oever);
+#endif
+    if (kw < .5) nuv = mix(g1, w.xz / ${V(TM.aarde)}, step(.5, wa)); }
   float wr = max(smoothstep(.17, .3, stl + (r2.r - .5) * .16), smoothstep(.4, .7, m.b + (r2.a - .5) * .5)); vec3 wx = dFdx(w) / ${V(TM.rots)}, wy = dFdy(w) / ${V(TM.rots)}; if (wr > .01) { /* rots van drie kanten geprojecteerd en zacht gemengd, zodat er geen naden of scherven ontstaan */ vec3 p = w / ${V(TM.rots)}, an = abs(ng); float bo = smoothstep(.62, .86, an.y + (r2.g - .5) * .16); vec3 ro = vec3(0.); if (bo > .01) ro += los(${Lg('rots')}, q * p.xz, q * wx.xz, q * wy.xz) * bo; if (bo < .99) { float zij = smoothstep(-.16, .16, an.x - an.z + (r2.b - .5) * .1); vec3 z1 = zij > .01 ? los(${Lg('rots')}, p.zy, wx.zy, wy.zy) : vec3(0.), z2 = zij < .99 ? los(${Lg('rots')}, p.xy, wx.xy, wy.xy) : vec3(0.); ro += mix(z2, z1, zij) * (1. - bo); } /* van ver: lagen en vlekken op bergmaat in plaats van steeds dezelfde steen */ float ver = smoothstep(120., 900., d); if (ver > .01) { float lg = texture(uRuis, vec2((w.x + w.z) / 870. + r.b * .3, w.y / 61. + ma.r)).g; ro = mix(ro, mix(ro, vec3(.2, .19, .17), .7) * mix(.62, 1.36, lg), ver * .8); } ro *= mix(.7, 1.12, r.g) * mix(vec3(.94, .97, 1.05), vec3(1.08, 1., .9), ma.b) * mix(vec3(1.), vec3(.82, .92, .72), smoothstep(.5, .75, r2.a) * smoothstep(.55, .8, an.y)); k = mix(k, ro, wr); }
   if (m.a > .02) { float wp = smoothstep(.42, .55, m.a + (r2.g - .5) * .25); k = mix(k, lt(${Lg('kassei')}, w.xz / ${V(TM.kassei)}, dx / ${V(TM.kassei)}, dy / ${V(TM.kassei)}), wp); nm = wp; nuv = mix(nuv, w.xz / ${V(TM.kassei)}, step(.5, wp)); ruw = mix(ruw, .72, wp); }
   vec3 n = ng;
 #if NORMAAL == 1
-  if (d < 160.) { float lg = nm > .5 ? ${Lg('kassei')} : wa > .5 ? ${Lg('aarde')} : ${Lg('gras')}; vec3 t = leesN(texture(uNo, vec3(nuv, lg))); n = normalize(vec3(ng.x + t.x * .9, ng.y, ng.z + t.y * .9)); n = normalize(mix(n, ng, smoothstep(70., 160., d))); }
+  if (d < 160.) { float lg = nm > .5 ? ${Lg('kassei')} : wa > .5 ? ${Lg('aarde')} : ${Lg('gras')};
+#ifdef ULTRA
+    if (nm < .5) { if (kw > .5) lg = ${Lg('kiezel')}; else if (wa < .5 && wb > .5) { lg = ${Lg('bos')}; nuv = w.xz / ${V(TM.bos)}; } }
+#endif
+    vec3 t = leesN(texture(uNo, vec3(nuv, lg))); n = normalize(vec3(ng.x + t.x * .9, ng.y, ng.z + t.y * .9)); n = normalize(mix(n, ng, smoothstep(70., 160., d))); }
 #endif
 #ifdef WIJD
   /* Lapjes akkerland met heggen. */ float ak = smoothstep(.3, .62, gAkker + (r2.g - .5) * .3); if (ak > .01) { vec4 r9 = texture(uRuis, w.xz / 1900.); vec2 p = q * (w.xz + (r9.rg - .5) * 130.); float rij = floor(p.y / 82.); p.x += fract(sin(rij * 12.99) * 437.5) * 150.; vec2 s = vec2(126., 82.), c = floor(p / s), f = p - c * s; float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5), jt = uSeizoen.z, e = min(min(f.x, s.x - f.x), min(f.y, s.y - f.y)), rk = .5 + .5 * cos((h < .5 ? f.y : f.x) * 4.2) * (1. - smoothstep(60., 380., d)), groei = smoothstep(.14, .25, jt) * (1. - smoothstep(.66, .7, jt)), rijp = smoothstep(.32, .46, jt), stop = smoothstep(.66, .7, jt) * (1. - smoothstep(.86, .94, jt));
@@ -62,7 +77,11 @@ in vec3 position; in vec3 iT; uniform highp sampler2D uHoogte; uniform mat4 view
 void main() { vec2 xz = iT.xy + position.xz * iT.z; ivec2 t = clamp(ivec2((xz + ${V(HALF)}) / ${V(STAP)} + .5), ivec2(0), ivec2(${N - 1})); float h = texelFetch(uHoogte, t, 0).r - position.y * iT.z * .05; vW = vec3(xz.x, h, xz.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + GROND_GLSL + /* glsl */`
 in vec3 vW; out vec4 uit; uniform vec2 uKroon;
-void main() { vec2 uv = (vW.xz + ${V(HALF)}) / ${V(MAAT + STAP)} + ${V(.5 / N)}; gKroon = smoothstep(uKroon.x, uKroon.y, distance(vW, uOog)); vec4 i = texture(uInfo, uv); vec3 n; n.xz = i.rg * 2. - 1.; n.y = sqrt(max(.04, 1. - dot(n.xz, n.xz))); Grond g = grond(vW, n, texture(uMasker, uv), i.a); vec3 k = belicht(g.k, g.n, n, g.ao, schaduw(vW, n) * wolkSch(vW), g.ruw, vW); uit = uitvoer(nevel(rooster(rijkKleur(k, vW.xz), vW), vW)); }`;
+void main() { vec2 uv = (vW.xz + ${V(HALF)}) / ${V(MAAT + STAP)} + ${V(.5 / N)}; gKroon = smoothstep(uKroon.x, uKroon.y, distance(vW, uOog)); vec4 i = texture(uInfo, uv); vec3 n; n.xz = i.rg * 2. - 1.; n.y = sqrt(max(.04, 1. - dot(n.xz, n.xz))); vec4 ms = texture(uMasker, uv); Grond g = grond(vW, n, ms, i.a); float sch = schaduw(vW, n);
+#ifdef ULTRA
+  /* Zonnevlekken onder de bomen: het bladerdak laat hier en daar licht door. */ if (ms.g > .2 && gKroon < 1.) { vec2 wd = vec2(sin(uTijd.x * .5), cos(uTijd.x * .37)) * .12; float q = texture(uRuis, (vW.xz + wd) / 9.1).r * .62 + texture(uRuis, (vW.zx - wd) / 2.9).g * .38; sch = max(sch, smoothstep(.56, .7, q) * .62 * smoothstep(.2, .55, ms.g) * (1. - gKroon)); }
+#endif
+  vec3 k = belicht(g.k, g.n, n, g.ao, sch * wolkSch(vW), g.ruw, vW); uit = uitvoer(nevel(rooster(rijkKleur(k, vW.xz), vW), vW)); }`;
 const BVS = PREC + UNIFORMS_GLSL + `in vec3 position; in vec3 normal; in vec2 m; uniform mat4 viewMatrix, projectionMatrix; out vec3 vW; out vec3 vN; out vec2 vM; void main() { vW = position; vN = normal; vM = m; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const BFS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + GROND_GLSL + /* glsl */`
 in vec3 vW; in vec3 vN; in vec2 vM; out vec4 uit;
@@ -99,6 +118,8 @@ export class Terrein {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * N + i, a = Math.max(0, i - 1), b = Math.min(N - 1, i + 1), c = Math.max(0, j - 1), d = Math.min(N - 1, j + 1), dx = (h[j * N + b] - h[j * N + a]) / ((b - a) * STAP), dz = (h[d * N + i] - h[c * N + i]) / ((d - c) * STAP), l = Math.hypot(dx, 1, dz); I[k * 4] = (-dx / l * .5 + .5) * 255; I[k * 4 + 1] = (-dz / l * .5 + .5) * 255; I[k * 4 + 2] = clamp(.5 - h[k] / 16, 0, 1) * 255; I[k * 4 + 3] = clamp(ao[k], 0, 1) * 255; }
   }
   /** Hoe kaal de grond is door paden, erven of kasseien (0-1). */
+  /** Alleen op Ultra: ligt hier een weg, akker of gebouw (0-1)? */
+  vrijBij(x: number, z: number) { const i = Math.round((x + HALF) / STAP), j = Math.round((z + HALF) / STAP); return !this.vrij || i < 0 || j < 0 || i >= N || j >= N ? 0 : this.vrij[j * N + i] / 255; }
   kaal(x: number, z: number) { const i = Math.round((x + HALF) / STAP), j = Math.round((z + HALF) / STAP); if (i < 0 || j < 0 || i >= N || j >= N) return 1; const k = (j * N + i) * 4; return Math.max(this.mask[k], this.mask[k + 2], this.mask[k + 3]) / 255; }
   alles() { this.reken(0, 0, N - 1, N - 1); this.hoogteT.needsUpdate = this.infoT.needsUpdate = this.maskT.needsUpdate = true; }
   /** Alleen het gewijzigde stuk naar de GPU. */

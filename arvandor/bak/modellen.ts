@@ -1,5 +1,7 @@
 import { Bouwer, V, O, plus, maal, min, nrm, len, kruis } from './bouwer';
 import { DEEL, Laag, MAAT } from '../src/render/lagen';
+import { bank, dakdetail, dakvlak, deklatten, deurfijn, Gat, hooi, klimop, kroonlijst, opWand, raamfijn, vakbalken } from './fijn';
+Bouwer.dak = { vlak: dakvlak, detail: dakdetail };
 
 type Maker = (b: Bouwer) => void;
 /** Modellen: naam → [maker, bereik van de occlusie in m, zaad]. +z = straatkant, oorsprong = midden van het grondvlak. */
@@ -9,7 +11,7 @@ export const M = (naam: string, f: Maker, o: { bereik?: number; grond?: boolean;
 // ─── Huizen ─────────────────────────────────────────────────────────────────────────────────
 interface Huis {
   b: number; d: number; hl: number[]; nok: 'x' | 'z'; dak: Laag; dakh: number; wand: Laag[]; kraag?: number; kapellen?: number; schoorsteen?: [number, number] | null;
-  ramen?: number; raam?: 'ruitjes' | 'kruis' | 'luikenOpen' | 'luikenDicht'; deur?: number; winkel?: number; bord?: boolean; wolf?: number; gevel?: Laag; schuur?: [number, number, number, number]; trap?: boolean; ver?: number; over?: number; tint?: number;
+  ramen?: number; raam?: 'ruitjes' | 'kruis' | 'luikenOpen' | 'luikenDicht'; deur?: number; winkel?: number; bord?: boolean; wolf?: number; gevel?: Laag; schuur?: [number, number, number, number]; trap?: boolean; ver?: number; over?: number; tint?: number; /** Alleen op het fijnste niveau: luiken (0 groen, 1 hout, -1 geen), bloembakken, klimop op wand 0-3, lantaarn links of rechts. */ luik?: number; bloem?: boolean; klim?: number; lamp?: number;
 }
 const BAAN = 1.5;
 /** Wand van één verdieping; vakwerk krijgt hele vakken, andere lagen meters. */
@@ -47,20 +49,26 @@ export function huis(B: Bouwer, o: Huis) {
     } else if (v > 0 && kr > 0) B.vier([-bb / 2, y - .02, -dd / 2], [bb / 2, y - .02, -dd / 2], [bb / 2, y - .02, dd / 2], [-bb / 2, y - .02, dd / 2], 'plankgrijs');
     // Ramen en deuren.
     const nr = Math.max(1, o.ramen ?? Math.round(bb / 2.3)), soort = o.raam ?? 'ruitjes', stn = laag === 'blok' || laag === 'breuk' || laag === 'baksteen', rb = soort === 'luikenOpen' ? 1.5 : .92, rh = Math.min(1.3, h * .47), ry = y + h * .33;
-    const zetRaam = (c: V, rot: number, s = soort) => { B.raam(c, rot, rb, rh, stn && s === 'ruitjes' ? 'kruis' : s); if (B.niv === 0) B.in(c, rot, () => { B.blok(0, -.1, .06, rb + .24, .1, .16, stn ? 'blok' : 'balk', { zonder: 'oa' }); B.blok(0, rh, .05, rb + .2, .1, .12, stn ? 'blok' : 'balk', { zonder: 'oa' }); if (s !== 'luikenOpen') for (const e of [1, -1]) B.blok(e * (rb / 2 + .05), 0, .055, .1, rh, .11, stn ? 'blok' : 'balk', { zonder: 'oab' }); }); };
+    const X_ = bb / 2, Z_ = dd / 2, gaten: Gat[][] = [[], [], [], []], gat = (c: V, rot: number, w: number, y0: number, y1: number) => { const i = ((Math.round(rot / (Math.PI / 2)) % 4) + 4) % 4, x = [c[0] + X_, Z_ - c[2], X_ - c[0], c[2] + Z_][i]; gaten[i].push([x - w / 2, x + w / 2, y0 - y, y1 - y]); };
+    const zetRaam = (c: V, rot: number, s = soort) => { const luik = o.luik ?? -1, open = luik >= 0 && s === 'ruitjes' && !stn; gat(c, rot, rb + (open ? .24 : .22), c[1] - .1, c[1] + rh + .1); B.detail(() => B.in(c, rot, () => raamfijn(B, rb, rh, s, stn, B.rnd() < .75 ? luik : -1, !!o.bloem && rot === 0 && v > 0 && B.rnd() < .7, stn && rot === 0))); B.raam(c, rot, rb, rh, stn && s === 'ruitjes' ? 'kruis' : s); if (B.niv === 0) B.in(c, rot, () => { B.blok(0, -.1, .06, rb + .24, .1, .16, stn ? 'blok' : 'balk', { zonder: 'oa' }); B.blok(0, rh, .05, rb + .2, .1, .12, stn ? 'blok' : 'balk', { zonder: 'oa' }); if (s !== 'luikenOpen') for (const e of [1, -1]) B.blok(e * (rb / 2 + .05), 0, .055, .1, rh, .11, stn ? 'blok' : 'balk', { zonder: 'oab' }); }); };
     const deur = v === 0 ? Math.min(nr - 1, o.deur ?? 0) : -1;
     for (let i = 0; i < nr; i++) {
       const x = -bb / 2 + (i + .5) * bb / nr;
-      if (i === deur) { const w = stn ? 1.25 : 1.1; B.raam([x, y + .02, dd / 2], 0, w, 2.05, stn ? 'beslagdeur' : 'plankdeur', { diep: .04 }); if (B.niv === 0) { B.blok(x, -.1, dd / 2 + .35, 1.5, .22, .7, 'breuk', { zonder: 'oa' }); B.blok(x, y + 2.05, dd / 2 + .06, w + .3, .16, .16, 'balk', { zonder: 'a' }); for (const e of [1, -1]) B.blok(x + e * (w / 2 + .07), y - .1, dd / 2 + .06, .14, 2.15, .15, stn ? 'blok' : 'balk', { zonder: 'oab' }); } }
-      else if (v === 0 && o.winkel && i < o.winkel + 1) { B.raam([x, y + .75, dd / 2], 0, bb / nr * .82, 1.35, 'winkel', { diep: .05 }); B.vier([x - bb / nr * .43, y + .72, dd / 2 + .55], [x + bb / nr * .43, y + .72, dd / 2 + .55], [x + bb / nr * .43, y + .8, dd / 2 + .02], [x - bb / nr * .43, y + .8, dd / 2 + .02], 'plank'); luifel(B, x, y + 2.35, dd / 2 + .03, bb / nr * .96, 1.15, Math.floor(B.rnd() * 4)); }
+      if (i === deur) { const w = stn ? 1.25 : 1.1; gat([x, y, dd / 2], 0, w + .3, y - .2, y + 2.24); B.detail(() => B.in([x, y, dd / 2], 0, () => deurfijn(B, w, 2.05, o.lamp ?? 0))); B.raam([x, y + .02, dd / 2], 0, w, 2.05, stn ? 'beslagdeur' : 'plankdeur', { diep: .04 }); if (B.niv === 0) { B.blok(x, -.1, dd / 2 + .35, 1.5, .22, .7, 'breuk', { zonder: 'oa' }); B.blok(x, y + 2.05, dd / 2 + .06, w + .3, .16, .16, 'balk', { zonder: 'a' }); for (const e of [1, -1]) B.blok(x + e * (w / 2 + .07), y - .1, dd / 2 + .06, .14, 2.15, .15, stn ? 'blok' : 'balk', { zonder: 'oab' }); } }
+      else if (v === 0 && o.winkel && i < o.winkel + 1) { gat([x, y, dd / 2], 0, bb / nr * .86, y + .6, y + 2.5); B.raam([x, y + .75, dd / 2], 0, bb / nr * .82, 1.35, 'winkel', { diep: .05 }); B.vier([x - bb / nr * .43, y + .72, dd / 2 + .55], [x + bb / nr * .43, y + .72, dd / 2 + .55], [x + bb / nr * .43, y + .8, dd / 2 + .02], [x - bb / nr * .43, y + .8, dd / 2 + .02], 'plank'); luifel(B, x, y + 2.35, dd / 2 + .03, bb / nr * .96, 1.15, Math.floor(B.rnd() * 4)); }
       else zetRaam([x, ry, dd / 2], 0);
       if (B.niv === 0 || v > 0) zetRaam([-x, ry, -dd / 2], Math.PI, 'luikenDicht');
     }
     const nz = Math.max(0, Math.floor(dd / 3.6)); for (let i = 0; i < nz; i++) { const z = -dd / 2 + (i + .5) * dd / nz; if (v > 0 || i % 2) { zetRaam([bb / 2, ry, -z], Math.PI / 2); zetRaam([-bb / 2, ry, z], -Math.PI / 2, v ? soort : 'luikenDicht'); } }
+    if (B.fijn) for (const [i, [a, c]] of rechthoek(bb, dd, y).entries()) B.detail(() => opWand(B, a, c, () => {
+      const L = len(min(c, a)), nv = Math.max(1, Math.round(L / BAAN)); if (laag === 'vakwerk') vakbalken(B, 0, L, h, (i + v * 2) * 1.5, (v % 2) * 2.8, L / nv / BAAN, h / 2.8, gaten[i]); else if (laag === 'plank' || laag === 'plankgrijs') deklatten(B, L, h, laag, gaten[i]);
+      if (stn && v === n - 1 && n > 1) kroonlijst(B, L, h); if (o.klim === i && v === 0) { const H = kr ? h : o.hl.reduce((s, x) => s + x, 0); klimop(B, L * .6, L - .15, H * .92, [...gaten[i], ...(kr ? [] : o.hl.slice(1).flatMap((_, q) => gaten[i].map(g => [g[0], g[1], h * (q + 1) + h * .3, h * (q + 1) + h * .3 + 1.6] as Gat)))], kr ? 170 : 420); }
+      if (i === 0 && v === 0 && nr > 1 && !o.winkel && o.luik !== undefined) { const j = deur === 0 ? nr - 1 : 0; B.in([(j + .5) * L / nr, .1, .02], 0, () => bank(B, 1.25)); }
+    }));
     y += h; verdH.push(y);
   }
   const ex = kr * (n - 1), bb = b + ex * 2 * (o.nok === 'z' ? .55 : .3), dd = d + ex * 2, gl = o.gevel ?? (o.wand[n - 1] ?? 'vakwerk'); const off = Math.round(B.rnd() * 3);
-  B.zadel(bb, dd, y, o.dakh, o.nok, o.dak, gl, { over: o.over, zak: o.dak === 'riet' ? .2 : .14, wolf: o.wolf, gevelO: { tint: 1 }, gevelUV: gl === 'vakwerk' ? (x, yy) => [(x + off * 1.5) / 6, (yy - y) / 5.6 + (n % 2) * .5] : undefined });
+  B.zadel(bb, dd, y, o.dakh, o.nok, o.dak, gl, { over: o.over, zak: o.dak === 'riet' ? .2 : .14, wolf: o.wolf, gaten: B.fijn && o.dakh > 2.4 ? (o.nok === 'z' ? [[-.52, .52, o.dakh * .22 - .08, o.dakh * .22 + 1.08], ...(o.dakh > 4 ? [[-.36, .36, o.dakh * .56 - .05, o.dakh * .56 + .65] as Gat] : [])] : [[-.45, .45, o.dakh * .22 - .08, o.dakh * .22 + .95]]) as Gat[] : [], gevelO: { tint: 1 }, gevelUV: gl === 'vakwerk' ? (x, yy) => [(x + off * 1.5) / 6, (yy - y) / 5.6 + (n % 2) * .5] : undefined });
   // Raam in de topgevel.
   if (o.nok === 'z' && o.dakh > 2.4) { B.raam([0, y + o.dakh * .22, dd / 2], 0, .8, 1, gl === 'blok' || gl === 'baksteen' ? 'kruis' : 'ruitjes'); if (B.niv === 0) B.balk([-bb / 2 * .62, y + o.dakh * .18, dd / 2 + .02], [bb / 2 * .62, y + o.dakh * .18, dd / 2 + .02], .16); if (o.dakh > 4) B.raam([0, y + o.dakh * .56, dd / 2], 0, .55, .6, 'luikenDicht'); }
   if (o.nok === 'x') for (const e of [1, -1]) if (o.dakh > 2.4) B.raam([e * bb / 2, y + o.dakh * .22, 0], e * Math.PI / 2, .7, .85, 'ruitjes');
@@ -77,6 +85,7 @@ function kapel(B: Bouwer, c: V, rot: number, b: number, h: number, diep: number,
   B.in(c, rot, () => { B.blok(0, 0, -diep / 2, b, h, diep, 'pleister', { zonder: 'oab', tint: 1 }); B.raam([0, .12, 0], 0, b * .78, h * .82, 'ruitjes', { diep: .02 }); B.zadel(b, diep, h, b * .62, 'z', dak, 'plank', { over: .18, kopover: .2, zak: 0, c: [0, -diep / 2] }); });
 }
 export function schoorsteen(B: Bouwer, x: number, y: number, z: number, h: number, dik = .75) {
+  B.detail(() => { B.blok(x, y + h - .3, z, dik + .1, .12, dik * .85 + .1, 'breuk', { zonder: '' }); for (let i = 0; i < 26; i++) { const k = i % 4, w = k % 2 ? dik * .85 : dik, d = (k % 2 ? dik : dik * .85) / 2; B.in([x, B.tussen(y + h * .25, y + h - .5), z], k * Math.PI / 2, () => B.blok(B.tussen(-.36, .36) * w, 0, d, B.tussen(.14, .3), B.tussen(.09, .16), B.tussen(.03, .07), 'breuk', { zonder: 'a', tint: .4, uo: B.rnd() })); } });
   B.blok(x, y, z, dik, h, dik * .85, 'breuk', { zonder: 'o' }); if (B.niv < 2) { B.blok(x, y + h - .1, z, dik + .22, .16, dik * .85 + .22, 'blok', { zonder: '' }); B.cil(x - dik * .18, y + h + .06, z, .13, .34, 6, 'stof', { ...B.kleur('bruin') }); B.cil(x + dik * .18, y + h + .06, z, .13, .28, 6, 'stof', { ...B.kleur('bruin') }); }
 }
 function luifel(B: Bouwer, x: number, y: number, z: number, b: number, diep: number, kl: number) {
@@ -94,23 +103,23 @@ function aanbouw(B: Bouwer, x: number, z: number, b: number, d: number, dak: Laa
 const HUIZEN: Record<string, Huis> = {
   // Stand 1: hutten van leem, hout en riet.
   h1a: { b: 6, d: 5, hl: [2.3], nok: 'x', dak: 'riet', dakh: 3.1, wand: ['pleister'], raam: 'luikenDicht', deur: 1, ramen: 3, wolf: .55, over: .55, schoorsteen: null, ver: 3 },
-  h1b: { b: 5.4, d: 6.4, hl: [2.4], nok: 'z', dak: 'riet', dakh: 3.3, wand: ['vakwerk'], raam: 'luikenDicht', deur: 0, ramen: 2, over: .5, schoorsteen: [1.2, -1.6], ver: 0 },
-  h1c: { b: 6.4, d: 4.8, hl: [2.4], nok: 'x', dak: 'leien', dakh: 2.9, wand: ['plank'], raam: 'luikenDicht', deur: 0, ramen: 3, schoorsteen: [-2.4, 0], schuur: [4.1, -.4, 1.9, 3.6], ver: 3 },
-  h1d: { b: 5.6, d: 5.2, hl: [2.3], nok: 'x', dak: 'riet', dakh: 3, wand: ['breuk'], raam: 'luikenDicht', deur: 1, ramen: 2, wolf: .4, over: .5, schoorsteen: [2.1, 0], ver: 1 },
+  h1b: { b: 5.4, d: 6.4, hl: [2.4], nok: 'z', dak: 'riet', dakh: 3.3, wand: ['vakwerk'], raam: 'luikenDicht', deur: 0, ramen: 2, over: .5, schoorsteen: [1.2, -1.6], ver: 0, luik: 1, klim: 1 },
+  h1c: { b: 6.4, d: 4.8, hl: [2.4], nok: 'x', dak: 'leien', dakh: 2.9, wand: ['plank'], raam: 'luikenDicht', deur: 0, ramen: 3, schoorsteen: [-2.4, 0], schuur: [4.1, -.4, 1.9, 3.6], ver: 3, luik: 1 },
+  h1d: { b: 5.6, d: 5.2, hl: [2.3], nok: 'x', dak: 'riet', dakh: 3, wand: ['breuk'], raam: 'luikenDicht', deur: 1, ramen: 2, wolf: .4, over: .5, schoorsteen: [2.1, 0], ver: 1, klim: 3, luik: 1 },
   // Stand 2: vakwerkhuizen met uitkraging.
-  h2a: { b: 6, d: 8, hl: [2.7, 2.6], nok: 'z', dak: 'leien', dakh: 4, wand: ['breuk', 'vakwerk'], kraag: .45, schoorsteen: [1.6, -2], ramen: 2, ver: 0 },
-  h2b: { b: 7.4, d: 7, hl: [2.7, 2.6], nok: 'x', dak: 'pannen', dakh: 3.7, wand: ['vakwerk', 'vakwerk'], kraag: .4, kapellen: 2, schoorsteen: [-2.4, -.6], ramen: 3, ver: 0 },
-  h2c: { b: 5.6, d: 8.6, hl: [2.7, 2.6], nok: 'z', dak: 'pannen', dakh: 4.3, wand: ['vakwerk', 'vakwerk'], kraag: .5, winkel: 1, ramen: 2, deur: 1, schoorsteen: [-1.4, -2.4], bord: true, ver: 0 },
-  h2d: { b: 8, d: 6.6, hl: [2.7, 2.5], nok: 'x', dak: 'rood', dakh: 3.6, wand: ['breuk', 'vakwerk'], kraag: .35, kapellen: 1, schoorsteen: [2.8, 0], ramen: 3, deur: 1, raam: 'luikenOpen', ver: 0 },
-  h2e: { b: 6.4, d: 7.4, hl: [2.7, 2.5], nok: 'z', dak: 'leien', dakh: 4.1, wand: ['breuk', 'plank'], kraag: .3, schoorsteen: [1.8, .6], ramen: 2, raam: 'luikenOpen', ver: 3, schuur: [0, -5, 4, 2.6] },
+  h2a: { b: 6, d: 8, hl: [2.7, 2.6], nok: 'z', dak: 'leien', dakh: 4, wand: ['breuk', 'vakwerk'], kraag: .45, schoorsteen: [1.6, -2], ramen: 2, ver: 0, luik: 0, bloem: true, klim: 0, lamp: 1 },
+  h2b: { b: 7.4, d: 7, hl: [2.7, 2.6], nok: 'x', dak: 'pannen', dakh: 3.7, wand: ['vakwerk', 'vakwerk'], kraag: .4, kapellen: 2, schoorsteen: [-2.4, -.6], ramen: 3, ver: 0, luik: 1, bloem: true, lamp: -1 },
+  h2c: { b: 5.6, d: 8.6, hl: [2.7, 2.6], nok: 'z', dak: 'pannen', dakh: 4.3, wand: ['vakwerk', 'vakwerk'], kraag: .5, winkel: 1, ramen: 2, deur: 1, schoorsteen: [-1.4, -2.4], bord: true, ver: 0, luik: 0, bloem: true, klim: 1, lamp: 1 },
+  h2d: { b: 8, d: 6.6, hl: [2.7, 2.5], nok: 'x', dak: 'rood', dakh: 3.6, wand: ['breuk', 'vakwerk'], kraag: .35, kapellen: 1, schoorsteen: [2.8, 0], ramen: 3, deur: 1, raam: 'luikenOpen', ver: 0, bloem: true, klim: 1, lamp: 1 },
+  h2e: { b: 6.4, d: 7.4, hl: [2.7, 2.5], nok: 'z', dak: 'leien', dakh: 4.1, wand: ['breuk', 'plank'], kraag: .3, schoorsteen: [1.8, .6], ramen: 2, raam: 'luikenOpen', ver: 3, schuur: [0, -5, 4, 2.6], bloem: true, klim: 3 },
   // Stand 3: burgerhuizen, drie lagen.
-  h3a: { b: 6.4, d: 9.6, hl: [3, 2.7, 2.6], nok: 'z', dak: 'leien', dakh: 5, wand: ['breuk', 'vakwerk', 'vakwerk'], kraag: .42, ramen: 3, deur: 0, winkel: 1, schoorsteen: [1.8, -2.6], bord: true, ver: 0 },
-  h3b: { b: 8.6, d: 8.6, hl: [3, 2.7, 2.6], nok: 'x', dak: 'pannen', dakh: 4.6, wand: ['blok', 'vakwerk', 'vakwerk'], kraag: .38, kapellen: 3, ramen: 4, deur: 1, schoorsteen: [-3, 0], ver: 0 },
-  h3c: { b: 6, d: 10, hl: [3, 2.8, 2.6], nok: 'z', dak: 'rood', dakh: 5.2, wand: ['baksteen', 'baksteen', 'vakwerk'], kraag: .25, ramen: 2, deur: 0, schoorsteen: [-1.6, -3], ver: 2 },
-  h3d: { b: 9, d: 8, hl: [3, 2.7, 2.5], nok: 'x', dak: 'leien', dakh: 4.8, wand: ['breuk', 'vakwerk', 'vakwerk'], kraag: .4, kapellen: 2, ramen: 4, deur: 2, winkel: 1, raam: 'luikenOpen', schoorsteen: [3.2, -.4], ver: 0 },
+  h3a: { b: 6.4, d: 9.6, hl: [3, 2.7, 2.6], nok: 'z', dak: 'leien', dakh: 5, wand: ['breuk', 'vakwerk', 'vakwerk'], kraag: .42, ramen: 3, deur: 0, winkel: 1, schoorsteen: [1.8, -2.6], bord: true, ver: 0, luik: 0, bloem: true, lamp: 1 },
+  h3b: { b: 8.6, d: 8.6, hl: [3, 2.7, 2.6], nok: 'x', dak: 'pannen', dakh: 4.6, wand: ['blok', 'vakwerk', 'vakwerk'], kraag: .38, kapellen: 3, ramen: 4, deur: 1, schoorsteen: [-3, 0], ver: 0, luik: 1, bloem: true, klim: 3, lamp: -1 },
+  h3c: { b: 6, d: 10, hl: [3, 2.8, 2.6], nok: 'z', dak: 'rood', dakh: 5.2, wand: ['baksteen', 'baksteen', 'vakwerk'], kraag: .25, ramen: 2, deur: 0, schoorsteen: [-1.6, -3], ver: 2, luik: 0, bloem: true, klim: 1, lamp: 1 },
+  h3d: { b: 9, d: 8, hl: [3, 2.7, 2.5], nok: 'x', dak: 'leien', dakh: 4.8, wand: ['breuk', 'vakwerk', 'vakwerk'], kraag: .4, kapellen: 2, ramen: 4, deur: 2, winkel: 1, raam: 'luikenOpen', schoorsteen: [3.2, -.4], ver: 0, bloem: true, klim: 1, lamp: 1 },
   // Stand 4: patriciërs, steen.
-  h4a: { b: 10, d: 11, hl: [3.4, 3.2, 3], nok: 'x', dak: 'lei', dakh: 5.6, wand: ['blok', 'blok', 'blok'], kapellen: 3, ramen: 4, deur: 1, raam: 'kruis', schoorsteen: [-4, 0], ver: 1 },
-  h4b: { b: 8.6, d: 12, hl: [3.4, 3.2, 3], nok: 'z', dak: 'lei', dakh: 6.4, wand: ['blok', 'baksteen', 'baksteen'], ramen: 3, deur: 1, raam: 'kruis', kapellen: 2, schoorsteen: [2.6, -3], ver: 2 },
+  h4a: { b: 10, d: 11, hl: [3.4, 3.2, 3], nok: 'x', dak: 'lei', dakh: 5.6, wand: ['blok', 'blok', 'blok'], kapellen: 3, ramen: 4, deur: 1, raam: 'kruis', schoorsteen: [-4, 0], ver: 1, klim: 3, lamp: 1 },
+  h4b: { b: 8.6, d: 12, hl: [3.4, 3.2, 3], nok: 'z', dak: 'lei', dakh: 6.4, wand: ['blok', 'baksteen', 'baksteen'], ramen: 3, deur: 1, raam: 'kruis', kapellen: 2, schoorsteen: [2.6, -3], ver: 2, klim: 0, lamp: -1 },
 };
 for (const [k, h] of Object.entries(HUIZEN)) M(k, B => {
   huis(B, h);
@@ -152,7 +161,7 @@ M('boerderij', B => {
   B.in([11, 0, -3], Math.PI / 2, () => { huis(B, { b: 13, d: 8, hl: [3.2], nok: 'x', dak: 'riet', dakh: 5.4, wand: ['plank'], ramen: 0, wolf: .4, over: .7, schoorsteen: null, ver: 3 }); if (B.niv < 2) { B.raam([0, 0, 4], 0, 3.2, 3, 'poort', { diep: .05 }); B.raam([0, 0, -4], Math.PI, 3.2, 3, 'poort', { diep: .05 }); } });
   if (B.niv < 2) { hooiberg(B, -8, -4, 2.1, 3.4); vat(B, 5.6, 0, 3.8); }
 }, { bereik: 5 });
-export function hooiberg(B: Bouwer, x: number, z: number, r: number, h: number) { B.draaibank(x, z, [[r * .92, 0], [r, h * .3], [r * .85, h * .6], [r * .4, h * .9], [0, h]], [12, 8, 5][B.niv], 'riet', { tint: 1 }); }
+export function hooiberg(B: Bouwer, x: number, z: number, r: number, h: number) { if (B.fijn) B.detail(() => hooi(B, x, z, r, h)); else B.draaibank(x, z, [[r * .92, 0], [r, h * .3], [r * .85, h * .6], [r * .4, h * .9], [0, h]], [12, 8, 5][B.niv], 'riet', { tint: 1 }); }
 M('hooiberg', B => hooiberg(B, 0, 0, 1.6, 2.8));
 M('graanschuur', B => { huis(B, { b: 12, d: 8, hl: [3.6], nok: 'x', dak: 'leien', dakh: 4.8, wand: ['plank'], ramen: 0, ver: 3, schoorsteen: null }); if (B.niv < 2) B.raam([0, 0, 4], 0, 3, 3, 'poort', { diep: .05 }); }, { bereik: 5 });
 M('molen', B => {

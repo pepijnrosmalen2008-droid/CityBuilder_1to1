@@ -148,6 +148,10 @@ Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
 - Mensen zijn echte figuren met gezicht, handen, plooien en gewrichten: man, vrouw, kind, monnik, soldaat, edelman en edelvrouw (`bak/mensen.ts`). Hoofddeksel, haar, baard, kleding, huidskleur en wat iemand draagt volgen uit het zaad; één model geeft zo honderden verschillende mensen in dezelfde tekenopdracht.
 - Op Hoog komt daar gloed bij rond zon, ramen, vuur en schittering op het water, plus zachte schaduw in hoeken (`src/render/effect.ts`). Laag en Midden tekenen rechtstreeks en betalen daar niets voor.
 - Ultra gaat voor levensecht: schaduw die zachter wordt met de afstand, licht dat van muren en grond terugkaatst, spiegeling van de oever in het water, lichtbundels, echte grassprieten (`src/render/gras.ts`) en fijnere bomen met losse bladeren die alleen dan worden geladen.
+- Dicht bij de camera krijgt Ultra een eigen huismodel (`bak/fijn.ts` → `public/bak/fijn.*`, 1.700 tot 15.000 driehoeken): balken die uit het pleister steken, luiken, bloembakken, deurbeslag, lantaarns, banken, klimop, golvende daken met losse pannen, rieten randen en kraagstenen onder de weergang. Het gewone model en het fijne delen hun basisvorm, dus er verspringt niets bij het wisselen. Dat gebeurt op 44 meter (`LF` in `src/render/bieb.ts`), en dichterbij als het toestel het zwaar heeft.
+- De natuur op Ultra (`src/render/ondergroei.ts`, `bak/natuur.mjs`): varens, brandnetels, struiken, jonge sparren, stronken, omgevallen stammen, rotsen en takken uit CC0-scans, per vak rond de camera uitgezaaid volgens bos, bosrand, helling, oever en akker. Daarbij hooiland, bloemenvelden, rietkragen, kiezeloevers, zonnevlekken op de bosbodem, onkruid langs muren en akkers met echte voren.
+- Achter de huizen staan op Ultra moestuinen, waslijnen, kippenhokken en haardhout (`bak/modellen3.ts`, geplaatst in `src/render/stad.ts`).
+- De scherpe texturen (1024 pixels) en de fijne huizen laadt `verfijn()` in `src/render/beeld.ts` na, als het spel al loopt; op Hoog alleen de texturen.
 - Lage gouden zon, blauwe nevel, wolkenschaduw, zachte schaduwen, seizoenen en nacht met verlichte ramen.
 
 ## Prestatiebudget
@@ -156,7 +160,7 @@ Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
 | Laag | oude telefoon, kantoorlaptop | tot 0,3 miljoen | tot 130 |
 | Midden | telefoon of laptop uit het midden- en budgetsegment | tot 0,45 miljoen | tot 130 |
 | Hoog | gewone laptop, nieuwe telefoon | tot 1,5 miljoen | tot 250 |
-| Ultra | losse videokaart, nieuwe Mac; alleen als je hem zelf kiest | tot 1,8 miljoen | tot 250 |
+| Ultra | losse videokaart, nieuwe Mac of recente iPhone; alleen als je hem zelf kiest | tot 1,8 miljoen | tot 250 |
 
 Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,57 miljoen en 190 opdrachten (straatniveau in de hoofdstad). Laag en Midden gebruiken daarvoor een grover landschap en minder bomen.
 

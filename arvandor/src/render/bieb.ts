@@ -16,7 +16,7 @@ export const STAP_I = 8;
 /** Zo steil loopt de onzichtbare helling rond gebouwen op (meter omhoog per meter). */ const HELLING = 4;
 export interface HoogteKaart { h: Float32Array; /** Zonder helling. */ echt: Float32Array; n: number; c: number; R: number }
 export class Bieb {
-  geos: THREE.InstancedBufferGeometry[][] = []; info: ModelInfo[] = []; nr = new Map<string, number>(); namen: string[]; bomen: Record<string, { R: number; cen: [number, number, number]; hoogte: number; breed: number }>; private at: Record<string, THREE.BufferAttribute>; private ix: THREE.BufferAttribute; schaal: number;
+  /** Tot hoe ver (m) de fijnste huismodellen staan; beeld.ts maakt dit korter op een traag toestel. */ fijnAf = LF; geos: THREE.InstancedBufferGeometry[][] = []; info: ModelInfo[] = []; nr = new Map<string, number>(); namen: string[]; bomen: Record<string, { R: number; cen: [number, number, number]; hoogte: number; breed: number }>; private at: Record<string, THREE.BufferAttribute>; private ix: THREE.BufferAttribute; schaal: number;
   constructor(j: Bibliotheek & { bomen: Bieb['bomen'] }, buf: ArrayBuffer) {
     const v = j.vc; let o = 0; const p = new Int16Array(buf, o, v * 4); o += v * 8; const n = new Int8Array(buf, o, v * 4); o += v * 4; const u = new Uint16Array(buf, o, v * 2); o += v * 4; const e = new Uint8Array(buf, o, v * 4); o += v * 4; const ix = new Uint32Array(buf, o, j.ic); this.schaal = j.schaal; this.bomen = j.bomen;
     this.at = { p: new THREE.BufferAttribute(p, 4, true), n: new THREE.BufferAttribute(n, 4, true), u: new THREE.Float16BufferAttribute(u, 2), e: new THREE.BufferAttribute(e, 4, false) }; this.ix = new THREE.BufferAttribute(ix, 1); this.namen = Object.keys(j.modellen); this.namen.forEach((k, i) => { this.nr.set(k, i); this.info.push(j.modellen[k]); });
@@ -37,16 +37,19 @@ export class Bieb {
 
 /** Verzamelt per model en detailniveau de zichtbare instanties en tekent ze. */
 export class Emmers {
-  private em = new Map<number, { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; d: Float32Array; b: THREE.InstancedInterleavedBuffer; n: number }>(); private mats: THREE.Material[]; driehoeken = 0; opdrachten = 0;
+  private em = new Map<number, { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; d: Float32Array; b: THREE.InstancedInterleavedBuffer; n: number }>(); private mats: THREE.Material[]; driehoeken = 0; opdrachten = 0; private fijn: Emmers | null = null; private fijnNr: number[] = [];
   constructor(private bieb: Bieb, private scene: THREE.Scene, mat: THREE.Material | THREE.Material[], private kies: (m: number) => number = () => 0, private orde = 0) { this.mats = Array.isArray(mat) ? mat : [mat]; }
-  begin() { for (const e of this.em.values()) e.n = 0; }
+  /** Van heel dichtbij (stand Ultra) komen gebouwen uit een eigen bibliotheek met reliëf, luiken en losse pannen. */
+  zetFijn(b: Bieb) { this.fijn = new Emmers(b, this.scene, this.mats); this.fijnNr = this.bieb.namen.map(n => b.nr.get(n) ?? -1); }
+  dichtbij(m: number, a: Float32Array, o: number) { if (this.fijn && this.fijnNr[m] >= 0) this.fijn.zet(this.fijnNr[m], 0, a, o); else this.zet(m, 0, a, o); }
+  begin() { for (const e of this.em.values()) e.n = 0; this.fijn?.begin(); }
   zet(m: number, niv: number, a: Float32Array, o: number) {
     const k = m * 4 + Math.min(niv, this.bieb.info[m].niv.length - 1); let e = this.em.get(k); if (!e) { const g = this.bieb.geo(m, k & 3), d = new Float32Array(16 * STAP_I), b = new THREE.InstancedInterleavedBuffer(d, STAP_I); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(b, 4, 4)); const mesh = new THREE.Mesh(g, this.mats[this.kies(m)]); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = this.orde; this.scene.add(mesh); e = { mesh, geo: g, d, b, n: 0 }; this.em.set(k, e); }
     if ((e.n + 1) * STAP_I > e.d.length) { const d = new Float32Array(e.d.length * 2); d.set(e.d); e.d = d; const b = new THREE.InstancedInterleavedBuffer(d, STAP_I); b.setUsage(THREE.DynamicDrawUsage); e.b = b; const og = e.geo; const g = this.bieb.geo(m, k & 3); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(b, 4, 4)); e.geo = g; e.mesh.geometry = g; void og; }
     const q = e.n++ * STAP_I, d = e.d; for (let i = 0; i < STAP_I; i++) d[q + i] = a[o + i];
   }
-  eind() { this.driehoeken = this.opdrachten = 0; for (const [k, e] of this.em) { e.mesh.visible = e.n > 0; if (!e.n) continue; e.geo.instanceCount = e.n; e.b.clearUpdateRanges(); e.b.addUpdateRange(0, e.n * STAP_I); e.b.needsUpdate = true; const I = this.bieb.info[k >> 2]; this.driehoeken += I.niv[k & 3].ic / 3 * e.n; this.opdrachten++; } }
-  weg() { for (const e of this.em.values()) { this.scene.remove(e.mesh); this.bieb.los(e.geo); } this.em.clear(); }
+  eind() { this.driehoeken = this.opdrachten = 0; for (const [k, e] of this.em) { e.mesh.visible = e.n > 0; if (!e.n) continue; e.geo.instanceCount = e.n; e.b.clearUpdateRanges(); e.b.addUpdateRange(0, e.n * STAP_I); e.b.needsUpdate = true; const I = this.bieb.info[k >> 2]; this.driehoeken += I.niv[k & 3].ic / 3 * e.n; this.opdrachten++; } if (this.fijn) { this.fijn.eind(); this.driehoeken += this.fijn.driehoeken; this.opdrachten += this.fijn.opdrachten; } }
+  weg() { this.fijn?.weg(); for (const e of this.em.values()) { this.scene.remove(e.mesh); this.bieb.los(e.geo); } this.em.clear(); }
   wissel(mat: THREE.Material[]) { this.mats = mat; for (const [k, e] of this.em) e.mesh.material = mat[this.kies(k >> 2)]; }
 }
 
@@ -71,12 +74,12 @@ export class Verzameling {
   /** Zichtbare instanties voor de camera. `f` schaalt de detailafstanden. */
   voorCamera(E: Emmers, fr: THREE.Frustum, oog: THREE.Vector3, f: number, ver: number) {
     const b = new THREE.Box3(), L0 = LOD0 * f, L1 = LOD1 * f; for (const c of this.cel.values()) { if (!c.n) continue; const dx = c.x - oog.x, dz = c.z - oog.z; const buiten = dx * dx + dz * dz > (ver + 60) ** 2; if (buiten && (!c.groot || dx * dx + dz * dz > 81e6)) continue; b.min.set(c.x - 58, c.y0, c.z - 58); b.max.set(c.x + 58, c.y1, c.z + 58); if (!fr.intersectsBox(b)) continue;
-      for (let k = 0; k < c.n; k++) { const o = k * STAP_I, m = c.m[k], I = this.bieb.info[m], x = c.d[o] - oog.x, y = c.d[o + 1] - oog.y, z = c.d[o + 2] - oog.z, r = I.r * c.d[o + 4], d = Math.max(0, Math.sqrt(x * x + y * y + z * z) - r * .6); if (buiten && I.r <= 21) continue; const g = Math.max(.35, Math.min(2.4, r / 9)); if (r < 2.4 && d > r * 130 * f) continue; E.zet(m, d < L0 * g ? 0 : d < L1 * g ? 1 : 2, c.d, o); } }
+      for (let k = 0; k < c.n; k++) { const o = k * STAP_I, m = c.m[k], I = this.bieb.info[m], x = c.d[o] - oog.x, y = c.d[o + 1] - oog.y, z = c.d[o + 2] - oog.z, r = I.r * c.d[o + 4], d = Math.max(0, Math.sqrt(x * x + y * y + z * z) - r * .6); if (buiten && I.r <= 21) continue; const g = Math.max(.35, Math.min(2.4, r / 9)); if (r < 2.4 && d > r * 130 * f) continue; if (d < this.bieb.fijnAf * g) E.dichtbij(m, c.d, o); else E.zet(m, d < L0 * g ? 0 : d < L1 * g ? 1 : 2, c.d, o); } }
   }
   /** Alles binnen een cirkel, voor de schaduwkaarten. */
   binnen(E: Emmers, mx: number, mz: number, R: number, niv: number, min = 0, grof = false) { for (const c of this.cel.values()) { if (Math.hypot(c.x - mx, c.z - mz) > R + 90) continue; for (let k = 0; k < c.n; k++) { const m = c.m[k], I = this.bieb.info[m]; if (I.r < min) continue; E.zet(m, I.r > 24 && !grof ? Math.min(niv, 1) : niv, c.d, k * STAP_I); } } }
 }
-export const LOD0 = 62, LOD1 = 230;
+export const LOD0 = 62, LOD1 = 230, LF = 44;
 
 const num = (n: number) => n.toFixed(1), L = (l: typeof LAGEN[number]) => num(laagNr(l));
 /** Gemeenschappelijk: plaatsing en beweging van een instantie. */

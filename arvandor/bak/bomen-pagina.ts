@@ -6,19 +6,20 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
-interface Opt { naam: string; url: string; alfa: string; knopen: string[] | null; blad: string; hoogte: number; naald: boolean; frame: number; K: [number, number]; kaart: number; k: number; /** Alleen de fijne modellen voor stand Ultra maken. */ fijn?: boolean; fijnK?: number }
+interface Opt { naam: string; url: string; alfa: string; knopen: string[] | null; blad: string; hoogte: number; naald: boolean; frame: number; K: [number, number]; kaart: number; k: number; /** Alleen de fijne modellen voor stand Ultra maken. */ fijn?: boolean; /** Alleen de bladkaarten opnieuw. */ blad2?: boolean; fijnK?: number; /** Driehoeken voor het hout per niveau. */ hout?: [number, number] }
 const G = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false });
 const post = (naam: string, data: BodyInit) => fetch('/uit/' + naam, { method: 'POST', body: data });
 const log = (...a: unknown[]) => console.log(...a);
 
 const VS = `attribute float aAo; varying vec2 vUv; varying vec3 vN; varying float vAo; varying vec3 vP;
 void main(){ vUv = uv; vN = normal; vAo = aAo; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const FS = `uniform sampler2D tK, tA; uniform float uAlfa, uModus; uniform vec3 uMid; uniform vec4 uBol; varying vec2 vUv; varying vec3 vN; varying float vAo; varying vec3 vP;
+const FS = `uniform sampler2D tK, tA; uniform float uAlfa, uModus; uniform vec3 uMid; uniform vec4 uBol; uniform vec3 uUit; uniform float uRafel; varying vec2 vUv; varying vec3 vN; varying float vAo; varying vec3 vP;
 float h(vec3 p){ return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.7))) * 43758.5); }
 void main(){
   if (uAlfa > 0.5 && texture2D(tA, vUv).r < 0.3) discard;
-  if (uBol.w > 0.0 && distance(vP, uBol.xyz) > uBol.w * (0.72 + 0.28 * h(vP * 3.0 / uBol.w))) discard;
-  if (uModus < 0.5) { vec3 k = texture2D(tK, vUv).rgb; gl_FragColor = vec4(k * (0.82 + 0.18 * vAo), 1.0); }
+  // Bladkaart: naar de rand toe steeds minder plukjes, zodat de kroon rafelt in plaats van bolletjes te vormen.
+  if (uBol.w > 0.0 && distance(vP, uBol.xyz) > uBol.w * mix(1.0, 0.5 + 0.5 * h(vP * 11.0 / uBol.w) * (0.55 + 0.45 * h(vP * 4.0 / uBol.w + 9.0)), uRafel)) discard;
+  if (uModus < 0.5) { vec3 k = texture2D(tK, vUv).rgb; if (uBol.w > 0.0) { /* wat dieper in de kluit zit ligt in de schaduw van de rest */ float dp = dot(vP - uBol.xyz, uUit) / uBol.w; vec3 q = normalize(gl_FrontFacing ? vN : -vN); k *= mix(0.42, 1.08, smoothstep(-0.55, 0.5, dp)) * (0.9 + 0.2 * abs(q.y)); } gl_FragColor = vec4(k * (0.82 + 0.18 * vAo), 1.0); }
   else { vec3 n = normalize(gl_FrontFacing ? vN : -vN);
     // Blad: mengen met de bolnormaal van de kroon; geeft zachte, ronde belichting.
     if (uAlfa > 0.5) { vec3 b = normalize(vP - uMid); if (dot(n, b) < 0.0) n = -n; n = normalize(mix(n, b, 0.6)); }
@@ -69,14 +70,14 @@ async function bak(o: Opt) {
   const gltf = await new GLTFLoader().loadAsync(o.url);
   const alfa = await tex(o.alfa); alfa.generateMipmaps = false; alfa.minFilter = THREE.LinearFilter; // geen mipmaps: die maken blad op afstand te dun
   gltf.scene.updateMatrixWorld(true);
-  const delen: { geo: THREE.BufferGeometry; blad: boolean; k: THREE.Texture }[] = [];
+  const delen: { geo: THREE.BufferGeometry; blad: boolean; k: THREE.Texture; stam: boolean }[] = [];
   gltf.scene.traverse(q => {
     const m = q as THREE.Mesh; if (!m.isMesh) return;
     if (o.knopen && !o.knopen.some(k => m.name.includes(k) || (m.parent?.name ?? '').includes(k))) return;
     const mat = m.material as THREE.MeshStandardMaterial;
     const g = m.geometry; const w = new THREE.Matrix4().makeRotationFromQuaternion(m.quaternion); g.applyMatrix4(w);
     const k = mat.map!; k.colorSpace = THREE.NoColorSpace; k.needsUpdate = true;
-    delen.push({ geo: g, blad: mat.name.includes(o.blad), k });
+    delen.push({ geo: g, blad: mat.name.includes(o.blad), k, stam: /trunk|^island_tree_02$/.test(mat.name) });
   });
   // Maat: voet op nul, midden van de stam op de oorsprong, hoogte volgens opgave.
   const doos = new THREE.Box3(); for (const d of delen) { d.geo.computeBoundingBox(); doos.union(d.geo.boundingBox!); }
@@ -108,12 +109,12 @@ async function bak(o: Opt) {
     aoV[(k * V + j) * V + i] = s / richt.length;
   }
   const ao = (x: number, y: number, z: number) => { const q = vi(x, y, z); return q < 0 ? 1 : aoV[q]; };
-  const scene = new THREE.Scene(), mats: THREE.ShaderMaterial[] = [];
+  const scene = new THREE.Scene(), mats: THREE.ShaderMaterial[] = [], stammen: THREE.Mesh[] = [];
   for (const d of delen) {
     const p = d.geo.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = Math.min(1, ao(p.getX(i), p.getY(i), p.getZ(i)) * 1.15);
     d.geo.setAttribute('aAo', new THREE.BufferAttribute(a, 1));
-    const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide, uniforms: { tK: { value: d.k }, tA: { value: alfa }, uAlfa: { value: d.blad ? 1 : 0 }, uModus: { value: 0 }, uMid: { value: kroonMid }, uBol: { value: new THREE.Vector4(0, 0, 0, 0) } } });
-    mats.push(m); const me = new THREE.Mesh(d.geo, m); me.frustumCulled = false; scene.add(me);
+    const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide, uniforms: { tK: { value: d.k }, tA: { value: alfa }, uAlfa: { value: d.blad ? 1 : 0 }, uModus: { value: 0 }, uMid: { value: kroonMid }, uBol: { value: new THREE.Vector4(0, 0, 0, 0) }, uUit: { value: new THREE.Vector3() }, uRafel: { value: o.hout ? .35 : 1 } } });
+    mats.push(m); const me = new THREE.Mesh(d.geo, m); me.frustumCulled = false; scene.add(me); if (d.stam) stammen.push(me);
   }
   // 1. Impostor.
   const cen = doos.getCenter(new THREE.Vector3()); let R = 0;
@@ -122,14 +123,14 @@ async function bak(o: Opt) {
   const F = 8, fr = o.frame, N = F * fr, atA = new Uint8ClampedArray(N * N * 4), atB = new Uint8ClampedArray(N * N * 4);
   const cam = new THREE.OrthographicCamera(-R, R, R, -R, .1, R * 4);
   const foto = (c: THREE.Camera, px: number, ss: number) => { mats.forEach(m => m.uniforms.uModus.value = 0); const k = teken(scene, c, px, ss); mats.forEach(m => m.uniforms.uModus.value = 1); const n = teken(scene, c, px, ss); return verklein(k.d, n.d, k.n, ss); };
-  for (let j = 0; j < F; j++) for (let i = 0; i < F; i++) {
+  if (!o.blad2) for (let j = 0; j < F; j++) for (let i = 0; i < F; i++) {
     const dir = hemiDir(i / (F - 1), j / (F - 1));
     cam.position.copy(cen).addScaledVector(dir, R * 2); cam.up.set(0, 1, 0); if (dir.y > .999) cam.up.set(0, 0, -1); cam.lookAt(cen); cam.updateMatrixWorld();
     const { a, b, m } = foto(cam, fr, 3); smeer(a, b, m, 6);
     for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const s = (y * m + x) * 4, q = ((j * m + y) * N + i * m + x) * 4; for (let k = 0; k < 4; k++) { atA[q + k] = a[s + k]; atB[q + k] = b[s + k]; } }
   }
-  log(o.naam, 'impostor klaar', ((performance.now() - t0) / 1000).toFixed(0) + ' s', 'R', R.toFixed(2));
-  await post(`${o.naam}-imp-k.rgba?w=${N}&h=${N}`, atA.buffer); await post(`${o.naam}-imp-n.rgba?w=${N}&h=${N}`, atB.buffer);
+  if (!o.blad2) log(o.naam, 'impostor klaar', ((performance.now() - t0) / 1000).toFixed(0) + ' s', 'R', R.toFixed(2));
+  if (!o.blad2) await post(`${o.naam}-imp-k.rgba?w=${N}&h=${N}`, atA.buffer); if (!o.blad2) await post(`${o.naam}-imp-n.rgba?w=${N}&h=${N}`, atB.buffer);
   // 2. Bladkaarten: vier stukken buitenkroon.
   let zaad = 7; const rnd = () => { zaad = (zaad * 16807) % 2147483647; return zaad / 2147483647; };
   const kmeans = (K: number, n: number) => {
@@ -150,16 +151,18 @@ async function bak(o: Opt) {
   const rang = kmeans(o.K[0], 7000).map(c => ({ ...c, n: telBij(c.p) })).sort((a, b) => b.n - a.n), groot: typeof rang = [];
   for (const c of rang) if (groot.length < 4 && groot.every(g => g.p.distanceTo(c.p) > rr0 * .9)) groot.push(c); while (groot.length < 4) groot.push(rang[groot.length]);
   const KN = 1024, kA = new Uint8ClampedArray(KN * KN * 4), kB = new Uint8ClampedArray(KN * KN * 4);
+  for (const s of stammen) s.visible = false; // geen stukken stam op een bladkaart
   for (let q = 0; q < 4; q++) {
     const c = groot[q], rr = Math.max(maat.x, maat.y) * o.kaart;
     const uit = c.p.clone().sub(kroonMid).normalize(); if (o.naald) { uit.y = .75; uit.normalize(); } else { uit.y = uit.y * .5 + .1; uit.normalize(); }
-    mats.forEach(m => m.uniforms.uBol.value.set(c.p.x, c.p.y, c.p.z, rr));
+    mats.forEach(m => { m.uniforms.uBol.value.set(c.p.x, c.p.y, c.p.z, rr); m.uniforms.uUit.value.copy(uit); });
     const kc = new THREE.OrthographicCamera(-rr, rr, rr, -rr, .01, rr * 6); kc.position.copy(c.p).addScaledVector(uit, rr * 3); kc.up.set(0, 1, 0); kc.lookAt(c.p); kc.updateMatrixWorld();
     const { a, b, m } = foto(kc, 512, 3); smeer(a, b, m, 24);
     for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const s = (y * m + x) * 4, t = (((q >> 1) * m + y) * KN + (q & 1) * m + x) * 4; for (let k = 0; k < 4; k++) { kA[t + k] = a[s + k]; kB[t + k] = b[s + k]; } }
   }
   mats.forEach(m => m.uniforms.uBol.value.set(0, 0, 0, 0));
   await post(`${o.naam}-blad-k.rgba?w=${KN}&h=${KN}`, kA.buffer); await post(`${o.naam}-blad-n.rgba?w=${KN}&h=${KN}`, kB.buffer);
+  for (const s of stammen) s.visible = true; if (o.blad2) { log(o.naam, 'bladkaarten klaar'); return; }
   // 3. Modellen. Stam: doorsneden van het echte hout per hoogte; takken: vanaf de stam naar de bladgroepen.
   const stam: { p: THREE.Vector3; r: number }[] = [];
   const HS = 9, top = o.naald ? .9 : .42;
@@ -236,6 +239,6 @@ async function fijn(o: Opt, delen: { geo: THREE.BufferGeometry; blad: boolean }[
     }
     return { pos, nor, uv, ex, idx };
   };
-  const z = o.naald ? 1.25 : 1, niv = [model(2600, Math.round(o.fijnK! * z), 3, 1), model(700, Math.round(o.fijnK! * .36 * z), 2, 1.42)]; await post(`fijn-${o.naam}.json`, JSON.stringify({ naam: o.naam, R, cen: [cen.x, cen.y, cen.z], hoogte: maat.y, breed: Math.max(maat.x, maat.z), niv })); log(o.naam, 'driehoeken', niv.map(q => q.idx.length / 3).join('/'));
+  const z = o.naald ? 1.25 : 1, niv = [model(o.hout?.[0] ?? 2600, Math.round(o.fijnK! * z), 3, 1), model(o.hout?.[1] ?? 700, Math.round(o.fijnK! * .36 * z), 2, 1.42)]; if (o.hout) niv.push(model(24, Math.round(o.fijnK! * .13 * z), 2, 2)); await post(`fijn-${o.naam}.json`, JSON.stringify({ naam: o.naam, R, cen: [cen.x, cen.y, cen.z], hoogte: maat.y, breed: Math.max(maat.x, maat.z), niv })); log(o.naam, 'driehoeken', niv.map(q => q.idx.length / 3).join('/'));
 }
 (window as unknown as { bak: typeof bak }).bak = bak;

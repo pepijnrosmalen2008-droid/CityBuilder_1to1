@@ -1,11 +1,11 @@
 // Volgorde van de textuurlagen; gelijk aan LAGEN in bak/texturen.py. Gedeeld door de bak en het spel.
-export const LAGEN = ['leien', 'pannen', 'rood', 'lei', 'riet', 'breuk', 'blok', 'veld', 'baksteen', 'pleister', 'balk', 'plank', 'plankgrijs', 'schors', 'ramen', 'stof', 'gras', 'weide', 'bos', 'aarde', 'rots', 'kassei', 'akker', 'grind', 'vakwerk', 'ver'] as const;
+export const LAGEN = ['leien', 'pannen', 'rood', 'lei', 'riet', 'breuk', 'blok', 'veld', 'baksteen', 'pleister', 'balk', 'plank', 'plankgrijs', 'schors', 'ramen', 'stof', 'gras', 'weide', 'bos', 'aarde', 'rots', 'kassei', 'akker', 'grind', 'vakwerk', 'ver', 'kiezel'] as const;
 export type Laag = typeof LAGEN[number];
 export const laagNr = (l: Laag) => LAGEN.indexOf(l);
 /** Meters per textuurherhaling. */
 export const MAAT: Record<Laag, number> = {
-  leien: 3.2, pannen: 3, rood: 2.4, lei: 3.8, riet: 3, breuk: 2.6, blok: 3.2, veld: 2.6, baksteen: 2, pleister: 4, balk: 1.4, plank: 1.7, plankgrijs: 1.6, schors: 1.6,
-  ramen: 1, stof: 1, gras: 3.5, weide: 6, bos: 5, aarde: 4, rots: 7, kassei: 2.6, akker: 3.5, grind: 4, vakwerk: 1, ver: 1,
+  leien: 3.2, pannen: 3, rood: 2.4, lei: 3.8, riet: 3, breuk: 2.6, blok: 3.2, veld: 2.6, baksteen: 1.55, pleister: 3.4, balk: 1.4, plank: 1.7, plankgrijs: 1.6, schors: 1.6,
+  ramen: 1, stof: 1, gras: 3.5, weide: 6, bos: 5, aarde: 4, rots: 7, kassei: 2.6, akker: 3.5, grind: 4, vakwerk: 1, ver: 1, kiezel: 2.2,
 };
 /** Vakken in de ramen-atlas (kolom, rij). */
 export const RAAM = {

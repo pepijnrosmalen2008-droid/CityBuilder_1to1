@@ -13,8 +13,8 @@ if (isMainThread) {
   const [werk, filter = ''] = process.argv.slice(2);
   mkdirSync(uitMap, { recursive: true });
   // Hoge en lage reeks per map: materialen, bladkaarten en kruid, impostors (8 x 8 aanzichten), wolken.
-  const taken = [['tex/lagen', /./, [1024, 512]], ['bomen-uit', /-blad-/, [1024, 512]], ['bomen-uit', /-imp-/, [2048, 1024]], ['lagen2', /kruid/, [1024, 512]], ['lagen2', /wolken/, [2048, 1024]]]
-    .flatMap(([map, re, maten]) => readdirSync(`${werk}/${map}`).filter(f => f.endsWith('.png') && re.test(f) && !f.startsWith('struik') && f.includes(filter)).flatMap(f => maten.map((n, i) => ({ pad: `${werk}/${map}/${f}`, naam: f.replace('.png', ''), n, uit: i ? 'laag' : 'hoog', hoog: re.source === 'wolken' ? n / 4 : n }))));
+  const taken = [['tex/lagen', /./, [1024, 512]], ['bomen-uit', /-blad-/, [1024, 512]], ['bomen-uit', /-imp-/, [2048, 1024]], ['lagen2', /kruid/, [1024, 512]], ['lagen2', /wolken/, [2048, 1024]], /* ondergroei, alleen op Ultra: één maat */ ['natuur-uit', /-k\./, [1024], 'nat-'], ['natuur-uit', /-n\./, [512], 'nat-']]
+    .flatMap(([map, re, maten, voor = '']) => readdirSync(`${werk}/${map}`).filter(f => f.endsWith('.png') && re.test(f) && !/^(struik|jongespar)/.test(f) && new RegExp(filter).test(voor + f)).flatMap(f => maten.map((n, i) => ({ pad: `${werk}/${map}/${f}`, naam: voor + f.replace('.png', ''), n, uit: i ? 'laag' : 'hoog', hoog: re.source === 'wolken' ? n / 4 : n }))));
   const t0 = Date.now(); let i = 0, som = { hoog: 0, laag: 0 };
   await Promise.all(Array.from({ length: Math.min(4, cpus().length) }, () => new Promise((ok, fout) => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: 1 });

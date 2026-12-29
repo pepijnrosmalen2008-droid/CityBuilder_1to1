@@ -19,14 +19,14 @@ os.makedirs(f'{W}/bron', exist_ok=True); os.makedirs(f'{W}/lagen', exist_ok=True
 LAGEN = [
   ('leien',     'ph:roof_slates_02',            (104,  92,  80), 0.80, 1.15, 1.0),
   ('pannen',    'ph:roof_tiles_14',             (104,  80,  62), 0.90, 1.05, 1.0),
-  ('rood',      'ph:clay_roof_tiles_03',        (126,  80,  62), 0.62, 1.10, 1.0),
+  ('rood',      'ph:clay_roof_tiles_03',        (124,  80,  62), 0.62, 1.25, 1.2),
   ('lei',       'ph:roof_slates_03',            ( 84,  90, 100), 0.80, 1.20, 1.0),
-  ('riet',      'ph:reed_roof_04',              (128, 108,  76), 0.80, 1.10, 1.0),
+  ('riet',      'ph:reed_roof_04',              (130, 110,  78), 0.75, 1.15, 1.2),
   ('breuk',     'ph:castle_wall_slates',        (138, 128, 113), 0.75, 1.05, 1.0),
   ('blok',      'ph:white_sandstone_blocks_02', (152, 143, 127), 0.80, 1.20, 1.2),
   ('veld',      'ph:castle_wall_varriation',    (112, 107,  95), 0.75, 1.05, 1.0),
-  ('baksteen',  'ph:medieval_red_brick',        (124,  80,  64), 0.80, 1.05, 1.0),
-  ('pleister',  'ph:worn_mossy_plasterwall',    (182, 170, 146), 0.55, 0.85, 0.8),
+  ('baksteen',  'ph:castle_brick_02_red',       (122,  90,  76), 0.50, 1.05, 1.1),
+  ('pleister',  'ph:clay_plaster',              (188, 174, 148), 0.60, 1.10, 1.0),
   ('balk',      'ph:rough_wood',                ( 78,  62,  48), 0.90, 1.10, 1.0),
   ('plank',     'ph:old_planks_02',             (104,  86,  68), 0.90, 1.10, 1.0),
   ('plankgrijs','ph:brown_planks_03',           ( 98,  92,  84), 0.80, 1.10, 1.0),
@@ -35,7 +35,7 @@ LAGEN = [
   ('stof',      'eigen:stof',  None, 1, 1, 1),
   ('gras',      'acg:Grass004',                 ( 88, 100,  46), 0.85, 0.95, 0.9),
   ('weide',     'acg:Ground037',                (116, 112,  64), 0.85, 1.00, 1.0),
-  ('bos',       'ph:forest_leaves_02',          ( 78,  74,  42), 0.80, 1.05, 1.0),
+  ('bos',       'ph:leaves_forest_ground',      ( 82,  73,  49), 0.48, 0.95, 1.0),
   ('aarde',     'ph:dirt',                      (112,  94,  70), 0.85, 1.30, 1.2),
   ('rots',      'ph:rock_face_03',              (124, 114, 100), 0.55, 1.15, 1.2),
   ('kassei',    'ph:cobblestone_05',            (112, 105,  94), 0.70, 1.15, 1.2),
@@ -43,6 +43,7 @@ LAGEN = [
   ('grind',     'ph:rocky_trail',               (136, 122, 100), 0.75, 1.00, 1.0),
   ('vakwerk',   'eigen:vakwerk', None, 1, 1, 1),
   ('ver',       'eigen:ver', None, 1, 1, 1),
+  ('kiezel',    'ph:ganges_river_pebbles',      (120, 112,  98), 0.70, 1.00, 1.1),
 ]
 
 def haal(url, pad):
@@ -52,9 +53,9 @@ def haal(url, pad):
     open(pad, 'wb').write(data); return pad
 
 # Bovenrand met nok eruit snijden (deel van de hoogte); de naad valt op een rij en krijgt een korte overvloeiing.
-SNIJ = {'lei': .095, 'riet': .075}
+SNIJ = {'lei': .095, 'riet': .16}
 def snijd(a, f):
-    t = int(N * f); d = 26; b = a[t:].copy()
+    t = int(N * f); d = 26 if f < .12 else 150; b = a[t:].copy()
     w = np.linspace(0, 1, d)[:, None, None] if a.ndim == 3 else np.linspace(0, 1, d)[:, None]
     b[-d:] = b[-d:] * (1 - w) + a[t - d:t] * w
     kan = [Image.fromarray(b[..., i]) for i in range(b.shape[2])] if b.ndim == 3 else [Image.fromarray(b)]
@@ -107,6 +108,8 @@ def bewerk(i):
     k, n, a = bron(br)
     if naam in SNIJ: k, n, a = (snijd(x, SNIJ[naam]) for x in (k, n, a))
     k = vlak_maken(k)
+    if naam == 'riet': r = k.mean((1, 2)); r = np.convolve(np.concatenate([r, r, r]), np.ones(41) / 41, 'same')[N:2 * N]; k = k * (r.mean() / r)[:, None, None]  # geen banen: elke rij even licht
+    if naam == 'baksteen': m = k.max(-1, keepdims=True); t = m.mean() * 1.35; k = np.where(m > t, k * (t + (m - t) * .3) / np.maximum(m, .01), k)  # witte stenen vallen op in de herhaling
     k = lin(k) * (0.35 + 0.65 * a[..., None])
     grijs = (k * [.2126, .7152, .0722]).sum(-1, keepdims=True)
     k = grijs + (k - grijs) * sat
