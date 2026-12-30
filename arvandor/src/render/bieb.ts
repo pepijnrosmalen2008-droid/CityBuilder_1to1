@@ -16,33 +16,37 @@ export const STAP_I = 8;
 /** Zo steil loopt de onzichtbare helling rond gebouwen op (meter omhoog per meter). */ const HELLING = 4;
 export interface HoogteKaart { h: Float32Array; /** Zonder helling. */ echt: Float32Array; n: number; c: number; R: number }
 export class Bieb {
-  /** Tot hoe ver (m) de fijnste huismodellen staan; beeld.ts maakt dit korter op een traag toestel. */ fijnAf = LF; geos: THREE.InstancedBufferGeometry[][] = []; info: ModelInfo[] = []; nr = new Map<string, number>(); namen: string[]; bomen: Record<string, { R: number; cen: [number, number, number]; hoogte: number; breed: number }>; private at: Record<string, THREE.BufferAttribute>; private ix: THREE.BufferAttribute; schaal: number;
+  /** Tot hoe ver (m) de fijnste huismodellen staan; beeld.ts maakt dit korter op een traag toestel. */ fijnAf = LF; geos: THREE.InstancedBufferGeometry[][] = []; info: ModelInfo[] = []; nr = new Map<string, number>(); namen: string[]; bomen: Record<string, { R: number; cen: [number, number, number]; hoogte: number; breed: number }>; private bron: { at: Record<string, THREE.BufferAttribute>; ix: THREE.BufferAttribute; van: number }[] = []; schaal: number; /** Loopt op als er modellen bij komen. */ versie = 0; /** Haalt de huizen van een bouwstijl op zodra er een nodig is. */ vraag: ((stijl: number) => void) | null = null;
   constructor(j: Bibliotheek & { bomen: Bieb['bomen'] }, buf: ArrayBuffer) {
     const v = j.vc; let o = 0; const p = new Int16Array(buf, o, v * 4); o += v * 8; const n = new Int8Array(buf, o, v * 4); o += v * 4; const u = new Uint16Array(buf, o, v * 2); o += v * 4; const e = new Uint8Array(buf, o, v * 4); o += v * 4; const ix = new Uint32Array(buf, o, j.ic); this.schaal = j.schaal; this.bomen = j.bomen;
-    this.at = { p: new THREE.BufferAttribute(p, 4, true), n: new THREE.BufferAttribute(n, 4, true), u: new THREE.Float16BufferAttribute(u, 2), e: new THREE.BufferAttribute(e, 4, false) }; this.ix = new THREE.BufferAttribute(ix, 1); this.namen = Object.keys(j.modellen); this.namen.forEach((k, i) => { this.nr.set(k, i); this.info.push(j.modellen[k]); });
+    const at = { p: new THREE.BufferAttribute(p, 4, true), n: new THREE.BufferAttribute(n, 4, true), u: new THREE.Float16BufferAttribute(u, 2), e: new THREE.BufferAttribute(e, 4, false) }; this.bron = [{ at, ix: new THREE.BufferAttribute(ix, 1), van: 0 }]; this.namen = Object.keys(j.modellen); this.namen.forEach((k, i) => { this.nr.set(k, i); this.info.push(j.modellen[k]); });
   }
+  /** Latere gevels hebben meer vormen dan vakwerk; ze gaan wat eerder naar het lichtere model, zodat een straat even snel tekent als in 1254. */ kort: [number, number][] = [];
+  /** Voegt de modellen van een later opgehaald pakket toe; elk pakket houdt zijn eigen hoekpunten. */
+  bij(b: Bieb) { const van = this.info.length; for (const q of b.bron) this.bron.push({ ...q, van: q.van + van }); b.namen.forEach((n, i) => { this.nr.set(n, van + i); this.namen.push(n); this.info.push(b.info[i]); const [a, c] = b.info[i].niv.map(q => q.ic / 3); this.kort[van + i] = [Math.min(1, Math.max(.46, Math.sqrt(640 / a))), Math.min(1, Math.max(.62, Math.sqrt(210 / (c ?? 1))))]; }); this.versie++; }
+  private uit(m: number) { let k = this.bron.length - 1; while (this.bron[k].van > m) k--; return this.bron[k]; }
   private hk: (HoogteKaart | undefined)[] = [];
   /** Hoogte van een model per plek, met een helling rondom: daarmee schuift de camera er soepel overheen in plaats van erdoor. */
   hoogteKaart(m: number): HoogteKaart {
-    const oud = this.hk[m]; if (oud) return oud; const I = this.info[m], c = Math.max(.75, I.r / 26), rand = I.h / HELLING + c, R = I.r + rand, n = Math.ceil(2 * R / c) + 1, h = new Float32Array(n * n).fill(-99), P = this.at.p.array as Int16Array, ix = this.ix.array as Uint32Array, F = this.schaal / 32767, { is, ic } = I.niv[I.niv.length - 1];
+    const oud = this.hk[m]; if (oud) return oud; const I = this.info[m], c = Math.max(.75, I.r / 26), rand = I.h / HELLING + c, R = I.r + rand, n = Math.ceil(2 * R / c) + 1, h = new Float32Array(n * n).fill(-99), B = this.uit(m), P = B.at.p.array as Int16Array, ix = B.ix.array as Uint32Array, F = this.schaal / 32767, { is, ic } = I.niv[I.niv.length - 1];
     for (let t = is; t < is + ic; t += 3) { const v = [0, 1, 2].map(k => { const i = ix[t + k] * 4; return [(P[i] * F + R) / c, P[i + 1] * F, (P[i + 2] * F + R) / c]; }), L = Math.max(...[0, 1, 2].map(k => Math.hypot(v[k][0] - v[(k + 1) % 3][0], v[k][2] - v[(k + 1) % 3][2]))), s = Math.max(1, Math.ceil(L * 1.5)); for (let a = 0; a <= s; a++) for (let b = 0; a + b <= s; b++) { const u = a / s, w = b / s, q = 1 - u - w, i = Math.round(v[0][0] * q + v[1][0] * u + v[2][0] * w), j = Math.round(v[0][2] * q + v[1][2] * u + v[2][2] * w), y = v[0][1] * q + v[1][1] * u + v[2][1] * w; if (i >= 0 && j >= 0 && i < n && j < n && y > h[j * n + i]) h[j * n + i] = y; } }
     const echt = h.slice(), d1 = HELLING * c, d2 = d1 * 1.414, zak = (i: number, j: number, a: number, b: number, d: number) => { const x = i + a, z = j + b; if (x >= 0 && z >= 0 && x < n && z < n) { const y = h[z * n + x] - d; if (y > h[j * n + i]) h[j * n + i] = y; } }; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { zak(i, j, -1, 0, d1); zak(i, j, 0, -1, d1); zak(i, j, -1, -1, d2); zak(i, j, 1, -1, d2); } for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { zak(i, j, 1, 0, d1); zak(i, j, 0, 1, d1); zak(i, j, 1, 1, d2); zak(i, j, -1, 1, d2); }
     return this.hk[m] = { h, echt, n, c, R };
   }
   /** Ruimt een geometrie op zonder de gedeelde buffers van de bibliotheek te wissen. */
-  los(g: THREE.BufferGeometry) { for (const k in this.at) if (g.getAttribute(k) === this.at[k]) g.deleteAttribute(k); if (g.index === this.ix) g.setIndex(null); g.dispose(); }
-  geo(m: number, niv: number): THREE.InstancedBufferGeometry { const g = new THREE.InstancedBufferGeometry(), I = this.info[m].niv[Math.min(niv, this.info[m].niv.length - 1)]; for (const k in this.at) g.setAttribute(k, this.at[k]); g.setIndex(this.ix); g.setDrawRange(I.is, I.ic); return g; }
+  los(g: THREE.BufferGeometry) { for (const { at, ix } of this.bron) { for (const k in at) if (g.getAttribute(k) === at[k]) g.deleteAttribute(k); if (g.index === ix) g.setIndex(null); } g.dispose(); }
+  geo(m: number, niv: number): THREE.InstancedBufferGeometry { const g = new THREE.InstancedBufferGeometry(), I = this.info[m].niv[Math.min(niv, this.info[m].niv.length - 1)], B = this.uit(m); for (const k in B.at) g.setAttribute(k, B.at[k]); g.setIndex(B.ix); g.setDrawRange(I.is, I.ic); return g; }
   static async laad(basis: string, naam = 'modellen'): Promise<Bieb> { const [j, b] = await Promise.all([fetch(`${basis}bak/${naam}.json`).then(r => r.json()), fetch(`${basis}bak/${naam}.bin`).then(r => r.arrayBuffer())]); return new Bieb(j, b); }
 }
 
 /** Verzamelt per model en detailniveau de zichtbare instanties en tekent ze. */
 export class Emmers {
-  private em = new Map<number, { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; d: Float32Array; b: THREE.InstancedInterleavedBuffer; n: number }>(); private mats: THREE.Material[]; driehoeken = 0; opdrachten = 0; private fijn: Emmers | null = null; private fijnNr: number[] = [];
+  private em = new Map<number, { mesh: THREE.Mesh; geo: THREE.InstancedBufferGeometry; d: Float32Array; b: THREE.InstancedInterleavedBuffer; n: number }>(); private mats: THREE.Material[]; driehoeken = 0; opdrachten = 0; private fijn: Emmers | null = null; private fijnNr: number[] = []; private fijnV = '';
   constructor(private bieb: Bieb, private scene: THREE.Scene, mat: THREE.Material | THREE.Material[], private kies: (m: number) => number = () => 0, private orde = 0) { this.mats = Array.isArray(mat) ? mat : [mat]; }
   /** Van heel dichtbij (stand Ultra) komen gebouwen uit een eigen bibliotheek met reliëf, luiken en losse pannen. */
-  zetFijn(b: Bieb) { this.fijn = new Emmers(b, this.scene, this.mats); this.fijnNr = this.bieb.namen.map(n => b.nr.get(n) ?? -1); }
+  zetFijn(b: Bieb) { this.fijn = new Emmers(b, this.scene, this.mats); }
   dichtbij(m: number, a: Float32Array, o: number) { if (this.fijn && this.fijnNr[m] >= 0) this.fijn.zet(this.fijnNr[m], 0, a, o); else this.zet(m, 0, a, o); }
-  begin() { for (const e of this.em.values()) e.n = 0; this.fijn?.begin(); }
+  begin() { for (const e of this.em.values()) e.n = 0; if (this.fijn) { const b = this.fijn.bieb, v = `${b.versie}|${this.bieb.versie}`; if (v !== this.fijnV) { this.fijnV = v; this.fijnNr = this.bieb.namen.map(n => b.nr.get(n) ?? -1); } this.fijn.begin(); } }
   zet(m: number, niv: number, a: Float32Array, o: number) {
     const k = m * 4 + Math.min(niv, this.bieb.info[m].niv.length - 1); let e = this.em.get(k); if (!e) { const g = this.bieb.geo(m, k & 3), d = new Float32Array(16 * STAP_I), b = new THREE.InstancedInterleavedBuffer(d, STAP_I); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(b, 4, 4)); const mesh = new THREE.Mesh(g, this.mats[this.kies(m)]); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = this.orde; this.scene.add(mesh); e = { mesh, geo: g, d, b, n: 0 }; this.em.set(k, e); }
     if ((e.n + 1) * STAP_I > e.d.length) { const d = new Float32Array(e.d.length * 2); d.set(e.d); e.d = d; const b = new THREE.InstancedInterleavedBuffer(d, STAP_I); b.setUsage(THREE.DynamicDrawUsage); e.b = b; const og = e.geo; const g = this.bieb.geo(m, k & 3); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(b, 4, 4)); e.geo = g; e.mesh.geometry = g; void og; }
@@ -74,10 +78,10 @@ export class Verzameling {
   /** Zichtbare instanties voor de camera. `f` schaalt de detailafstanden. */
   voorCamera(E: Emmers, fr: THREE.Frustum, oog: THREE.Vector3, f: number, ver: number) {
     const b = new THREE.Box3(), L0 = LOD0 * f, L1 = LOD1 * f; for (const c of this.cel.values()) { if (!c.n) continue; const dx = c.x - oog.x, dz = c.z - oog.z; const buiten = dx * dx + dz * dz > (ver + 60) ** 2; if (buiten && (!c.groot || dx * dx + dz * dz > 81e6)) continue; b.min.set(c.x - 58, c.y0, c.z - 58); b.max.set(c.x + 58, c.y1, c.z + 58); if (!fr.intersectsBox(b)) continue;
-      for (let k = 0; k < c.n; k++) { const o = k * STAP_I, m = c.m[k], I = this.bieb.info[m], x = c.d[o] - oog.x, y = c.d[o + 1] - oog.y, z = c.d[o + 2] - oog.z, r = I.r * c.d[o + 4], d = Math.max(0, Math.sqrt(x * x + y * y + z * z) - r * .6); if (buiten && I.r <= 21) continue; const g = Math.max(.35, Math.min(2.4, r / 9)); if (r < 2.4 && d > r * 130 * f) continue; if (d < this.bieb.fijnAf * g) E.dichtbij(m, c.d, o); else E.zet(m, d < L0 * g ? 0 : d < L1 * g ? 1 : 2, c.d, o); } }
+      for (let k = 0; k < c.n; k++) { const o = k * STAP_I, m = c.m[k], I = this.bieb.info[m], x = c.d[o] - oog.x, y = c.d[o + 1] - oog.y, z = c.d[o + 2] - oog.z, r = I.r * c.d[o + 4], d = Math.max(0, Math.sqrt(x * x + y * y + z * z) - r * .6); if (buiten && I.r <= 21) continue; const g = Math.max(.35, Math.min(2.4, r / 9)); if (r < 2.4 && d > r * 130 * f) continue; if (d < this.bieb.fijnAf * g) E.dichtbij(m, c.d, o); else { const q = this.bieb.kort[m]; E.zet(m, d < L0 * g * (q ? q[0] : 1) ? 0 : d < L1 * g * (q ? q[1] : 1) ? 1 : 2, c.d, o); } } }
   }
   /** Alles binnen een cirkel, voor de schaduwkaarten. */
-  binnen(E: Emmers, mx: number, mz: number, R: number, niv: number, min = 0, grof = false) { for (const c of this.cel.values()) { if (Math.hypot(c.x - mx, c.z - mz) > R + 90) continue; for (let k = 0; k < c.n; k++) { const m = c.m[k], I = this.bieb.info[m]; if (I.r < min) continue; E.zet(m, I.r > 24 && !grof ? Math.min(niv, 1) : niv, c.d, k * STAP_I); } } }
+  binnen(E: Emmers, mx: number, mz: number, R: number, niv: number, min = 0, grof = false) { for (const c of this.cel.values()) { if (Math.hypot(c.x - mx, c.z - mz) > R + 90) continue; for (let k = 0; k < c.n; k++) { const m = c.m[k], I = this.bieb.info[m]; if (I.r < min || (min > 2 && I.b * I.d < 2)) continue; /* ver weg werpt een lantaarnpaal geen schaduw die je ziet */ const o = k * STAP_I; /* latere gevels: hun ramen en luiken doen er in de schaduw niet toe, dus verderop volstaat de grove vorm */ E.zet(m, I.r > 24 && !grof ? Math.min(niv, 1) : niv === 1 && this.bieb.kort[m] && Math.abs(c.d[o] - mx) + Math.abs(c.d[o + 2] - mz) > 52 ? 2 : niv, c.d, o); } } }
 }
 export const LOD0 = 62, LOD1 = 230, LF = 44;
 
@@ -202,6 +206,7 @@ vec3 relief(vec2 u, float l, vec3 n, float d) {
 uniform vec3 uTop;
 #endif
 vec3 palet(float s) { return s < .2 ? vec3(1.04, .99, .9) : s < .4 ? vec3(1.02, .94, .8) : s < .55 ? vec3(.95, .97, .97) : s < .7 ? vec3(1.06, .96, .82) : s < .85 ? vec3(.98, .92, .84) : vec3(1.03, 1.01, .97); }
+/** Kleuren van stucwerk: roomwit, lichtgrijs, oker, oudroze en grijsgroen. */ vec3 gestuukt(float s) { return s < .34 ? vec3(.95, .97, 1.05) : s < .56 ? vec3(.86, .92, 1.08) : s < .74 ? vec3(1., .91, .76) : s < .88 ? vec3(1., .83, .8) : vec3(.78, .86, .82); }
 #if MENS == 1
 flat in vec4 vK;
 #endif
@@ -254,6 +259,7 @@ void main() {
   float s = fract(vI.y), vlek = texture(uRuis, vL.xz / 9. + vL.y / 7.).g; alb *= mix(.84, 1.12, vlek);
 #else
   if (vloer) { ao = .9; alb *= vI.w < 0. ? .62 : 1.15; } float s = vI.y, vlek = texture(uRuis, vW.xz / 37. + vW.y / 23.).g; alb *= mix(vec3(1.), palet(fract(s * 5.3)) * (.84 + .3 * fract(s * 17.7)), eigen) * mix(.84, 1.12, vlek);
+  if (vE.w > .15 && vE.w < .35) { alb = mix(alb, pow(textureLod(uKl, vec3(.5, .5, lg), 8.).rgb, vec3(2.)) * gestuukt(fract(s * 7.1)) * (.86 + .22 * fract(s * 17.7)), .72); nn = normalize(mix(nn, ng, .7)); } // glad gestuukte gevel van latere eeuwen
   // Opspattend vuil onderaan, mos en strepen naar beneden.
   float muur = 1. - abs(ng.y); alb *= mix(vec3(1.), vec3(.66, .61, .53), muur * (1. - smoothstep(.0, 1.5, vL.y)) * .75); float regen = texture(uRuis, vec2(dot(vW.xz, vec2(.71, .7)) / 5., vW.y / 60.)).a; alb *= mix(1., .8, muur * smoothstep(.5, .85, regen)); if (ng.y > .3) alb = mix(alb, alb * vec3(.72, .86, .5), smoothstep(.6, .85, vlek) * .55);
 #ifdef ULTRA

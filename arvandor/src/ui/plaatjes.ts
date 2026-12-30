@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { GebouwType, STANDEN, info } from '../core/gebouwen';
+import { Gebouw, GebouwType, STANDEN, info } from '../core/gebouwen';
+import { modelIn } from '../core/stijl';
+import { modelNaam } from '../render/stad';
 import type { Beeld } from '../render/beeld';
 import { STAP_I } from '../render/bieb';
 
@@ -9,7 +11,9 @@ export class Plaatjes {
   constructor(private B: Beeld) { this.sc.matrixWorldAutoUpdate = false; this.cv.width = 240; this.cv.height = 156; }
   /** Verwijzing naar het plaatje; leeg zolang het nog in de rij staat. */
   van(model: string) { const p = this.klaar.get(model); if (p === undefined && !this.rij.includes(model) && this.B.bieb.nr.has(model)) this.rij.push(model); return p ?? ''; }
-  type(t: GebouwType, stand = 0) { return this.van(t === 'huis' ? STANDEN[stand].modellen[0] : info(t).modellen[Math.min(stand, info(t).modellen.length - 1)]); }
+  /** Een gebouw zoals het er nu bij staat. */ gebouw(g: Gebouw, stijl: number) { return this.van(modelNaam(this.B.bieb, g, stijl)); }
+  /** Bouwstijl waarin nu gebouwd wordt, voor de plaatjes in de bouwbalk. */ stijl = 0;
+  type(t: GebouwType, stand = 0) { const m = t === 'huis' ? STANDEN[stand].modellen[0] : info(t).modellen[Math.min(stand, info(t).modellen.length - 1)], n = modelIn(m, this.stijl); return this.van(this.B.bieb.nr.has(n) ? n : m); }
   stap() {
     const model = this.rij.shift(); if (!model) return; const B = this.B, k = B.k, nr = B.bieb.nr.get(model)!, I = B.bieb.info[nr], g = B.bieb.geo(nr, 0), d = new Float32Array(STAP_I); d.set([0, 0, 0, 0, 1, .37, 0, 999]); const b = new THREE.InstancedInterleavedBuffer(d, STAP_I); g.setAttribute('iA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('iB', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.instanceCount = 1; const m = new THREE.Mesh(g, B.mats.plaat); m.frustumCulled = false; this.sc.add(m);
     const r = Math.max(I.r, 2), a = .62, H = I.h; this.cam.position.set(Math.sin(a) * r * 3.7, H * .45 + r * 1.55, Math.cos(a) * r * 3.7); this.cam.lookAt(0, H * .42, 0); this.cam.updateMatrixWorld(); const U = k.U, mist = (U.uMist.value as THREE.Vector4).clone(), oog = (U.uOog.value as THREE.Vector3).clone(), zon = (U.uZon.value as THREE.Vector3).clone(), schM = (U.uSchM.value as THREE.Vector4).clone(), tijd = (U.uTijd.value as THREE.Vector4).clone(), sz = (U.uSeizoen.value as THREE.Vector4).clone(); U.uSchM.value.set(schM.x, 1e7, 1e7, 0); (U.uMist.value as THREE.Vector4).set(0, .0016, 0, 1.12); U.uTijd.value.set(0, 0, 0, 0); U.uSeizoen.value.set(0, 0, .5, 1); (U.uOog.value as THREE.Vector3).copy(this.cam.position); (U.uZon.value as THREE.Vector3).set(-.35, .55, .75).normalize();

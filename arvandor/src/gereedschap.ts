@@ -14,6 +14,7 @@ import type { StadCamera } from './render/camera';
 import { STAP_I } from './render/bieb';
 import { Fig, LOSVAN } from './render/legers';
 import { Overlay } from './render/overlay';
+import { modelNaam } from './render/stad';
 import type { Spel } from './spel';
 import { Bordding, inStad } from './ui/wereldlabels';
 
@@ -48,7 +49,7 @@ export class Gereedschap {
   // ─── Prikken ───
   /** Grond- of gebouwpunt onder het scherm. */
   prik(cx: number, cy: number): { p: V2; g: Gebouw | null } | null {
-    const r = this.doek.getBoundingClientRect(), c = this.B.k.cam, q = new THREE.Vector3((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1, .5).unproject(c).sub(c.position).normalize(), o = c.position, K = this.spel.w.kaart; let t = 0; for (let n = 0; n < 520 && t < 26000; n++) { const x = o.x + q.x * t, y = o.y + q.y * t, z = o.z + q.z * t, h = Math.max(K.hoogte(x, z), 0); if (y - h < 62 && this.modus.soort !== 'weg' && this.modus.soort !== 'kavel') { const g = this.spel.w.gebouwOp({ x, z }); if (g) { const i = this.B.bieb.nr.get(g.model), top = i === undefined ? 3.4 : this.B.bieb.info[i].h * .82; if (y < g.y + top) return { p: { x, z }, g }; } } if (y <= h) { let a = Math.max(0, t - 6), b = t; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if (o.y + q.y * m > Math.max(K.hoogte(o.x + q.x * m, o.z + q.z * m), 0)) a = m; else b = m; } return { p: { x: o.x + q.x * b, z: o.z + q.z * b }, g: this.spel.w.gebouwOp({ x: o.x + q.x * b, z: o.z + q.z * b }) }; } t += y - h < 62 ? Math.max(.8, Math.min(2.5, (y - h) * .4)) : Math.max(3, (y - h - 58) * .7); } return null;
+    const r = this.doek.getBoundingClientRect(), c = this.B.k.cam, q = new THREE.Vector3((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1, .5).unproject(c).sub(c.position).normalize(), o = c.position, K = this.spel.w.kaart; let t = 0; for (let n = 0; n < 520 && t < 26000; n++) { const x = o.x + q.x * t, y = o.y + q.y * t, z = o.z + q.z * t, h = Math.max(K.hoogte(x, z), 0); if (y - h < 62 && this.modus.soort !== 'weg' && this.modus.soort !== 'kavel') { const g = this.spel.w.gebouwOp({ x, z }); if (g) { const i = this.B.bieb.nr.get(modelNaam(this.B.bieb, g, this.spel.w.stijl)), top = i === undefined ? 3.4 : this.B.bieb.info[i].h * .82; if (y < g.y + top) return { p: { x, z }, g }; } } if (y <= h) { let a = Math.max(0, t - 6), b = t; for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if (o.y + q.y * m > Math.max(K.hoogte(o.x + q.x * m, o.z + q.z * m), 0)) a = m; else b = m; } return { p: { x: o.x + q.x * b, z: o.z + q.z * b }, g: this.spel.w.gebouwOp({ x: o.x + q.x * b, z: o.z + q.z * b }) }; } t += y - h < 62 ? Math.max(.8, Math.min(2.5, (y - h) * .4)) : Math.max(3, (y - h - 58) * .7); } return null;
   }
   // ─── Bevelen in de wereld ───
   /** De gekozen eigen legers en vloten; de eerste is die van het kaartje. */

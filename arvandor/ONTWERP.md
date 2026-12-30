@@ -62,7 +62,23 @@ Zoals in Europa Universalis loopt er een kalender onder het hele spel. Een stad 
 - **1830** is de eindstreep. De geschiedschrijvers leggen alle huizen naast elkaar; daarna mag je zolang doorregeren als je wilt. Het is de vierde weg naar de overwinning.
 - `scripts/test/tijdlijn.ts <regels|start|spring|mijlpaal|opslag|eind>` bewaakt dit: starten in elk jaar, elke keuze van elke gebeurtenis, springen zonder dat iets stukgaat en hetzelfde verloop na laden.
 
-De steden houden in elke eeuw hun vakwerk en baksteen; per tijdperk komen er gebouwen bij, maar een woonhuis uit 1760 ziet er nog uit als een uit 1360.
+### De stad verandert mee
+Net als in Age of Empires zie je aan de huizen in welke tijd je leeft. Er zijn vier bouwstijlen (`core/stijl.ts`):
+
+| Stijl | Vanaf | Zo ziet het eruit |
+|---|---|---|
+| Middeleeuws | 1254 | Vakwerk, leem, riet en leien |
+| Renaissance | 1360 bij de rijken, 1450 overal | Baksteen met banden van zandsteen, trapgevels, kruisramen met luiken |
+| Classicistisch | 1540 bij de rijken, 1660 overal | Klok- en halsgevels, schuiframen, witte lijsten, stoepen, olielantaarns |
+| Vroege industrie | 1760 | Strakke gevels met stucwerk of baksteen, frontons, rijen schoorstenen, gaslantaarns |
+
+- **Straat voor straat.** Een nieuw tijdperk verbouwt de stad niet in een klap. De rijkste huizen beginnen meteen, de rest volgt maand voor maand; na ongeveer anderhalf jaar is iedereen om. Een huis staat een maand in de steigers. Een op de tien vakwerkhuizen blijft altijd staan.
+- **Wie nu bouwt, bouwt modern.** Nieuwe huizen en bedrijven lopen iets voor op de rest en vallen nooit terug.
+- **Steen brandt slechter.** In een huis van baksteen slaat brand half zo vaak toe en over. Dat is in te lezen bij Bouwstijl in het infopaneel van elk huis.
+- **De andere vorsten** volgen hun eigen tijdperk: aan een stad op de kaart zie je hoe ver ze zijn.
+- **Zelfde maat.** Elk huis heeft per stijl een eigen model met dezelfde plattegrond, dus er schuift niets in de straat. Kerken, muren en burchten blijven zoals ze zijn.
+- **Pas laden als het nodig is.** Elke stijl is een los pakket van ongeveer 4 MB (`bak/stijlen.ts`, `public/bak/stijl1` tot `stijl3`, op Ultra ook `fijn1` tot `fijn3`). Tot het binnen is, blijft de oude gevel staan. Gevels met veel vormen gaan iets eerder over op het lichtere model (`Bieb.kort`).
+- `scripts/test/stijl.ts <regels|stad|rijk|brand>` bewaakt de volgorde, de overgang, opslaan en laden, oude spellen en de andere steden.
 
 ## Interface: één ding tegelijk
 - Er staat hooguit één venster open. Een paneel sluit de bouwbalk, een gebouw sluit het paneel, een bouwgroep sluit beide. In rust bedekt de interface 11% van een laptopscherm; dat was 28%.

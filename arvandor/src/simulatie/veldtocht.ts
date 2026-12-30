@@ -1,3 +1,4 @@
+import { STIJLDOEL, verbouw } from '../core/stijl';
 import { Continent, Lijn, Zetel, maakLijn, opLijn, rond } from '../core/continent';
 import { eenheid, troepLijst } from '../core/eenheden';
 import { HALF } from '../core/kaart';
@@ -46,8 +47,10 @@ export class Veldtocht {
   /** Zet het stadje neer zoals het er nu bij staat, of loopt achter wat er sindsdien gebouwd is. */
   private bouw(q: Zetel): Stadje {
     const P = this.r.prov[q.prov], rij = (P.bouw ?? '') + (P.werk?.s ?? ''); let s = this.stadjes.get(q.prov); if (!s || !rij.startsWith(s.gedaan)) { s = new Stadje(this.C, q, this.r.b.groot.has(q.prov), P.goed, b => this.vreemd(b)); s.w.naam = P.naam; this.stadjes.set(q.prov, s); this.versie++; }
-    for (let i = s.gedaan.length; i < rij.length; i++) s.stap(rij[i], i === (P.bouw ?? '').length ? P.werk!.t / P.werk!.duur : 1); s.vorder(P.werk ? P.werk.t / P.werk.duur : 1); this.r.bl?.toepas(P); return s;
+    s.w.stijl = 0; /* elk huis volgt de stijl van het stadje, dus zelf legt het er geen vast */ for (let i = s.gedaan.length; i < rij.length; i++) s.stap(rij[i], i === (P.bouw ?? '').length ? P.werk!.t / P.werk!.duur : 1); s.vorder(P.werk ? P.werk.t / P.werk.duur : 1); this.r.bl?.toepas(P); s.w.stijl = this.stijl(P); return s;
   }
+  private stijl(P: Provincie) { return P.stijl ?? STIJLDOEL[this.r.b.eeuw(P.eigenaar)]; }
+  /** Het stadje krijgt nieuwe gevels als de tijd van zijn heer verder is. */ kleed(p: number) { const s = this.stadjes.get(p); if (s && verbouw(s.w, this.stijl(this.r.prov[p]))) s.w.versie++; }
   /** Staat er op deze plek iets van de speler? Dan bouwt het stadje eromheen. */
   private vreemd(b: Blok) { const w = this.r.w, r = Math.hypot(b.b, b.d) / 2; if (Math.max(Math.abs(b.x), Math.abs(b.z)) + r < HALF && this.C.provincie(b.x, b.z) !== this.C.thuis) return null; return w.botst(b) || !w.kavels.wegVrij(b) || w.muurRaakt(b, 1.6) || w.akkerRaakt(b) ? 'Hier heeft de kroon al gebouwd' : null; }
   /** Er begint een nieuw bouwwerk, of het schiet op. Een stadje dat nog niemand zag hoeft niets te doen. */

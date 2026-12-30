@@ -5,6 +5,7 @@ import { LAP, LN, Lap } from '../core/lappen';
 import { clamp } from '../core/math';
 import type { V2 } from '../core/math';
 import { hash01 } from '../core/rng';
+import { stijlVan } from '../core/stijl';
 import { opKlap } from '../simulatie/bruggen';
 import type { Veldtocht } from '../simulatie/veldtocht';
 import type { Wereld } from '../simulatie/wereld';
@@ -12,7 +13,7 @@ import { Bieb, Emmers, Verzameling } from './bieb';
 import { Deklaag, lijnStrook } from './dek';
 import { Kern, naarGpu } from './kern';
 import { LAGEN_GLSL, LICHT_GLSL, PREC, SHADE_GLSL, UNIFORMS_GLSL } from './shaders';
-import { Stad } from './stad';
+import { Stad, modelNaam } from './stad';
 import { GROND_GLSL, Terrein } from './terrein';
 import type { Texturen } from './texturen';
 
@@ -100,7 +101,7 @@ export class Wijd {
 
   // ─── Steden en wegen ───
   private blokjes(w: Wereld): THREE.Mesh {
-    const d: number[] = []; for (const g of w.gebouwen.values()) { if (g.staat === 'bouw' || g.type === 'plantsoen' || g.type === 'fontein' || g.type === 'put' || g.type === 'markt') continue; const m = w.maten(g.type, g.model), nr = this.bieb.nr.get(g.model), H = nr === undefined ? 6 : this.bieb.info[nr].h, groot = g.type === 'kasteel' || g.type === 'kathedraal'; if (groot) continue; d.push(g.x, g.y, g.z, g.rot, m.b, m.d, H, g.type === 'wachttoren' ? 3 : g.type === 'huis' ? g.stand > 1 ? 1 + (hash01(g.id, 6) < .5 ? 1 : 0) : g.stand : 1); }
+    const d: number[] = []; for (const g of w.gebouwen.values()) { if (g.staat === 'bouw' || g.type === 'plantsoen' || g.type === 'fontein' || g.type === 'put' || g.type === 'markt') continue; const m = w.maten(g.type, g.model), nr = this.bieb.nr.get(modelNaam(this.bieb, g, w.stijl)), st = stijlVan(g, w.stijl), H = nr === undefined ? 6 : this.bieb.info[nr].h, groot = g.type === 'kasteel' || g.type === 'kathedraal'; if (groot) continue; d.push(g.x, g.y, g.z, g.rot, m.b, m.d, H, g.type === 'wachttoren' ? 3 : g.type === 'huis' ? st || g.stand > 1 ? 1 + (hash01(g.id, 6) < .5 ? 1 : 0) : g.stand : 1); }
     for (const m of w.muren) for (const u of w.muurDelen(m).stukken) { const L = Math.hypot(u.b.x - u.a.x, u.b.z - u.a.z); d.push((u.a.x + u.b.x) / 2, w.kaart.hoogte((u.a.x + u.b.x) / 2, (u.a.z + u.b.z) / 2) - 1, (u.a.z + u.b.z) / 2, Math.atan2(-(u.b.z - u.a.z), u.b.x - u.a.x), L, 3.2, 10, 3); } for (const m of w.muren) for (const t of w.muurDelen(m).torens) d.push(t.x, w.kaart.hoogte(t.x, t.z) - 1, t.z, 0, 8, 8, 15, 3);
     const g = new THREE.InstancedBufferGeometry(), p: number[] = [], n: number[] = [], v = (a: number[], nn: number[]) => { p.push(...a); n.push(...nn); }, q = (a: number[], b: number[], c: number[], e: number[], nn: number[]) => { v(a, nn); v(b, nn); v(c, nn); v(a, nn); v(c, nn); v(e, nn); }, h = .5; q([-h, 0, h], [h, 0, h], [h, 1, h], [-h, 1, h], [0, 0, 1]); q([h, 0, -h], [-h, 0, -h], [-h, 1, -h], [h, 1, -h], [0, 0, -1]); q([h, 0, h], [h, 0, -h], [h, 1, -h], [h, 1, h], [1, 0, 0]); q([-h, 0, -h], [-h, 0, h], [-h, 1, h], [-h, 1, -h], [-1, 0, 0]); q([-h, 1, h], [h, 1, h], [h, 2, 0], [-h, 2, 0], [0, .75, .66]); q([h, 1, -h], [-h, 1, -h], [-h, 2, 0], [h, 2, 0], [0, .75, -.66]);
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n), 3)); const b = new THREE.InstancedInterleavedBuffer(new Float32Array(d), 8); g.setAttribute('a', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('b', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.instanceCount = d.length / 8; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < d.length; i += 8) { x0 = Math.min(x0, d[i]); x1 = Math.max(x1, d[i]); z0 = Math.min(z0, d[i + 2]); z1 = Math.max(z1, d[i + 2]); } g.boundingSphere = d.length ? new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) / 2) : new THREE.Sphere(new THREE.Vector3(128, 0, 50), 1300); const m = new THREE.Mesh(g, this.huisMat); m.frustumCulled = false; m.renderOrder = 7; m.visible = false; this.k.scene.add(m); return m;
@@ -110,7 +111,7 @@ export class Wijd {
   breek(w: Wereld, sleutel: string) { const s = this.stadVan(w); if (s) { s.breek(sleutel); s.werkBij(); this.versie++; } }
   belegerd(w: Wereld, aan: boolean) { const s = this.stadVan(w); if (s) { s.beleg = aan; if (!aan) s.herstel(); s.werkBij(); this.versie++; } }
   private plaats(prov: number, w: Wereld) { const oud = this.plaatsen.get(prov); if (oud?.w === w) return; if (oud) { this.k.scene.remove(oud.huizen); oud.huizen.geometry.dispose(); oud.dek.weg(); } const stad = new Stad(this.k, this.bieb, w, null), q = this.v.zetel(prov)!; stad.werkBij(); const dek = new Deklaag(this.k, this.t, this.u.uInfo, w, this.uvVeld(), this.wegMat.mat); dek.werkBij(); this.plaatsen.set(prov, { prov, w, stad, dek, huizen: this.blokjes(w), v: this.stand(w), x: q.x, z: q.z, r: 330 }); this.versie++; }
-  private stand(w: Wereld) { return `${w.versie}|${w.muurVersie}|${w.net.versie}`; }
+  private stand(w: Wereld) { return `${w.versie}|${w.muurVersie}|${w.net.versie}|${this.bieb.versie}`; }
   /** Stadjes groeien door: wat er veranderde wordt bijgewerkt, het dichtstbijzijnde eerst en nooit alles tegelijk. */
   private groei(x: number, z: number) {
     let b: Plaats | null = null, bs = 1e9; for (const p of this.plaatsen.values()) { const nieuw = p.v !== this.stand(p.w) || p.stad.kapot, d = Math.hypot(p.x - x, p.z - z), s = d + (nieuw ? 0 : 1e5) + (p.beurt ?? 0); if (!nieuw && (d > 1500 || !p.stad.bouwers.length)) continue; if (s < bs) { bs = s; b = p; } } if (!b) return; for (const p of this.plaatsen.values()) p.beurt = p === b ? 6000 : (p.beurt ?? 0) * .7;

@@ -64,7 +64,7 @@ export function klimop(B: Bouwer, x0: number, x1: number, h: number, gaten: Gat[
   }
 }
 /** Bloembak onder een raam; oorsprong op de onderdorpel, z = naar buiten. */
-function bloembak(B: Bouwer, b: number) {
+export function bloembak(B: Bouwer, b: number) {
   B.blok(0, -.34, .17, b, .2, .2, 'plank', { zonder: 'a', tint: .4 }); const kl = (['rood', 'goud', 'wit', 'paars', 'oranje'] as const)[Math.floor(B.rnd() * 5)]; for (let i = 0; i < 26; i++) { const x = B.tussen(-.48, .48) * b, y = -.15 + B.rnd() * .2, z = .17 + B.tussen(-.09, .13); blad(B, [x, y - (z > .26 ? .1 : 0), z], [0, .8, .7], B.tussen(.09, .14), i % 3 ? 'blad' : 'groen'); } for (let i = 0; i < 13; i++) blad(B, [B.tussen(-.47, .47) * b, -.04 + B.rnd() * .14, .19 + B.tussen(-.08, .12)], [0, .6, .8], .075, i % 5 ? kl : 'wit', 1);
 }
 
