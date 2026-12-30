@@ -12,6 +12,8 @@ import './belegen';
 import './latertijd';
 import './stijlen';
 import './pracht';
+import './kleding';
+import './vervoer';
 import type { Bibliotheek, ModelInfo } from '../src/render/lagen';
 
 const f16 = (v: number) => { const s = v < 0 ? 0x8000 : 0; v = Math.abs(v); if (v < 6.1e-5) return s | Math.round(v / 5.96e-8); if (v > 65504) return s | 0x7bff; const e = Math.floor(Math.log2(v)); const m = Math.round((v / 2 ** e - 1) * 1024); return m === 1024 ? s | ((e + 16) << 10) : s | ((e + 15) << 10) | m; };
@@ -31,7 +33,7 @@ const schaduw = (opslag: string, m: { bereik?: number; grond?: boolean; mens?: b
 export async function pak(werk: string, uit: string) { for (const st of STIJLNR) { await pakDeel('', uit, `stijl${st}`, n => n.endsWith(`:${st}`), false); if (!RUW) await pakDeel('', uit, `fijn${st}`, n => n.endsWith(`:${st}`) && LFIJN(n), false); } if (LOS) return; await pakDeel(werk, uit, 'modellen', n => !strijd(n) && !later(n), true); await pakDeel(werk, uit, 'oorlog', strijd, false); /* fijne bomen voor stand Ultra */ if (existsSync(`${werk}/bomen-uit/fijn-eik.json`)) await pakDeel(werk, uit, 'bomen', () => false, true, 'fijn-'); /* huizen van dichtbij, stand Ultra */ await pakFijn(uit); /* ondergroei en stenen */ if (existsSync(`${werk}/natuur-uit/varen1.json`)) await pakDeel(werk, uit, 'natuur', () => false, false); }
 /** Eén niveau per model, en alleen modellen waar het fijnste niveau echt iets toevoegt. */
 const FIJN = (n: string) => !strijd(n) && !later(n) && !MODELLEN[n].mens && !/^(kasteel[23]|universiteit|kathedraal|molen)/.test(n);
-/** Van de latere stijlen krijgen huizen en kerken een fijn niveau; een paleis is van zichzelf al fijn genoeg. */ const LFIJN = (n: string) => later(n) && !/^(kasteel|universiteit|kathedraal|haven)/.test(n);
+/** Van de latere stijlen krijgen huizen en kerken een fijn niveau; een paleis is van zichzelf al fijn genoeg. */ const LFIJN = (n: string) => later(n) && !MODELLEN[n].mens && !/^(kasteel|universiteit|kathedraal|haven|kar|koets|kogge|vissersboot)/.test(n);
 const pakFijn = (uit: string) => pakDeel('', uit, 'fijn', FIJN, false);
 async function pakDeel(werk: string, uit: string, bestand: string, mee: (n: string) => boolean, metBomen: boolean, voor = '') {
   const SCHAAL = 80, P: number[] = [], N: number[] = [], U: number[] = [], E: number[] = [], I: number[] = [], info: Record<string, ModelInfo> = {}; const t0 = Date.now(); const rap: string[] = [];

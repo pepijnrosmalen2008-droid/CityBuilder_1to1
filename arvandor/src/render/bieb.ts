@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DEEL, LAGEN, MAAT, ModelInfo, Bibliotheek, STOF, ZADEL, laagNr } from './lagen';
+import { MENS_VS } from './mens';
 import { STRIJD_FS, STRIJD_KL, STRIJD_VS } from './strijd';
 import { Kern } from './kern';
 import { HEMEL_GLSL } from './lucht';
@@ -107,20 +108,7 @@ bool deksel(inout vec3 q) { float t = iB.w < 0. ? -iB.w * mix(.5, 1.45, rafel(q.
 #if MENS == 1
 void knik(inout vec3 q, inout vec3 nn, float y, float h) { mat2 R = mat2(cos(h), sin(h), -sin(h), cos(h)); vec2 a = R * vec2(q.y - y, q.z); q.y = a.x + y; q.z = a.y; nn.yz = R * nn.yz; }
 void draai(inout vec3 q, inout vec3 nn, float h) { mat2 R = mat2(cos(h), -sin(h), sin(h), cos(h)); q.xz = R * q.xz; nn.xz = R * nn.xz; }
-/** Lopen met buigende knieën en ellebogen, een meedraaiend lijf en een rok die de benen volgt. w = hoogte van het gewricht (of de lengte, bij het lijf). */
-void mensBeweeg(inout vec3 q, inout vec3 nn, float deel, float w, float s) {
-  float t = uTijd.x, tem = clamp(iB.w, 0., 1.), werk = clamp(-iB.w, 0., 1.), f = iB.z, stil = 1. - tem, pas = cos(f) * tem, tw = .12 * pas + .05 * stil * sin(t * .45 + s * 5.);
-  if (deel < 9.5) draai(q, nn, tw * smoothstep(.56, .8, q.y / w));
-  else if (deel < 11.5) { float z = deel < 10.5 ? f : f + 3.1416, kn = w * .52, buig = .78 * tem * max(0., sin(z - 2.6)) * smoothstep(kn + .05, kn - .05, q.y); if (w > .55) knik(q, nn, kn, buig); knik(q, nn, w, -.39 * tem * cos(z)); }
-  else if (deel < 15.5) { bool re = (deel > 12.5 && deel < 13.5) || deel > 14.5, hand = deel > 13.5; float z = re ? f : f + 3.1416, el = w * .814, zw = cos(z) * tem; float o = re ? 1. : .55, sl = sin(t * 4.2 + s * 7. + (re ? 0. : 1.2)); float bk = .12 + .1 * tem + .16 * max(zw, 0.) + werk * o * (1. - .45 * sl), sch = .02 + .3 * zw + werk * o * (.55 + .5 * sl); knik(q, nn, el, -bk * (hand ? 1. : smoothstep(el + .05, el - .05, q.y))); knik(q, nn, w, -sch); draai(q, nn, tw); }
-  else if (deel < 16.5) { draai(q, nn, (.5 * sin(t * .37 + s * 9.) * smoothstep(-.2, .5, sin(t * .23 + s * 4.))) * (stil * .85 + .15)); knik(q, nn, w, .05 * sin(t * .6 + s * 3.) + .16 * werk); }
-  else if (deel < 17.5) { float z = q.x > 0. ? 1. : -1., b = smoothstep(.02, .14, abs(q.x)); q.z += w * (.17 * pas * z * b + .012 * sin(t * 1.1 + q.x * 4. + s)); q.y += w * .03 * abs(pas) * b; q.x += w * .014 * sin(f * 2.) * tem; }
-  else { draai(q, nn, tw * (1. - w)); q.z -= w * (.07 * tem + .025 * tem * sin(f * 2. + q.x * 5.) + .014 * sin(t * 1.3 + q.x * 5. + s)); }
-  q.y -= .05 * tem * cos(f) * cos(f);
-}
-const float GREEP[4] = float[4](1013.7, 757.3, 1291.1, 457.9);
-/** Draagt deze persoon dit onderdeel? Code = groep (2 bits), eerste plek (3), aantal plekken min één (3). */
-bool draagt(float code) { int c = int(code + .5); if (c == 0) return true; int lo = (c >> 3) & 7, k = int(fract(iB.y * GREEP[c >> 6]) * 8.); return k >= lo && k <= lo + (c & 7); }
+${MENS_VS}
 #endif
 #if STRIJD == 1
 ${STRIJD_VS(ZADEL)}
@@ -129,8 +117,12 @@ void beweeg(inout vec3 q, inout vec3 nn, float deel, float w) {
   float t = uTijd.x, s = iB.y * 6.2832;
 #if MENS == 1
   // iB.z = loopfase, iB.w = tempo (0 = staat stil, onder nul = werkt met de handen).
-  if (deel > 8.5) { mensBeweeg(q, nn, deel, w, s); return; }
-  if (deel > 2.5 && deel < 6.5) { float a = sin(iB.z) * iB.w; bool arm = deel > 4.5; float links = (deel < 3.5 || (deel > 5.5)) ? 1. : -1.; float h = a * links * (arm ? .5 : .62); float y = q.y - w; mat2 R = mat2(cos(h), sin(h), -sin(h), cos(h)); vec2 yz = R * vec2(y, q.z); q.y = yz.x + w; q.z = yz.y; nn.yz = R * nn.yz; } q.y += abs(cos(iB.z)) * .035 * iB.w;
+  if (deel > 8.5) { mensBeweeg(q, nn, deel, w, s, e.w); return; }
+  // Vee: in stap zet een paard zijn benen één voor één neer (links achter, links voor, rechts achter, rechts voor), in draf twee aan twee.
+  float draf = smoothstep(.74, .82, iB.w), kr = min(1., iB.w / .7); if (deel > 2.5 && deel < 6.5) {
+    bool ach = deel > 4.5, li = deel < 3.5 || (ach && deel < 5.5); float u = fract(iB.z / 6.2832 - (ach ? (li ? 0. : .5) : li ? mix(.25, .5, draf) : mix(.75, 1., draf))), st = mix(.62, .46, draf), op = max(0., u - st) / (1. - st), z0 = ach ? -.7 : .55; q.z -= z0;
+    float kn = -(ach ? .8 : 1.1) * kr * sin(3.1416 * op) * smoothstep(w * .5 + .06, w * .5 - .06, q.y), a = .45 * kr * (u < st ? 1. - 2. * u / st : 2. * smoothstep(0., 1., op) - 1.); mat2 K = mat2(cos(kn), sin(kn), -sin(kn), cos(kn)), H = mat2(cos(a), sin(a), -sin(a), cos(a)); vec2 yz = vec2(q.y - w * .5, q.z) * K; yz = vec2(yz.x - w * .5, yz.y) * H; q.y = yz.x + w; q.z = yz.y + z0; nn.yz = (nn.yz * K) * H;
+  } else if (deel < 8.5) { float graas = iB.w > .01 && iB.w < .3 ? smoothstep(-.1, .5, sin(t * .11 + s * 3.)) : 0.; if (deel > 6.5) { float a = -(1.7 * graas + (.05 + .03 * draf) * kr * sin(iB.z * 2. + .8) + .05 * sin(t * .6 + s * 8.) * (1. - kr)) * smoothstep(.3, .72, q.z + (q.y - 1.35) * .4); mat2 H = mat2(cos(a), sin(a), -sin(a), cos(a)); vec2 yz = vec2(q.y - w, q.z - .45) * H; q.y = yz.x + w; q.z = yz.y + .45; nn.yz = nn.yz * H; } q.y += mix(.014, .038, draf) * kr * cos(iB.z * 2.); }
 #else
   if (deel > .5 && deel < 1.5) { float a = t * (.35 + .25 * iB.y) + s; mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a)); q.xy = R * q.xy; nn.xy = R * nn.xy; }
 #endif
@@ -157,7 +149,7 @@ vec4 kleurMens(float c, float deel) {
   float licht = .82 + .36 * kans(311.7);
 ${STRIJD_KL}  if (deel < 8.5) { float k = kans(97.3); vec3 d = k < .3 ? vec3(.62, .42, .27) : k < .55 ? vec3(.34, .22, .15) : k < .72 ? vec3(.17, .14, .13) : k < .88 ? vec3(1.25, 1.12, .95) : vec3(.85, .6, .38); return vec4(c > 60. ? d : vec3(1.), 4.); }
   if (c < 15.) return vec4(1., 1., 1., 0.);
-  if (c < 47.) return vec4(mix(vec3(1.08, 1.02, .98), vec3(.44, .33, .27), pow(kans(523.1), 2.6)) * mix(1., .93, kans(77.)), 1.);
+  if (c < 47.) return vec4(mix(vec3(1.05, .97, .92), vec3(.44, .33, .27), pow(kans(523.1), 2.6)) * mix(1., .93, kans(77.)) * (c > 35. ? vec3(.86, .62, .58) : c < 26. ? vec3(1., .84, .78) : vec3(1.)), 1.);
   if (c < 83.) { float h = kans(613.9); return vec4(h < .3 ? vec3(.075, .045, .028) : h < .5 ? vec3(.03, .022, .02) : h < .68 ? vec3(.17, .095, .045) : h < .8 ? vec3(.42, .28, .12) : h < .87 ? vec3(.3, .1, .035) : vec3(.42, .4, .38), 3.); }
   if (c < 115.) return vec4(1., 1., 1., 2.);
   if (c < 140.) return vec4(verf(kans(141.7)) * .62 * licht, 0.);
@@ -175,7 +167,7 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
   vH = e.z > 230. ? huisKleur(0) : e.z > 140. ? huisKleur(1) : vec3(1.);
 #endif
 #if MENS == 1
-  vK = kleurMens(e.z, e.y); if (!draagt(e.w)) q = vec3(0., .9, 0.); else
+  vK = kleurMens(e.z, e.y); if ((STRIJD == 1 || e.y < 11.5 || e.y > 15.5) && !draagt(e.w)) q = vec3(0., .9, 0.); else
 #endif
   beweeg(q, nn, e.y, p.w * 4.);
   vU = u;
@@ -183,8 +175,8 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
   vRu = 0.; { float y0 = q.y; bool weg = deksel(q); if (iB.w < 0. && weg) vRu = 1.; if (weg && e.x < ${num(LAGEN.indexOf('schors') + 1)} && abs(nn.y) < .5) vU.y += (y0 - q.y) / MAAT_L[int(e.x + .5)]; } // stenen houden hun maat
 #endif
   vL = q; q *= MAATVAN; float c = cos(iA.w), s = sin(iA.w); mat3 R = mat3(c, 0., -s, 0., 1., 0., s, 0., c); vW = R * q + iA.xyz; vN = R * nn;
-#if STRIJD == 1 && MENS == 0
-  if (e.y > 3.5 && e.y < 4.5) { float a = iB.w / max(p.w * 4., .2) * sign(n.x), ca = cos(a), sa = sin(a); vU = vec2(.625, .875) + mat2(ca, sa, -sa, ca) * (u - vec2(.625, .875)); } // wielen rollen in de textuur
+#if MENS == 0
+  if (e.y > 3.5 && e.y < 4.5) { float a = (STRIJD == 1 ? iB.w : iB.w - 999.) / max(p.w * 4., .2) * sign(n.x), ca = cos(a), sa = sin(a); vU = vec2(.625, .875) + mat2(ca, sa, -sa, ca) * (u - vec2(.625, .875)); } // wielen rollen in de textuur
 #endif
   vE = vec4(e.x, e.y, e.z / 255., e.w / 255.); vI = iB; vAo = n.w * .5 + .5; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const BOUW_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + /* glsl */`
@@ -232,6 +224,9 @@ void main() {
   vec4 t = texture(uKl, vec3(U, lg));
 #endif
   vec3 alb = t.rgb * t.rgb;
+#if MENS == 0 && STRIJD == 0
+  if (abs(eigen - 234. / 255.) < .001 && lg == ${L('stof')}) { float k = fract(vI.y * 97.3), v = texture(uRuis, vL.zy * .9 + vI.y).b; alb = k < .34 ? vec3(.15, .062, .03) : k < .56 ? vec3(.06, .032, .02) : k < .7 ? vec3(.02, .018, .018) : k < .86 ? mix(vec3(.2), vec3(.5, .48, .45), smoothstep(.35, .6, v)) : vec3(.21, .12, .062); alb *= .8 + .4 * v; } // elk paard zijn eigen vacht
+#endif
 #if STRIJD == 1 && MENS == 0
   alb *= vH * roet;
 #endif
@@ -247,14 +242,15 @@ void main() {
 #endif
 #if MENS == 1
   alb *= vK.rgb; vec3 kijk = normalize(uOog - vW); float rand = 1. - max(dot(kijk, ng), 0.); ruw = .95;
-  if (vK.w < .5) { // Stof: losse plooien en een zachte lichte rand, met straatvuil langs de zoom.
-    vec2 pu = vec2(atan(vL.x, vL.z) * .5 + vI.y * 7., vL.y * .16 + vI.y); float pl = texture(uRuis, pu).g, ps = texture(uRuis, pu + vec2(.022, .004)).g - pl, pv = texture(uRuis, pu * 2.6 + vec2(0., .05)).r - texture(uRuis, pu * 2.6).r;
-    nn = normalize(nn + vec3(ng.z, 0., -ng.x) * ps * 3.4 + vec3(0., pv * 1.1, 0.)); alb *= mix(.84, 1.1, pl); alb *= mix(vec3(1.), vec3(.6, .53, .44), smoothstep(.34, .02, vL.y) * .7); alb += alb * rand * rand * .6;
+  if (vK.w < .5) { // Stof: brede vouwen die langs het lijf naar beneden trekken, geweven draad van dichtbij, en straatvuil langs de zoom.
+    float hk = atan(vL.x, vL.z), va = distance(vW, uOog); vec2 pu = vec2(hk * .32 + vI.y * 7. + vL.y * .11 * sin(hk * 2. + vI.y * 40.), vL.y * .23 + vI.y); float pl = texture(uRuis, pu).g, ps = texture(uRuis, pu + vec2(.03, .0)).g - pl, pv = texture(uRuis, pu + vec2(0., .035)).g - pl;
+    nn = normalize(nn + vec3(ng.z, 0., -ng.x) * ps * 1.9 - vec3(0., 1., 0.) * pv * 1.1); alb *= mix(.9, 1.06, pl) * mix(.93, 1.05, texture(uRuis, pu * 5.3).r); float dr = smoothstep(9., 2.5, va); if (dr > 0.) { vec2 wu = vec2(hk * 46., vL.y * 210.); alb *= 1. + .045 * dr * sin(wu.x * 6.2832 / 2.) * sin(wu.y * 3.1416); }
+    alb *= mix(vec3(1.), vec3(.6, .53, .44), smoothstep(.34, .02, vL.y) * .7); alb += alb * rand * rand * .5;
   } else if (vK.w < 1.5) { ruw = .72; alb *= mix(vec3(1.), vec3(1.12, .96, .9), rand); em = alb * uZonKl * .05 * max(.35 - abs(dot(ng, uZon)), 0.); }
   else if (vK.w < 2.5) { // Metaal: spiegelt lucht en grond; donker staal is maliën, met ringetjes van dichtbij.
     float mal = step(alb.g, .13); if (mal > .5) { vec2 mu = vec2(atan(vL.x, vL.z) * 26., vL.y * 150.); float w = max(fwidth(mu.y), fwidth(mu.x)); alb *= 1. + (sin(mu.x * 6.2832 / 2. + floor(mu.y) * 3.14) * sin(mu.y * 6.2832)) * .7 * smoothstep(.7, .2, w); }
     float nh = dot(reflect(-kijk, nn), vec3(0., 1., 0.)); em = alb * mix(uGrond * .9, uHemel * 1.15 + uNevel * .25, smoothstep(-.3, .75, nh)) * (.3 + .7 * vAo) * mix(1., .7, mal); alb *= .5; ruw = mix(.26, .5, mal); }
-  else if (vK.w < 3.5) { float st = texture(uRuis, vec2(atan(vL.x, vL.z) * 2.4 + vI.y, vL.y * .5)).r; alb *= mix(.62, 1.4, st); ruw = .62; }
+  else if (vK.w < 3.5) { float st = texture(uRuis, vec2(atan(vL.x, vL.z) * 2.4 + vI.y, vL.y * .5)).r; alb *= mix(.62, 1.35, st); ruw = .82; }
 #else
 #if STRIJD == 1
   float s = fract(vI.y), vlek = texture(uRuis, vL.xz / 9. + vL.y / 7.).g; alb *= mix(.84, 1.12, vlek);
@@ -296,7 +292,7 @@ flat out vec3 vKl;
 #endif
 void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
 #if MENS == 1
-  if (!draagt(e.w)) q = vec3(0., .9, 0.); else
+  if ((STRIJD == 1 || e.y < 11.5 || e.y > 15.5) && !draagt(e.w)) q = vec3(0., .9, 0.); else
 #endif
   beweeg(q, nn, e.y, p.w * 4.);
 #if MENS == 0 && STRIJD == 0

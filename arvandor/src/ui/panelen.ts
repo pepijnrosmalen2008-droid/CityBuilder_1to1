@@ -86,6 +86,6 @@ export function gebouwPaneel(w: Wereld, r: Rijk, g: Gebouw, P: Plaatjes) {
   h += stijlHtml(w, g) + gevelKeuze(w, g, P); if (!kas) h += `<div class="knoppen">${knop(`sloop:${g.id}`, `${ic('sloop')} Slopen`, 'rood')}</div>`; return h;
 }
 export function loperPaneel(w: Wereld, l: Loper, d: { naam: string; regel: string }, volgt: boolean) {
-  if (l.burger && w.burgers.huis[l.burger]) return persoonHtml(w, l.burger, l.naar, volgt, true); return `<header><div class="geenfoto">${ic(l.soort === 'kar' ? 'drukte' : l.soort === 'ruiter' ? 'ruiters' : 'persoon', 'groot')}</div><div><h3>${d.naam}</h3><small>${d.regel}</small></div><button class="sluit" data-do="sluitkeus" aria-label="Sluiten">${ic('nee')}</button></header><div class="knoppen">${knop('volg', `${ic('oog')} ${volgt ? 'Laat los' : 'Volgen'}`, 'goud')}</div>`;
+  if (l.burger && w.burgers.huis[l.burger]) return persoonHtml(w, l.burger, l.naar, volgt, true); return `<header><div class="geenfoto">${ic(l.soort === 'kar' || l.soort === 'koets' ? 'drukte' : l.soort === 'ruiter' ? 'ruiters' : 'persoon', 'groot')}</div><div><h3>${d.naam}</h3><small>${d.regel}</small></div><button class="sluit" data-do="sluitkeus" aria-label="Sluiten">${ic('nee')}</button></header><div class="knoppen">${knop('volg', `${ic('oog')} ${volgt ? 'Laat los' : 'Volgen'}`, 'goud')}</div>`;
 }
 export { heeftDek, MAANDEN };

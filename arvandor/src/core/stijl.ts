@@ -49,3 +49,10 @@ export function verbouw(w: { stijl: number; gebouwen: Map<number, Gebouw>; muren
 }
 /** Staat dit huis in de steigers omdat het binnenkort een nieuwe gevel krijgt? */
 export const inSteigers = (g: Gebouw, stand: number, doel: number) => stand < doel && g.staat === 'klaar' && stijlVan(g, Math.min(doel, stand + STIJLSTAP)) !== stijlVan(g, stand);
+
+/** Kleding en vervoer gaan per soort over: het hof loopt voorop, dan de wacht, en de kar van de boer komt het laatst. */
+const MODE: Record<string, number> = { edelman: .34, edelvrouw: .38, koets: .4, soldaat: .5, vrouw: .56, man: .64, kind: .7, monnik: .74, kogge: .78, kar: .84, vissersboot: .9 };
+/** Gaat dit figuur, deze wagen of dit schip met de tijd mee? */
+export const inDeMode = (n: string) => n in MODE;
+/** De stijl waarin dit figuur rondloopt bij een stad die op `stand` staat. */
+export const modeVan = (n: string, stand: number) => { const v = Math.floor(stand); return n in MODE ? Math.min(3, v + (MODE[n] < stand - v ? 1 : 0)) : 0; };

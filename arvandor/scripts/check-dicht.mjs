@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'; import { fileURLToPath } from 'node:url'
 const arg = process.argv.slice(2).filter(a => !a.startsWith('--')), alles = process.argv.includes('--alles'), waar = process.argv.includes('--waar'), pakket = arg[0] ?? 'modellen', wil = new RegExp(arg[1] ?? '.');
 const map = fileURLToPath(new URL('../public/bak/', import.meta.url)), J = JSON.parse(readFileSync(`${map}${pakket}.json`, 'utf8')), buf = readFileSync(`${map}${pakket}.bin`), ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
 const P = new Int16Array(ab, 0, J.vc * 4), E = new Uint8Array(ab, J.vc * 16, J.vc * 4), I = new Uint32Array(ab, J.vc * 20, J.ic), F = J.schaal / 32767, N = 90;
-const boom = new Set(Object.keys(J.bomen ?? {})), rij = [], levend = /^(s-|man$|vrouw|monnik|soldaat|kind|edel|paard|koe|schaap)/, eis = +(process.argv.find(a => a.startsWith('--eis='))?.slice(6) ?? 0);
+const boom = new Set(Object.keys(J.bomen ?? {})), rij = [], levend = /^(s-|(man|vrouw|monnik|soldaat|kind|edelman|edelvrouw|paard|trekpaard|koe|schaap)(:\d)?$)/, eis = +(process.argv.find(a => a.startsWith('--eis='))?.slice(6) ?? 0);
 for (const [naam, m] of Object.entries(J.modellen)) {
   if (boom.has(naam) || levend.test(naam) || !wil.test(naam)) continue; const uit = [];
   for (const [niv, { is, ic }] of m.niv.entries()) {

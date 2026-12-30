@@ -69,13 +69,14 @@ Net als in Age of Empires zie je aan de huizen in welke tijd je leeft. Er zijn v
 |---|---|---|
 | Middeleeuws | 1254 | Vakwerk, leem, riet en leien |
 | Renaissance | 1360 bij de rijken, 1450 overal | Baksteen met banden van zandsteen, trapgevels, kruisramen met luiken |
-| Classicistisch | 1540 bij de rijken, 1660 overal | Klok- en halsgevels, schuiframen, witte lijsten, stoepen, olielantaarns |
-| Vroege industrie | 1760 | Strakke gevels met stucwerk of baksteen, frontons, rijen schoorstenen, gaslantaarns |
+| Classicistisch | 1540 bij de rijken, 1660 overal | Hals- en klokgevels met stenen krullen, vazen en slingers, schuiframen met luiken, stoepen, olielantaarns |
+| Vroege industrie | 1760 | Baksteen in rood, oker, bruin en roze, mansardedaken, erkers, balkons en pilasters, gaslantaarns |
 
 - **Straat voor straat.** Een nieuw tijdperk verbouwt de stad niet in een klap. De rijkste huizen beginnen meteen, de rest volgt maand voor maand; na ongeveer anderhalf jaar is iedereen om. Een huis staat een maand in de steigers. Een op de tien vakwerkhuizen blijft altijd staan.
 - **Wie nu bouwt, bouwt modern.** Nieuwe huizen en bedrijven lopen iets voor op de rest en vallen nooit terug.
 - **Steen brandt slechter.** In een huis van baksteen slaat brand half zo vaak toe en over. Dat is in te lezen bij Bouwstijl in het infopaneel van elk huis.
 - **De andere vorsten** volgen hun eigen tijdperk: aan een stad op de kaart zie je hoe ver ze zijn.
+- **Geen huis zonder gezicht.** Elke gevel krijgt een eigen kleur steen, een top, een deuromlijsting en iets wat uitsteekt: een erker, balkon, luifel of uithangbord (`bak/sier.ts`). Vlakke beige blokken komen niet meer voor.
 - **Zelfde maat.** Elk gebouw heeft per stijl een eigen model op dezelfde kavel, dus er schuift niets in de straat. Molens, mijnen en wat pas later is uitgevonden houden hun gezicht.
 
 **Kerken, burcht en stadsmuur** (`bak/pracht.ts`) gaan mee, elk in één keer en in deze volgorde: raadhuis, kazerne, universiteit, haven, kapel, wachttoren, kerk, burcht, kathedraal.
@@ -93,6 +94,31 @@ Net als in Age of Empires zie je aan de huizen in welke tijd je leeft. Er zijn v
 - **Een bastion heeft ruimte nodig.** Het steekt acht meter uit. Loopt daar een weg, staat er een huis of is er water, dan komt er een smalle toren.
 - **Pas laden als het nodig is.** Elke stijl is een los pakket van ongeveer 4 MB (`bak/stijlen.ts`, `public/bak/stijl1` tot `stijl3`, op Ultra ook `fijn1` tot `fijn3`). Tot het binnen is, blijft de oude gevel staan. Gevels met veel vormen gaan iets eerder over op het lichtere model (`Bieb.kort`).
 - `scripts/test/stijl.ts <regels|stad|rijk|brand>` bewaakt de volgorde, de overgang, opslaan en laden, oude spellen en de andere steden.
+
+### Zelf kiezen wat er blijft
+Vernieuwen is geen plicht (`simulatie/erfgoed.ts`, `ui/gevelpaneel.ts`). Bij elk nieuw tijdperk vraagt het spel wat de stad doet; later kan dat bij Gevels onderaan in beeld.
+- **De hele stad:** met de tijd mee, alles laten staan zoals het is, of alles in één stijl die je al kent. De stadsmuur kies je apart.
+- **Een straat:** met de kwast kleur je gebouwen in de stijl die je wilt.
+- **Eén gebouw:** in het infopaneel kies je Bewaren, Vrijgeven of terugbouwen in een oudere stijl. Terugbouwen kost goud en een tijd in de steigers.
+- **Wat het doet:** gebouwen uit een vorige eeuw trekken reizigers, zolang er herbergen zijn om te slapen. Ze kosten meer onderhoud, oud hout brandt sneller en een oude muur houdt geschut een tiende slechter tegen per stijl die hij achterloopt.
+- `scripts/test/erfgoed.ts <keuze|stad|geld>` bewaakt de keuzes, de kosten en het opslaan.
+
+### Mensen, wagens en schepen per eeuw
+Kleding en vervoer gaan per soort over (`modeVan` in `core/stijl.ts`). Het hof loopt voorop, dan de wacht, dan de burgers; de boerenkar en de vissersboot komen het laatst. In 1360 loopt nog iedereen middeleeuws.
+
+| | Renaissance | Classicistisch | Vroege industrie |
+|---|---|---|---|
+| Man | Wambuis met pofmouwen, baret | Kniebroek, platte kraag, breedgerande hoed | Lange jas met vest, das, driekante steek |
+| Vrouw | Rijglijf, open bovenrok, linnen huif | Jak met grote schouderdoek, wit schort | Gekruiste halsdoek, opgenomen rok, pofmuts |
+| Hof | Mantel met bont, gouden keten, sluier | Molensteenkraag, kant, sjerp en degen | Gegalonneerde jas en pruik, hoepelrok en hoog kapsel |
+| Wacht | Helm met kam, borstharnas, hellebaard | Leren kolder, sjerp, musket | Uniform met kruisriemen, geweer met bajonet |
+| Wagen | Boerenwagen met ladders | Huifkar | Geverfde vrachtwagen |
+| Koets | geen | Zware koets aan leren riemen | Lakkoets met glas, lantaarns en veren |
+| Koopvaarder | Karveel met latijnzeil | Fluit met twee rijen zeilen | Driemaster met drie rijen zeilen en fokken |
+
+- **Koetsen** rijden vanaf de zeventiende eeuw met twee paarden in draf tussen het hof, het raadhuis en de rijke huizen, hooguit drie tegelijk. Klik erop en je leest wie erin zit.
+- De modellen staan in `bak/kleding.ts` en `bak/vervoer.ts` en zitten in het pakket van hun stijl. Tot dat binnen is, draagt iedereen zijn oude kleren.
+- `scripts/test/mode.ts` bewaakt de volgorde, of elk model bestaat en hoe koetsen rijden.
 
 ## Interface: één ding tegelijk
 - Er staat hooguit één venster open. Een paneel sluit de bouwbalk, een gebouw sluit het paneel, een bouwgroep sluit beide. In rust bedekt de interface 11% van een laptopscherm; dat was 28%.
@@ -334,6 +360,9 @@ De andere vorsten kiezen ook, naar hun karakter. De hoofdstad begint als rijk va
 - Een poort is een poortgebouw: anderhalve meter dikke wangen, een gewelfde doorgang van bijna zeven meter, een boog van hardsteen, een valhek van losse staven en twee eiken deuren van twintig centimeter dik. Muren en torens staan op een schuine voet met steunberen.
 - Bomen dichtbij als model, verder weg als opname uit 64 richtingen; veraf staan er minder en bredere bomen, zodat het bos even dicht oogt.
 - Mensen zijn echte figuren met gezicht, handen, plooien en gewrichten: man, vrouw, kind, monnik, soldaat, edelman en edelvrouw (`bak/mensen.ts`). Hoofddeksel, haar, baard, kleding, huidskleur en wat iemand draagt volgen uit het zaad; één model geeft zo honderden verschillende mensen in dezelfde tekenopdracht.
+- **Lopen** (`src/render/mens.ts`): de hiel landt, de voet rolt af en de knie veert mee; heupen en schouders draaien tegen elkaar in, de armen zwaaien uit de elleboog en een rok of mantel volgt later. De pas hoort bij de meters die iemand echt aflegt, dus voeten glijden niet. Wie stilstaat verplaatst zijn gewicht, ademt en kijkt rond.
+- **Leven op straat** (`src/simulatie/straat.ts`): mensen draaien en remmen geleidelijk, bekenden maken een praatje en gebaren, sommigen lopen samen op, kinderen spelen tikkertje en op de markt staan kringetjes. `scripts/test/straatleven.ts` meet draaien, glijden en gezelschap.
+- **Paarden** zetten in stap hun benen één voor één neer, in draf twee aan twee, met buigende knieën. Elk paard heeft een eigen vacht; trekpaarden dragen een haam en strengen, losse paarden grazen.
 - Op Hoog komt daar gloed bij rond zon, ramen, vuur en schittering op het water, plus zachte schaduw in hoeken (`src/render/effect.ts`). Laag en Midden tekenen rechtstreeks en betalen daar niets voor.
 - Ultra gaat voor levensecht: schaduw die zachter wordt met de afstand, licht dat van muren en grond terugkaatst, spiegeling van de oever in het water, lichtbundels, echte grassprieten (`src/render/gras.ts`) en fijnere bomen met losse bladeren die alleen dan worden geladen.
 - Dicht bij de camera krijgt Ultra een eigen huismodel (`bak/fijn.ts` → `public/bak/fijn.*`, 1.700 tot 15.000 driehoeken): balken die uit het pleister steken, luiken, bloembakken, deurbeslag, lantaarns, banken, klimop, golvende daken met losse pannen, rieten randen en kraagstenen onder de weergang. Het gewone model en het fijne delen hun basisvorm, dus er verspringt niets bij het wisselen. Dat gebeurt op 44 meter (`LF` in `src/render/bieb.ts`), en dichterbij als het toestel het zwaar heeft.
