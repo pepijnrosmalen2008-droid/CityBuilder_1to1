@@ -1,4 +1,4 @@
-import { Gebouw, info } from '../core/gebouwen';
+import { Gebouw, GebouwType, info } from '../core/gebouwen';
 import { HALF, Rand, STAP } from '../core/kaart';
 import { naarWereld } from '../core/kavels';
 import { clamp, dist2, lerp, puntInPolygoon, smoothstep } from '../core/math';
@@ -11,6 +11,8 @@ import { Bieb, Verzameling } from './bieb';
 import { Kern } from './kern';
 import type { Terrein } from './terrein';
 
+/** Schoorstenen van de fabrieken: plek op het erf, hoogte en hoe dik de rook is. */
+const SCHOORSTEEN: Partial<Record<GebouwType, [x: number, z: number, y: number, dik: number][]>> = { spinnerij: [[2.4, -9.6, 27.4, 3.4]], hoogoven: [[0, 0, 13.8, 3.6]] };
 /** Zet de toestand van de wereld om in vaste instanties: gebouwen, erven, muren, bruggen en straatmeubels. */
 export class Stad {
   vast: Verzameling; private gezien = new Map<number, string>(); private pos = new Map<number, { x: number; z: number; r: number }>(); private wv = -1; private mv = -1; private av = -1; private bv = -1; private bs = ''; rook: { x: number; y: number; z: number; s: number; id: number }[] = []; private rookV = -1; bouwers: Gebouw[] = [];
@@ -35,7 +37,7 @@ export class Stad {
     if (g.type === 'huis') { if (g.schuur && m) { const p = naarWereld(g, (hash01(id, 21) - .5) * 1.4, -m.d / 2 - 2.4), q = this.bieb.info[this.m(g.schuur)]; void q; this.zet(id, g.schuur, p.x, w.kaart.hoogte(p.x, p.z), p.z, g.rot + (hash01(id, 22) < .5 ? Math.PI : 0), .92); } const x = hash01(id, 23), e = hash01(id, 24); if (this.k.q.ultra && !g.schuur && e < .72) { /* achter het huis, vrij van een aanbouw */ const lz = -Math.max(m.d / 2 + .7, mi === undefined ? 0 : this.bieb.info[mi].a ?? 0) - 1.5, p = naarWereld(g, (e - .36) * 4, lz); if (!w.gebouwOp(p) && !w.net.wegBij(p, 4.5)) op(['moestuin', 'waslijn', 'kippenhok', 'haardhout'][Math.floor(hash01(id, 25) * 4)], (e - .36) * 4, lz, (hash01(id, 26) - .5) * .3 + (hash01(id, 25) > .75 ? Math.PI : 0)); } if (x < .16) op('houtstapel', (x > .08 ? 1 : -1) * 3.6, -4.8, Math.PI / 2, .7); else if (x < .28) op('vaten', 2.9, m.d / 2 + .5, x * 20, .8); else if (x < .36) op('kratten', -3, m.d / 2 + .6, x * 9, .8); }
     if (T.groep === 'ambacht') { op('vaten', -m.b / 2 + .6, m.d / 2 - .8, 1, .9); op('kratten', m.b / 2 - .8, m.d / 2 - .6, .4, .9); } if (g.type === 'boerderij') { op('hooiberg', -11, -7); op('hooiberg', -8, 6, 1, .8); op('kar', -3, 8.2, 1.2); for (const q of g.akkers ?? []) this.hek(id, q); } if (g.type === 'schaapskooi') for (const q of g.akkers ?? []) this.hek(id, q); if (g.type === 'kazerne') { op('banier', -9.4, 5); op('banier', 7, 5); op('tent', -8, -8); } if (g.type === 'kathedraal' || g.type === 'raadhuis') { op('banier', -m.b * .4, m.d / 2 + .6); op('banier', m.b * .4, m.d / 2 + .6); } if (g.type === 'steengroeve') { op('rots2', -9, -9); op('rots1', 8, -10); op('stenen', 4, 10); } if (g.type === 'houthakker') { op('houtstapel', -4, 5.5); op('houtstapel', 4.5, 5.2, .3); } if (g.type === 'pakhuis' || g.type === 'haven') { op('kar', m.b / 2 - 2, m.d / 2 - 2, .5); }
     // Rook uit schoorstenen.
-    const s = mi !== undefined ? this.bieb.info[mi] : null; if (s && (g.type === 'huis' ? hash01(id, 41) < .42 : ['smidse', 'bakkerij', 'brouwerij', 'herberg', 'boerderij'].includes(g.type))) { const p = naarWereld(g, (hash01(id, 42) - .5) * m.b * .5, -m.d * .15); this.rook.push({ x: p.x, y: g.y + s.h * .97, z: p.z, s: g.type === 'huis' ? 1 : 1.7, id }); this.rookV++; } if (g.type === 'kasteel' && g.stand > 0) for (const [x, z] of [[-26, 24], [28, 25], [0, -8]]) { const p = naarWereld(g, x * m.b / 100, z * m.d / 90); this.rook.push({ x: p.x, y: g.y + 13 + (z < 0 ? 24 : 0), z: p.z, s: 1.4, id }); }
+    const s = mi !== undefined ? this.bieb.info[mi] : null; if (s && (g.type === 'huis' ? hash01(id, 41) < .42 : ['smidse', 'bakkerij', 'brouwerij', 'herberg', 'boerderij', 'drukkerij'].includes(g.type))) { const p = naarWereld(g, (hash01(id, 42) - .5) * m.b * .5, -m.d * .15); this.rook.push({ x: p.x, y: g.y + s.h * .97, z: p.z, s: g.type === 'huis' ? 1 : 1.7, id }); this.rookV++; } const pijp = SCHOORSTEEN[g.type]; if (pijp && s) for (const [x, z, y, dik] of pijp) { const p = naarWereld(g, x, z); this.rook.push({ x: p.x, y: g.y + y, z: p.z, s: dik, id }); this.rookV++; } if (g.type === 'kasteel' && g.stand > 0) for (const [x, z] of [[-26, 24], [28, 25], [0, -8]]) { const p = naarWereld(g, x * m.b / 100, z * m.d / 90); this.rook.push({ x: p.x, y: g.y + 13 + (z < 0 ? 24 : 0), z: p.z, s: 1.4, id }); }
   }
   /** Wat er rond een beschoten burcht ligt: hopen steen tegen de muren, en rook zolang het erbinnen smeult. */
   private ruine(g: Gebouw, b: number, d: number, s: number, h: number) {

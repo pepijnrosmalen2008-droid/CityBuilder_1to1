@@ -38,7 +38,7 @@ export class Staatkunde {
   zetTol(p: Provincie, n: number) { if (p.eigenaar || p.id === this.r.thuis.id) return; this.r.h.h[p.id].tol = clamp(n, 0, 2); this.r.versie++; }
 
   maand() {
-    const r = this.r, o = r.o, w = r.w, V = this.vrij; for (const h of r.huizen) { const m = this.moe[h.id] ?? 0; this.moe[h.id] = !h.opstand && o.vijanden(h.id).some(v => v !== V) ? Math.min(30, m + 1) : Math.max(0, m - 2); }
+    const r = this.r, o = r.o, w = r.w, V = this.vrij; for (const h of r.huizen) { const m = this.moe[h.id] ?? 0; this.moe[h.id] = !h.opstand && o.vijanden(h.id).some(v => v !== V) ? Math.min(30, m + .5) : Math.max(0, m - 2); }
     for (const p of r.prov) {
       if (p.zee || p.eigenaar < 0 || p.id === r.thuis.id) continue; const H = r.h.h[p.id]; if (H.nu !== p.eigenaar) { H.nu = p.eigenaar; H.sinds = w.tel; if (p.eigenaar) H.tol = 1; } if (H.heer !== p.eigenaar && w.tel - H.sinds > MAAND * 60) H.heer = p.eigenaar; const d = this.doel(p), was = p.onrust; p.onrust = clamp(p.onrust + (d - p.onrust) * (d > p.onrust ? .1 : .14), 0, 100);
       const R = o.legers.filter(l => l.huis === V && l.prov === p.id); if (H.opstand && !R.length) { H.opstand = false; if (p.eigenaar !== V) { p.onrust = Math.min(p.onrust, 34); if (!p.eigenaar) w.meld('goed', 'schild', `Rust in ${p.naam}`, 'De opstand is neergeslagen. Kijk wat de boeren zo boos maakte, anders komen ze terug.'); else o.noteer('schild', `${r.huizen[p.eigenaar].naam} slaat de opstand in ${p.naam} neer`); } }

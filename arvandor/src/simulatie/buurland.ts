@@ -3,6 +3,7 @@ import { info } from '../core/gebouwen';
 import { HALF } from '../core/kaart';
 import { Blok, lokaal } from '../core/kavels';
 import { V2, clamp } from '../core/math';
+import { WEGEN } from '../core/wegen';
 import type { Rijk } from './rijk';
 import type { Wereld } from './wereld';
 
@@ -35,10 +36,17 @@ export class Buurland {
     for (const l of this.r.o.legers) { const p = this.r.v?.plek(l); if (p && !p.loopt && Math.hypot(p.x - q.x, p.z - q.z) < r + 34) return 'Hier kampeert een leger'; } return null;
   }
   /** Dichtstbijzijnde punt op een rijksweg of op een straat van een stadje. */
-  weg(p: V2, r: number): (V2 & { d: number }) | null {
-    let u: (V2 & { d: number }) | null = null; if (Math.max(Math.abs(p.x), Math.abs(p.z)) + r > HALF) for (const [a, b] of this.bij(p.x, p.z, r + 12)) { const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), x = a.x + dx * t, z = a.z + dz * t, d = Math.hypot(x - p.x, z - p.z); if (d < r && (!u || d < u.d)) u = { x, z, d }; }
-    for (const w of this.steden(p.x, p.z, 0)) { const n = w.net.wegBij(p, r), d = n ? Math.hypot(n.p.x - p.x, n.p.z - p.z) : 1e9; if (n && (!u || d < u.d)) u = { x: n.p.x, z: n.p.z, d }; } return u;
+  weg(p: V2, r: number): (V2 & { d: number; /** Richting waarin die weg loopt. */ ri: V2 }) | null {
+    let u: (V2 & { d: number; ri: V2 }) | null = null; const ri = (dx: number, dz: number) => { const l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; }; if (Math.max(Math.abs(p.x), Math.abs(p.z)) + r > HALF) for (const [a, b] of this.bij(p.x, p.z, r + 12)) { const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), x = a.x + dx * t, z = a.z + dz * t, d = Math.hypot(x - p.x, z - p.z); if (d < r && (!u || d < u.d)) u = { x, z, d, ri: ri(dx, dz) }; }
+    for (const w of this.steden(p.x, p.z, 0)) { const n = w.net.wegBij(p, r), d = n ? Math.hypot(n.p.x - p.x, n.p.z - p.z) : 1e9; if (n && (!u || d < u.d)) { const a = w.net.knopen.get(n.weg.a)!, b = w.net.knopen.get(n.weg.b)!; u = { x: n.p.x, z: n.p.z, d, ri: ri(b.x - a.x, b.z - a.z) }; } } return u;
   }
+  private gehad = new Set<unknown>();
+  /** Legt open kavels neer langs rijkswegen en straten van stadjes in ons land, zodat je er meteen kunt bouwen. Geeft terug hoeveel erbij kwamen. */
+  openKavels(x: number, z: number, r: number): number {
+    const K = this.r.w.kavels; let n = 0; const ons = (p: V2) => { const q = this.r.prov[this.C.provincie(p.x, p.z)]; return !q.zee && q.eigenaar === 0; }, leg = (sleutel: unknown, a: V2, b: V2, breed: number) => { if (this.gehad.has(sleutel)) return; const m = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }; if (Math.hypot(m.x - x, m.z - z) > r) return; this.gehad.add(sleutel); if (!ons(m)) return; for (const q of K.langs(a, b, breed, 0)) { K.open(q); n++; } };
+    for (const s of [...this.bij(x, z, r)]) leg(s, s[0], s[1], BREED * 2); for (const q of this.C.zetels) { if (this.r.prov[q.prov].eigenaar !== 0 || Math.hypot(q.x - x, q.z - z) > q.r + 330 + r) continue; const w = this.stad(q.prov); if (!w || w === this.r.w) continue; for (const g of w.net.wegen.values()) if (!g.brug) leg(g, w.net.knopen.get(g.a)!, w.net.knopen.get(g.b)!, WEGEN[g.type].b); } return n;
+  }
+  sluitKavels() { this.gehad.clear(); this.r.w.kavels.ruimOpen(); }
   /** Staat hier iets? Dan blijft de grond liggen als er vlakbij gebouwd wordt. */
   bezet = (x: number, z: number): boolean => { const w = this.r.w, p = { x, z }; if (this.dicht(w, p)) return true; if (Math.max(Math.abs(x), Math.abs(z)) < HALF) return false; for (const s of this.steden(x, z, 0)) if (this.dicht(s, p)) return true; return !!this.weg(p, BREED + 2); };
   private dicht(w: Wereld, p: V2) { if (w.gebouwenBij(p.x, p.z, 72).some(g => { const [x, z] = lokaal(w.blok(g), p.x, p.z), m = w.maten(g.type, g.model); return Math.abs(x) < m.b / 2 + 2.5 && Math.abs(z) < m.d / 2 + 2.5; })) return true; const n = w.net.wegBij(p, 6); return !!n && Math.hypot(n.p.x - p.x, n.p.z - p.z) < 4.5; }

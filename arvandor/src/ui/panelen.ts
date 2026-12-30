@@ -1,16 +1,18 @@
 import { AMBACHTEN, DEKKINGEN, Gebouw, STANDEN, heeftDek, info } from '../core/gebouwen';
 import { GOEDEREN, GOED_LIJST, Goed } from '../core/goederen';
-import { Rijk, TECHNIEKEN, TIJDPERKEN } from '../simulatie/rijk';
+import { Rijk, TIJDPERKEN } from '../simulatie/rijk';
 import { RELIEKNAMEN, ZEGES, Zege } from '../simulatie/kroon';
 import { vreemdeZege } from './raadpaneel';
 import type { Loper } from '../simulatie/straat';
-import { BEGINJAAR, MAANDEN, Wereld } from '../simulatie/wereld';
+import { MAANDEN, Wereld } from '../simulatie/wereld';
 import { balk, duur, getal, grafiek, ic, pct, plus, schild, veilig } from './basis';
 import { opdrachtKaart } from './oorlogpaneel';
 import { gezinHtml, gezinNaam, persoonHtml, werkplekHtml } from './bewonerspaneel';
 import { familiePaneel, koersPaneel, portret } from './hofpaneel';
 import { handelHtml } from './leefpanelen';
 import type { Plaatjes } from './plaatjes';
+import { tijdPaneel, tijdlijn } from './tijdpaneel';
+export { techniekPaneel, tijdlijn } from './tijdpaneel';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // DE GROTE PANELEN: rijk, leger, economie, bevolking, techniek, diplomatie en selectie
@@ -19,24 +21,20 @@ import type { Plaatjes } from './plaatjes';
 const rij = (n: string, l: string, w: string, extra = '') => `<div class="rij">${n ? ic(n) : ''}<span>${l}</span><b>${w}</b>${extra}</div>`;
 const knop = (d: string, t: string, k = '', uit: string | null = null) => `<button class="kn ${k}" data-do="${d}"${uit ? ` disabled title="${veilig(uit)}"` : ''}>${t}</button>`;
 const som = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
-export const EIND = 1500;
-/** Tijdlijn van 1254 tot 1500 met de tijdperken. */
-export function tijdlijn(w: Wereld, r: Rijk, klein = false) { const f = Math.max(0, Math.min(1, (w.maandNr / 12) / (EIND - BEGINJAAR))); const m = [[0, '1254'], [(1350 - BEGINJAAR) / 246, '1350'], [(1450 - BEGINJAAR) / 246, '1450'], [1, '1500']] as const; return `<div class="tijdlijn${klein ? ' klein' : ''}"><i style="width:${(f * 100).toFixed(1)}%"></i><u style="left:${(f * 100).toFixed(1)}%"></u>${klein ? '' : m.map(([x, t]) => `<s style="left:${(x * 100).toFixed(1)}%">${t}</s>`).join('')}</div>${klein ? '' : `<div class="tijdperk">${ic('klok')}<span>${TIJDPERKEN[r.tijdperk]}</span></div>`}`; }
-
 /** Alle huizen met hun punten, de sterkste bovenaan. */
 export const puntenLijst = (r: Rijk) => `<div class="punten">${r.k.ranglijst().map(({ h, n }) => `<div class="${h.id ? '' : 'wij'}${n ? '' : ' weg-h'}"><i style="background:${h.kleur}"></i><span>${veilig(h.naam)}</span>${h.band === 'oorlog' ? ic('zwaard') : h.band === 'verbond' ? ic('schild') : ''}<b>${n ? getal(n) : 'gevallen'}</b></div>`).join('')}</div>`;
-export type RijkTab = 'overzicht' | 'familie' | 'koers';
+export type RijkTab = 'overzicht' | 'tijd' | 'familie' | 'koers';
 export type EcoTab = 'kas' | 'markt' | 'voorraad' | 'onderweg';
 const tabs = (d: string, nu: string, L: [string, string][]) => `<div class="segment tabs">${L.map(([k, t]) => `<button data-do="${d}:${k}" class="${nu === k ? 'aan' : ''}">${t}</button>`).join('')}</div>`;
 export function rijkPaneel(w: Wereld, r: Rijk, tab: RijkTab = 'overzicht', telg = 0) {
-  const T = tabs('rtab', tab, [['overzicht', 'Overzicht'], ['familie', 'Familie'], ['koers', r.koers.open() ? 'Koers <i class="nieuwstip"></i>' : 'Koers']]); if (tab === 'familie') return T + familiePaneel(w, r, telg); if (tab === 'koers') return T + koersPaneel(w, r);
+  const T = tabs('rtab', tab, [['overzicht', 'Overzicht'], ['tijd', r.tl.doel() && !r.tl.magSpringen() ? 'Tijd <i class="nieuwstip"></i>' : 'Tijd'], ['familie', 'Familie'], ['koers', r.koers.open() ? 'Koers <i class="nieuwstip"></i>' : 'Koers']]); if (tab === 'tijd') return T + tijdPaneel(w, r); if (tab === 'familie') return T + familiePaneel(w, r, telg); if (tab === 'koers') return T + koersPaneel(w, r);
   const o = r.overzicht(), H = r.huizen[0], uit = som(w.vorigeMaand.uit), inn = som(w.vorigeMaand.in);
   const V = r.d.vorstVan(0); return `${T}<div class="held">${schild(H.kleur, H.teken, 'groot')}<div><h3>Koninkrijk ${veilig(w.naam)}</h3><p>${H.titel} ${veilig(w.vorst)}${V ? `, ${r.d.jaren(V)} jaar oud` : ''}</p></div>${V ? `<button class="naarhof" data-do="rtab:familie" aria-label="De vorstenfamilie">${portret(r, V)}</button>` : ''}</div>
   <div class="vakken">${[['kasteel', 'Provincies', getal(o.provincies)], ['stad', 'Steden', getal(o.steden)], ['kavels', 'Dorpen', getal(o.dorpen)], ['mensen', 'Bevolking', getal(o.bevolking)], ['leger', 'Legers', getal(o.legers)], ['schip', 'Schepen', getal(o.vloot)]].map(([i, l, v]) => `<div>${ic(i)}<b>${v}</b><span>${l}</span></div>`).join('')}</div>
   <h4>Schatkist per maand</h4>${rij('goud', 'Inkomsten', plus(inn))}${rij('belasting', 'Uitgaven', plus(-uit))}${rij('waarde', 'Saldo', plus(inn - uit), '')}
-  <h4>Drie wegen naar de overwinning</h4>${(Object.keys(ZEGES) as Zege[]).map(z => { const [n, m, t] = r.k.stand(z), Z = ZEGES[z], af = r.k.gewonnen.includes(z); return `<div class="zege${af ? ' af' : ''}">${ic(Z.icoon)}<div><b>${Z.naam}</b><small>${r.k.uitleg(z)}</small>${balk(af ? 1 : Math.min(1, n / m), 'goudbalk')}</div><span>${af ? 'Behaald' : t}</span></div>`; }).join('')}${r.raad.voorsprong().length ? `<h4>Andere huizen op weg naar de eer</h4>${vreemdeZege(r)}` : ''}<div class="relieken">${r.k.relieken.map((p, i) => { const P = r.prov[p], e = P.eigenaar; return `<button class="regel" data-do="kaart:${p}">${ic('geloof')}<span>${RELIEKNAMEN[i]}<small>in ${P.naam}, ${e ? `van ${r.huizen[Math.max(0, e)].naam}` : 'onder onze hoede'}</small></span><b class="${e ? '' : 'goed'}">${e ? '' : '+40 goud'}</b></button>`; }).join('')}</div>
+  <h4>Vier wegen naar de overwinning</h4>${(Object.keys(ZEGES) as Zege[]).map(z => { const [n, m, t] = r.k.stand(z), Z = ZEGES[z], af = r.k.gewonnen.includes(z); return `<div class="zege${af ? ' af' : ''}">${ic(Z.icoon)}<div><b>${Z.naam}</b><small>${r.k.uitleg(z)}</small>${balk(af ? 1 : Math.min(1, n / m), 'goudbalk')}</div><span>${af ? 'Behaald' : t}</span></div>`; }).join('')}${r.raad.voorsprong().length ? `<h4>Andere huizen op weg naar de eer</h4>${vreemdeZege(r)}` : ''}<div class="relieken">${r.k.relieken.map((p, i) => { const P = r.prov[p], e = P.eigenaar; return `<button class="regel" data-do="kaart:${p}">${ic('geloof')}<span>${RELIEKNAMEN[i]}<small>in ${P.naam}, ${e ? `van ${r.huizen[Math.max(0, e)].naam}` : 'onder onze hoede'}</small></span><b class="${e ? '' : 'goed'}">${e ? '' : '+40 goud'}</b></button>`; }).join('')}</div>
   <h4>Punten</h4>${puntenLijst(r)}
-  <h4>De tijd</h4>${tijdlijn(w, r)}
+  <h4>De tijd</h4><button class="tijdknop" data-do="rtab:tijd">${tijdlijn(w, r)}<span>${TIJDPERKEN[r.tijdperk]}, ${w.jaar}</span></button>
   <h4>Onze provincies</h4><div class="lijst">${r.landen(0).map(p => `<button class="regel" data-do="kaart:${p.id}">${ic(p.id === r.thuis.id ? 'kasteel' : 'stad')}<span>${p.naam}<small>${p.id === r.thuis.id ? 'Hoofdstad' : `levert ${GOEDEREN[p.goed].naam.toLowerCase()}`}${p.onrust > 5 ? ` · <em class="slecht">onrust ${Math.round(p.onrust)}%</em>` : ''}</small></span><b>${getal(p.id === r.thuis.id ? w.stat.bewoners : p.bevolking)}</b></button>`).join('')}</div>
   <div class="knoppen">${knop('kaart', `${ic('rijk')} Landkaart openen`, 'goud')}</div>`;
 }
@@ -59,11 +57,6 @@ export function economiePaneel(w: Wereld, r: Rijk, tab: EcoTab = 'kas') {
   return `${T}<div class="groot-getal">${ic('goud', 'groot')}<b>${getal(w.goud)}</b><span>${plus(inn - uit)} per maand</span></div>${grafiek(h.map(q => q.goud), '#d9b56a', 300, 60, 'schatkist')}
   ${keuze('Belasting', 'beleid:belasting', w.beleid.belasting, [[.6, 'Laag'], [1, 'Gewoon'], [1.4, 'Hoog'], [1.8, 'Zwaar']])}${keuze('Huren', 'beleid:huur', w.beleid.huur, [[.7, 'Laag'], [1, 'Gewoon'], [1.35, 'Hoog']])}${keuze('Rantsoen', 'beleid:rantsoen', w.beleid.rantsoen, [[.7, 'Karig'], [1, 'Gewoon'], [1.3, 'Royaal']])}${keuze('Smeden', 'beleid:smeden', w.beleid.smeden, [[0, 'Ploegen'], [.3, 'Gemengd'], [.7, 'Vooral wapens'], [1, 'Wapens']])}${keuze('Feesten', 'beleid:feest', w.beleid.feest, [[0, 'Geen'], [1, 'Markten'], [2, 'Groots']])}
   <div class="twee"><div><h4>Inkomsten <small>${getal(inn)}</small></h4>${post(m.in, 1)}</div><div><h4>Uitgaven <small>${getal(uit)}</small></h4>${post(m.uit, -1)}</div></div>${w.hofstaat() > 1 ? `<p class="uitleg">Hoe rijker de kroon, hoe grootser het hof. Van wat er gemiddeld boven ${getal(w.hofvrij())} goud per maand binnenkomt, gaat ruim twee derde naar gevolg, gasten en geschenken.</p>` : ''}`;
-}
-
-export function techniekPaneel(w: Wereld, r: Rijk) {
-  const nu = r.huidig, p = nu ? (r.stand[nu.id] ?? 0) / nu.kosten : 0; return `<div class="groot-getal">${ic('boek', 'groot')}<b>${nu ? nu.naam : 'Kies een onderzoek'}</b><span>${nu ? pct(p) : 'Geleerden wachten op je keuze'}</span></div>${balk(p, 'goudbalk')}<p class="uitleg">Kennis komt van kloosterscholen, de universiteit en een groeiende stad. Vijf ontdekkingen openen het volgende tijdperk.</p>
-  ${TIJDPERKEN.map((t, i) => `<h4 class="${i > r.tijdperk ? 'dicht' : ''}">${t} <small>${TECHNIEKEN.filter(q => q.tijdperk === i && w.technieken.has(q.id)).length} van ${TECHNIEKEN.filter(q => q.tijdperk === i).length}</small></h4><div class="technieken">${TECHNIEKEN.filter(q => q.tijdperk === i).map(q => { const af = w.technieken.has(q.id), kan = r.kan(q), bezig = r.onderzoek === q.id, eis = q.eist.filter(e => !w.technieken.has(e)).map(e => TECHNIEKEN.find(z => z.id === e)!.naam); return `<button class="techniek ${af ? 'af' : bezig ? 'bezig' : kan ? 'kan' : 'dicht'}" data-do="techniek:${q.id}"${kan ? '' : ' disabled'}>${ic(q.icoon, 'groot')}<b>${q.naam}</b><small>${q.tekst}</small><i>${af ? `${ic('ja')} Bekend` : bezig ? `${Math.round((r.stand[q.id] ?? 0))} / ${q.kosten}` : eis.length ? `Eerst ${eis.join(' en ')}` : `${q.kosten} kennis`}</i>${bezig ? balk((r.stand[q.id] ?? 0) / q.kosten, 'goudbalk') : ''}</button>`; }).join('')}</div>`).join('')}`;
 }
 
 export { diplomatiePaneel } from './raadpaneel';

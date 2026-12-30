@@ -54,14 +54,23 @@ export class Kavels {
   /** Past een blok hier, zonder wegen te raken? */
   wegVrij(q: Blok, behalve = -1, marge = 0) { const r = Math.hypot(q.b, q.d) / 2 + 4; for (const id of this.net.bijGebied({ x: q.x, z: q.z }, { x: q.x, z: q.z }, r)) { if (id === behalve) continue; const w = this.net.wegen.get(id)!; if (this.raakt(q, this.net.knopen.get(w.a)!, this.net.knopen.get(w.b)!, WEGEN[w.type].b / 2 + marge)) return false; } return true; }
   private maak(w: Weg) {
-    if (w.brug || w.type === 'pad' && w.L < 5) return; const a = this.net.knopen.get(w.a)!, b = this.net.knopen.get(w.b)!, n = Math.max(1, Math.round(w.L / 7.2)), br = w.L / n; if (br < 4.6) return; const ux = (b.x - a.x) / w.L, uz = (b.z - a.z) / w.L;
-    for (const kant of [1, -1] as const) for (let i = 0; i < n; i++) {
-      const nx = -uz * kant, nz = ux * kant, t = (i + .5) / n, af = WEGEN[w.type].b / 2 + 1 + DIEP / 2, cx = lerp(a.x, b.x, t) + nx * af, cz = lerp(a.z, b.z, t) + nz * af, rot = Math.atan2(-nx, -nz);
-      const q: Blok = { x: cx, z: cz, rot, b: br, d: DIEP }; if (!this.kaart.binnen(cx, cz, 24) || this.kaart.nat(cx, cz, .9) || this.kaart.nat(cx + nx * 6, cz + nz * 6, .7)) continue; const hel = this.kaart.helling(cx, cz); if (hel > .5) continue;
-      if (this.bij(cx, cz, 26).some(k => overlap(q, k, k.weg === w.id ? 1.6 : 1.1)) || !this.wegVrij(q, w.id) || !this.mag(q)) continue;
-      const o = this.oud.find(v => Math.hypot(v.x - cx, v.z - cz) < 6); this.voeg({ id: this.volg++, ...q, weg: w.id, kant, s: t * w.L, zone: o?.zone ?? 'vrij', gebouw: 0, waarde: .2, helling: hel });
-    }
+    if (w.brug || w.type === 'pad' && w.L < 5) return; for (const q of this.langs(this.net.knopen.get(w.a)!, this.net.knopen.get(w.b)!, WEGEN[w.type].b, w.id, [], w.L)) { const o = this.oud.find(v => Math.hypot(v.x - q.x, v.z - q.z) < 6); this.voeg({ id: this.volg++, ...q, weg: w.id, zone: o?.zone ?? 'vrij', gebouw: 0, waarde: .2 }); }
   }
+  /** De kavels die aan weerszijden van dit stuk weg passen. `al` zijn kavels die er straks ook liggen. */
+  langs(a: V2, b: V2, breed: number, weg = -1, al: Blok[] = [], L = dist2(a, b)): (Blok & { kant: 1 | -1; s: number; helling: number })[] {
+    const uit: (Blok & { kant: 1 | -1; s: number; helling: number })[] = [], n = Math.max(1, Math.round(L / 7.2)), br = L / n; if (br < 4.6) return uit; const ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+    for (const kant of [1, -1] as const) for (let i = 0; i < n; i++) {
+      const nx = -uz * kant, nz = ux * kant, t = (i + .5) / n, af = breed / 2 + 1 + DIEP / 2, cx = lerp(a.x, b.x, t) + nx * af, cz = lerp(a.z, b.z, t) + nz * af, rot = Math.atan2(-nx, -nz);
+      const q: Blok = { x: cx, z: cz, rot, b: br, d: DIEP }; if (!this.kaart.binnen(cx, cz, 24) || this.kaart.nat(cx, cz, .9) || this.kaart.nat(cx + nx * 6, cz + nz * 6, .7)) continue; const hel = this.kaart.helling(cx, cz); if (hel > .5) continue;
+      if (this.bij(cx, cz, 26).some(k => overlap(q, k, k.weg === weg ? 1.6 : 1.1)) || uit.some(k => overlap(q, k, 1.6)) || al.some(k => overlap(q, k, 1.1)) || !this.wegVrij(q, weg) || !this.mag(q)) continue;
+      uit.push({ ...q, kant, s: t * L, helling: hel });
+    }
+    return uit;
+  }
+  /** Kavel langs een rijksweg of een straat van een veroverde stad; die hoort bij geen van onze eigen wegen. */
+  open(q: Blok & { kant: 1 | -1; s: number; helling: number }) { this.voeg({ id: this.volg++, ...q, weg: 0, zone: 'vrij', gebouw: 0, waarde: .2 }); }
+  /** Haalt de open kavels weg waar de speler niets mee deed. */
+  ruimOpen() { for (const k of [...this.alle.values()]) if (!k.weg && k.zone === 'vrij' && !k.gebouw) this.weg(k.id); }
   /** Buurkavel aan dezelfde weg (voor werkplaatsen die twee kavels nodig hebben). */
   buur(k: Kavel): Kavel | null { for (const o of this.bij(k.x, k.z, k.b + 2)) if (o !== k && !o.gebouw && o.zone === k.zone && Math.abs(Math.sin((o.rot - k.rot) / 2)) < .12) { const [x, z] = lokaal(k, o.x, o.z); if (Math.abs(z) < 1.5 && Math.abs(Math.abs(x) - (k.b + o.b) / 2) < 1.2) return o; } return null; }
   /** Kavels binnen een strook of penseel. */
@@ -74,6 +83,6 @@ export class Kavels {
   ruim(q: Blok) { for (const k of this.bij(q.x, q.z, Math.hypot(q.b, q.d) / 2 + 12)) if (!k.gebouw && overlap(q, k, .5)) this.weg(k.id); }
   /** Kavels langs wegen rond een plek opnieuw proberen (na sloop). */
   hersteld(x: number, z: number, r: number) { const zones = this.bij(x, z, r + 20).filter(k => !k.gebouw); void zones; for (const id of this.net.bijGebied({ x, z }, { x, z }, r)) { const w = this.net.wegen.get(id)!; this.maak(w); } }
-  naarJson() { return { v: this.volg, k: [...this.alle.values()].map(k => [k.id, +k.x.toFixed(2), +k.z.toFixed(2), +k.rot.toFixed(4), +k.b.toFixed(2), k.weg, k.kant, +k.s.toFixed(1), k.zone, k.gebouw]) }; }
+  naarJson() { return { v: this.volg, k: [...this.alle.values()].filter(k => k.weg || k.gebouw || k.zone !== 'vrij').map(k => [k.id, +k.x.toFixed(2), +k.z.toFixed(2), +k.rot.toFixed(4), +k.b.toFixed(2), k.weg, k.kant, +k.s.toFixed(1), k.zone, k.gebouw]) }; }
   vanJson(j: ReturnType<Kavels['naarJson']>) { this.alle.clear(); this.raster.clear(); this.volg = j.v; for (const [id, x, z, rot, b, weg, kant, s, zone, gebouw] of j.k as [number, number, number, number, number, number, 1 | -1, number, Bestemming, number][]) this.voeg({ id, x, z, rot, b, d: DIEP, weg, kant, s, zone, gebouw, waarde: .2, helling: this.kaart.helling(x, z) }); }
 }

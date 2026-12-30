@@ -49,6 +49,10 @@ export class Wegennet {
   private haalWeg(w: Weg) { const a = this.knopen.get(w.a)!, b = this.knopen.get(w.b)!; this.inRaster(w, false); this.wegen.delete(w.id); this.versie++; this.events.push({ soort: '-', weg: w, a: { x: a.x, z: a.z }, b: { x: b.x, z: b.z } }); for (const k of [a, b]) { k.wegen = k.wegen.filter(i => i !== w.id); if (!k.wegen.length) this.knopen.delete(k.id); } }
   splits(w: Weg, p: V2): Knoop { const a = this.knopen.get(w.a)!, b = this.knopen.get(w.b)!; if (dist2(a, p) < 2.5) return a; if (dist2(b, p) < 2.5) return b; const k = this.knoop(p), t = w.type, n = w.naam; k.y = lerp(a.y, b.y, dist2(a, p) / w.L); this.haalWegStil(w, a, b); this.leg(a, k, t, n); this.leg(k, b, t, n); return k; }
   private haalWegStil(w: Weg, a: Knoop, b: Knoop) { this.inRaster(w, false); this.wegen.delete(w.id); this.events.push({ soort: '-', weg: w, a: { x: a.x, z: a.z }, b: { x: b.x, z: b.z } }); a.wegen = a.wegen.filter(i => i !== w.id); b.wegen = b.wegen.filter(i => i !== w.id); }
+  /** Ander wegdek op hetzelfde stuk. */
+  zetType(id: number, type: WegType) { const w = this.wegen.get(id); if (!w || w.type === type) return; w.type = type; this.events.push({ soort: '~', weg: w, a: this.knopen.get(w.a)!, b: this.knopen.get(w.b)! }); this.versie++; }
+  /** Alle stukken van kruispunt tot kruispunt waar dit stuk bij hoort. */
+  streng(id: number): number[] { const w0 = this.wegen.get(id); if (!w0) return []; const uit = [id], S = new Set(uit); for (const k0 of [w0.a, w0.b]) { let w = w0, k = k0; for (;;) { const n = this.knopen.get(k)!; if (n.wegen.length !== 2) break; const v = this.wegen.get(n.wegen[0] === w.id ? n.wegen[1] : n.wegen[0])!; if (S.has(v.id) || v.type !== w0.type) break; S.add(v.id); uit.push(v.id); w = v; k = v.a === k ? v.b : v.a; } } return uit; }
   verwijder(id: number) { const w = this.wegen.get(id); if (w) this.haalWeg(w); }
 
   /** Punten vastklikken op knopen en wegen. */

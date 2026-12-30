@@ -2,6 +2,7 @@ import type { Smeedwerk } from '../core/eenheden';
 import { sterkte } from '../core/eenheden';
 import type { Bundel } from '../core/goederen';
 import { hash32 } from '../core/rng';
+import { EIND } from '../core/tijdperken';
 import type { Rijk } from './rijk';
 import { MAAND } from './wereld';
 
@@ -23,19 +24,23 @@ export const SMEEDLIJNEN = Object.keys(SMEDERIJ) as Smeedlijn[];
 export const TIJDPERKKOSTEN: { goud: number; mat: Bundel; duur: number; opent: [string, string][] }[] = [
   { goud: 0, mat: {}, duur: 0, opent: [] },
   { goud: 1200, mat: { steen: 160, hout: 160 }, duur: MAAND * 2, opent: [['kathedraal', 'De kathedraal en de universiteit'], ['e-piek', 'Piekeniers en kruisboogschutters'], ['e-blijde', 'Katapult en blijde'], ['smidse', 'Tweede trap in de smederij'], ['schip', 'Het Hanzeverbond']] },
-  { goud: 4500, mat: { steen: 420, ijzer: 120 }, duur: MAAND * 3, opent: [['e-haakbus', 'Haakbusschutters'], ['e-bombarde', 'De bombarde'], ['e-karveel', 'Karveel en kraak'], ['smidse', 'Derde trap in de smederij'], ['kunst', 'Boekdruk en schone kunsten']] },
+  { goud: 4500, mat: { steen: 420, ijzer: 120 }, duur: MAAND * 3, opent: [['e-haakbus', 'Haakbusschutters'], ['e-bombarde', 'De bombarde'], ['e-karveel', 'Karveel en kraak'], ['smidse', 'Derde trap in de smederij'], ['drukkerij', 'De drukkerij en schone kunsten']] },
+  { goud: 9000, mat: { steen: 600, hout: 400, ijzer: 220 }, duur: MAAND * 4, opent: [['e-musket', 'Musketiers'], ['e-veldkanon', 'Het veldkanon'], ['compagnie', 'De handelscompagnie'], ['muur', 'Vestingbouw: wallen die geschut verdragen'], ['water', 'Droogmakerijen']] },
+  { goud: 15000, mat: { steen: 700, ijzer: 320, laken: 150 }, duur: MAAND * 4, opent: [['sterrenwacht', 'De sterrenwacht'], ['e-dragonder', 'Dragonders'], ['e-linie', 'Het linieschip'], ['economie', 'De staatsbank'], ['zorg', 'Inenting']] },
+  { goud: 24000, mat: { steen: 800, ijzer: 450, gereedschap: 180 }, duur: MAAND * 5, opent: [['stoom', 'De stoommachine'], ['spinnerij', 'De spinnerij'], ['hoogoven', 'De hoogoven'], ['wegen', 'Kanalen en straatwegen'], ['brief', 'Rechten voor de burger']] },
 ];
 export const RELIEKNAMEN = ['Het zwaard van Sint-Joris', 'De staf van Sint-Maarten', 'De kroon van Karel', 'Het gouden evangelie', 'De mantel van Elisabeth'];
-export type Zege = 'verovering' | 'wonder' | 'relieken';
+export type Zege = 'verovering' | 'wonder' | 'relieken' | 'tijd';
 export const ZEGES: Record<Zege, { naam: string; icoon: string; uitleg: string; slot: string }> = {
   verovering: { naam: 'Verovering', icoon: 'kroon', uitleg: 'Elk ander huis is verslagen of je bondgenoot.', slot: 'Van de bergen tot de zee buigt elke banier voor de jouwe.' },
   wonder: { naam: 'Wereldwonder', icoon: 'kathedraal', uitleg: 'Bouw de kathedraal en houd haar drie jaar overeind.', slot: 'Pelgrims uit alle landen komen naar je kathedraal kijken.' },
   relieken: { naam: 'Relikwieën', icoon: 'geloof', uitleg: 'Bezit alle vijf de relikwieën, twee jaar lang.', slot: 'De vijf heiligdommen zijn onder jouw hoede. Niemand twijfelt nog aan je recht.' },
+  tijd: { naam: 'Geschiedenis', icoon: 'klok', uitleg: `Sta in ${EIND} bovenaan de ranglijst, als de tijdlijn ophoudt.`, slot: 'Van een houten burcht tot rokende schoorstenen. De geschiedenisboeken beginnen met jouw naam.' },
 };
 const WONDER = 36, RELIEK = 24;
 
 export class Kroon {
-  smid: Record<Smeedlijn, number> = { wapens: 0, pijlen: 0, pantser: 0, tuig: 0 }; bezig: { lijn: Smeedlijn; t: number; duur: number } | null = null; /** Tellen tot het volgende tijdperk, of 0. */ opweg = 0; wonder = 0; reliek = 0; gewonnen: Zege[] = []; /** Net bereikt; de bediening laat dit vieren. */ feest: { soort: 'tijdperk' } | { soort: 'zege'; welke: Zege } | { soort: 'verlies'; huis: number; hoe: 'wonder' | 'relieken' } | null = null; /** Provincies met een relikwie. */ relieken: number[] = [];
+  smid: Record<Smeedlijn, number> = { wapens: 0, pijlen: 0, pantser: 0, tuig: 0 }; bezig: { lijn: Smeedlijn; t: number; duur: number } | null = null; /** Tellen tot het volgende tijdperk, of 0. */ opweg = 0; wonder = 0; reliek = 0; gewonnen: Zege[] = []; /** Net bereikt; de bediening laat dit vieren. */ feest: { soort: 'tijdperk' } | { soort: 'zege'; welke: Zege } | { soort: 'verlies'; huis: number; hoe: 'wonder' | 'relieken' } | { soort: 'einde' } | null = null; /** Provincies met een relikwie. */ relieken: number[] = [];
   constructor(private r: Rijk) {}
   private get w() { return this.r.w; }
   /** Vijf vaste vindplaatsen per kaart, nooit in een hoofdstad. */
@@ -60,9 +65,10 @@ export class Kroon {
 
   // ─── Overwinning ───
   eigenRelieken() { return this.relieken.filter(p => this.r.prov[p]?.eigenaar === 0).length; }
-  stand(z: Zege): [number, number, string] { const r = this.r; if (z === 'verovering') { const h = r.vorsten(), n = h.filter(q => q.band === 'verbond' || !r.landen(q.id).length).length; return [n, h.length, `${n} van ${h.length} huizen`]; } if (z === 'wonder') return [this.wonder, WONDER, this.wonder ? `nog ${WONDER - this.wonder} maanden` : 'nog niet gebouwd']; const n = this.eigenRelieken(); return n < this.relieken.length ? [n, this.relieken.length, `${n} van ${this.relieken.length} in bezit`] : [this.reliek, RELIEK, `nog ${RELIEK - this.reliek} maanden`]; }
+  stand(z: Zege): [number, number, string] { const r = this.r; if (z === 'verovering') { const h = r.vorsten(), n = h.filter(q => q.band === 'verbond' || !r.landen(q.id).length).length; return [n, h.length, `${n} van ${h.length} huizen`]; } if (z === 'tijd') { if (r.tl.klaar) return [+this.gewonnen.includes('tijd'), 1, `plek ${r.tl.plek} in ${EIND}`]; const L = this.ranglijst(), n = L.findIndex(q => !q.h.id) + 1; return [L.length - n, L.length - 1, `nu plek ${n} van ${L.length}`]; } if (z === 'wonder') return [this.wonder, WONDER, this.wonder ? `nog ${WONDER - this.wonder} maanden` : 'nog niet gebouwd']; const n = this.eigenRelieken(); return n < this.relieken.length ? [n, this.relieken.length, `${n} van ${this.relieken.length} in bezit`] : [this.reliek, RELIEK, `nog ${RELIEK - this.reliek} maanden`]; }
   /** Wat je ervoor moet doen, zoals het in dit spel geldt. */
   uitleg(z: Zege) { return z === 'wonder' && this.r.w.gebouwen.has(this.r.w.oudWonder) ? 'De oude kathedraal telt niet mee. Bouw er zelf een en houd haar drie jaar overeind.' : ZEGES[z].uitleg; }
+  /** Het einde van de tijdlijn. */ sluitTijd(eerste: boolean) { if (eerste) this.win('tijd'); else this.feest = { soort: 'einde' }; }
   private win(z: Zege) { if (this.gewonnen.includes(z)) return; this.gewonnen.push(z); this.w.aanzien += 100; this.w.meld('goed', ZEGES[z].icoon, `Overwinning: ${ZEGES[z].naam}`, ZEGES[z].slot); this.feest = { soort: 'zege', welke: z }; this.r.versie++; }
 
   stap() {

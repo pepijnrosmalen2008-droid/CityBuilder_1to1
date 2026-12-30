@@ -21,6 +21,8 @@ export const BENDES: Bende[] = [
   { naam: 'Bergvolk van Grauwtand', tekst: 'Een vierkant van pieken dat nooit een stap achteruit deed.', eeuw: 1, troep: { piek: 100 }, erv: 70 },
   { naam: 'Schutters van de Kaap', tekst: 'Kruisbogen, grote schilden en een contract van zes bladzijden.', eeuw: 1, troep: { kruisboog: 85 }, erv: 68 },
   { naam: 'Meester Albrecht', tekst: 'Een geschutgieter met zijn eigen stukken. Doof aan een oor.', eeuw: 2, troep: { bombarde: 2, haakbus: 45 }, erv: 60 },
+  { naam: 'Het Vrijkorps', tekst: 'Musketten, hoeden met een veer en een schuld in elke stad waar ze sliepen.', eeuw: 3, troep: { musket: 90, piek: 20 }, erv: 64 },
+  { naam: 'Regiment van de Ravenhof', tekst: 'Een vorst zonder geld verhuurt zijn eigen regiment. Ze lopen in de maat, ook naar de herberg.', eeuw: 4, troep: { musket: 80, dragonder: 24, veldkanon: 2 }, erv: 74 },
 ];
 /** Een bende kost ruim drie keer zo veel als zelf opleiden. */
 export const bendePrijs = (b: Bende) => Math.round(troepLijst(b.troep).reduce((s, [e, n]) => { const E = eenheid(e as Eenheid); let m = E.goud; for (const g in E.mat) m += E.mat[g as Goed]! * GOEDEREN[g as Goed].prijs; return s + n * m; }, 0) * (b.zee ? 2 : 2.6) * (1 + b.erv / 200) / 10) * 10;

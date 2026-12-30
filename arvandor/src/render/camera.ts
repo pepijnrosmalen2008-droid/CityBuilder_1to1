@@ -25,6 +25,8 @@ export class StadCamera {
   hinder: (x: number, z: number, /** Alleen het gebouw zelf, zonder helling. */ echt?: boolean) => number = () => -1e3; private op = 0; private til = 0; private voet = 0; /** Volgt een bewegend doel. */ volg: (() => { x: number; z: number } | null) | null = null; private vlucht: { x: number; z: number; a: number; t: number; x0: number; z0: number; a0: number; y0: number; dy: number } | null = null;
   /** Vliegt in ruim een seconde naar een plek. */
   naar(x: number, z: number, afstand = Math.min(this.afstand, 260), /** Kijkrichting aan het eind; zonder blijft hij gelijk. */ yaw = this.yaw) { this.volg = null; const d = (yaw - this.yaw) % (Math.PI * 2); this.vlucht = { x, z, a: afstand, t: 0, x0: this.doel.x, z0: this.doel.z, a0: this.afstand, y0: this.yaw, dy: d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d }; }
+  /** Bioscoopstand: precies hier, maar wel om gebouwen heen. */
+  film(x: number, z: number, afstand: number, yaw: number, pitch: number) { this.vlucht = null; this.volg = null; this.doel.x = x; this.doel.z = z; this.afstand = this.doelAfstand = afstand; this.yaw = yaw; this.pitch = pitch; }
   get stand() { return { x: this.doel.x, z: this.doel.z, afstand: this.afstand, yaw: this.yaw, pitch: this.pitch }; }
   /** Aantal vingers op het scherm (voor het gereedschap). */
   get aantalVingers() { return this.vingers.size; }

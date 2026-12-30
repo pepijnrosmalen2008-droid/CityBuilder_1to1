@@ -27,9 +27,9 @@ export interface Voorstel { /** Provincies die wij krijgen. */ land: number[]; /
 export const LEEG = (): Voorstel => ({ land: [], af: [], goud: 0, schatting: 0, leen: false });
 export const TEGENSTAND: { naam: string; uitleg: string; goud: number; leger: number; lust: number; haast: number; respijt: [number, number] }[] = [
   { naam: 'Vredig', uitleg: 'De andere vorsten vallen ons niet aan. Ze bouwen en vechten wel met elkaar.', goud: .9, leger: .9, lust: -99, haast: 1.2, respijt: [999, 999] },
-  { naam: 'Gewoon', uitleg: 'Wie zwak staat krijgt een gezant met eisen. Na een paar jaar rust.', goud: 1, leger: 1, lust: -2, haast: 1, respijt: [40, 16] },
-  { naam: 'Fel', uitleg: 'Ze groeien sneller, bereiden zich korter voor en sluiten eerder een bond tegen ons.', goud: 1.3, leger: 1.18, lust: 6, haast: .8, respijt: [26, 9] },
-  { naam: 'Meedogenloos', uitleg: 'Rijke, sterke buren die geen zwakte laten liggen.', goud: 1.7, leger: 1.4, lust: 13, haast: .6, respijt: [16, 5] },
+  { naam: 'Gewoon', uitleg: 'Wie zwak staat krijgt een gezant met eisen. Na een paar jaar rust.', goud: 1, leger: 1, lust: 3, haast: .9, respijt: [40, 16] },
+  { naam: 'Fel', uitleg: 'Ze groeien sneller, bereiden zich korter voor en sluiten eerder een bond tegen ons.', goud: 1.3, leger: 1.18, lust: 11, haast: .7, respijt: [26, 9] },
+  { naam: 'Meedogenloos', uitleg: 'Rijke, sterke buren die geen zwakte laten liggen.', goud: 1.7, leger: 1.4, lust: 17, haast: .5, respijt: [16, 5] },
 ];
 /** Zo lang staat een vreemd wonder overeind voor het wint, en zo lang moeten de relikwieën bij elkaar zijn. */
 export const VREEMD = { bouw: 30, wonder: 36, relieken: 24 };

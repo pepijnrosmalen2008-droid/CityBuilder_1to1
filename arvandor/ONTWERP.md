@@ -1,13 +1,15 @@
 # Spelontwerp Arvandor
 
 ## Idee
-Je bent vorst van Arvandor. Je tekent straten, wijst kavels aan en plaatst de bijzondere gebouwen zelf; huizen en werkplaatsen groeien vanzelf op plekken waar dat klopt. Buiten je stad ligt een land met vijf andere vorstenhuizen. De tijd loopt van lente 1254 tot 1500, door de hoge en late middeleeuwen naar de renaissance.
+Je bent vorst van Arvandor. Je tekent straten, wijst kavels aan en plaatst de bijzondere gebouwen zelf; huizen en werkplaatsen groeien vanzelf op plekken waar dat klopt. Buiten je stad ligt een land met vijf andere vorstenhuizen. De tijd loopt van lente 1254 tot 1830, van de hoge middeleeuwen tot de eerste fabrieken.
 
 Twee manieren om te beginnen:
 - **Regeer de hoofdstad**: een ommuurde stad met burcht, bruggen, havens en ruim 26.000 inwoners.
 - **Sticht een nieuw rijk**: een gehucht aan een rivier, met opdrachten die je stap voor stap wegwijs maken.
 
-## Vijftien systemen, één wereld
+Beide kunnen in elk tijdperk beginnen: 1254 (alleen het dorp), 1360, 1450, 1540, 1660 of 1760.
+
+## Zestien systemen, één wereld
 Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). Geen systeem houdt een eigen kopie bij.
 
 | Systeem | Wat het doet | Waar |
@@ -21,6 +23,7 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 | Markt | Koers per goed die meebeweegt met onze handel, schaarste, oorlog en seizoen | `simulatie/markt` |
 | Het hof | Families van alle zes huizen: leeftijd, kunde, karakter, huwelijk, opvolging, aanspraken | `simulatie/dynastie`, `ui/hofpaneel` |
 | Koers | Bij elk nieuw tijdperk één blijvende keuze uit drie, met een eigen daad | `simulatie/koers` |
+| Tijdlijn | Zes tijdperken, gebeurtenissen op hun jaar, generaties laten verstrijken, de balans van 1830 | `core/tijdperken`, `simulatie/tijdlijn`, `ui/tijdpaneel` |
 | Omgeving | Vier seizoenen, sneeuw, oogst, bosgroei, brand, ziekte | `simulatie/wereld`, `render` |
 | Rijk | Provincies, verdragen, huwelijken, techniek, tijdperken, hofkeuzes, doelen | `simulatie/rijk`, `simulatie/gebeurtenissen` |
 | Andere vorsten | Schatkist, bouwplannen, groeiende steden, eigen tijdperk | `simulatie/stadsbouw`, `simulatie/nederzetting` |
@@ -39,7 +42,41 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 **Gemengde simulatie.** De inwoners bestaan als rijen getallen. Alleen wie rond de camera onderweg is, krijgt een lichaam en een route. Daardoor kost een stad van 30.000 mensen nauwelijks meer dan een dorp.
 
 ## Tijd
-De klok staat los van het beeld: 10 tellen per seconde, 300 tellen per maand. Een snelle telefoon en een trage laptop beleven precies hetzelfde. Snelheden: pauze, 1x, 3x, 8x. Zelfde landschapsgetal en zelfde keuzes geven hetzelfde verloop (`npm test` controleert dat).
+De klok staat los van het beeld: 10 tellen per seconde, 300 tellen per maand. Een snelle telefoon en een trage laptop beleven precies hetzelfde. Snelheden: pauze, 1x, 3x, 8x en 20x; bij gevaar valt 20x vanzelf terug naar 1x. Zelfde landschapsgetal en zelfde keuzes geven hetzelfde verloop (`npm test` controleert dat).
+
+## Tijdlijn: van 1254 tot 1830
+Zoals in Europa Universalis loopt er een kalender onder het hele spel. Een stad groeit in maanden en een tijdlijn in eeuwen; de sprong verbindt die twee. Staat in `simulatie/tijdlijn.ts`, de jaren in `core/tijdperken.ts`.
+
+| Tijdperk | Vanaf | Nieuw |
+|---|---|---|
+| Hoge middeleeuwen | 1254 | het dorp, speer en boog, ridders, de eerste schepen |
+| Late middeleeuwen | 1350 | kathedraal, universiteit, kruisboog, blijde |
+| Renaissance | 1450 | drukkerij, haakbus, bombarde, kraak |
+| Tijd van ontdekkingen | 1540 | handelscompagnie, musketiers, veldkanon, bastions |
+| Verlichting | 1660 | sterrenwacht, dragonders, linieschip, staatsbank |
+| Vroege industrie | 1760 | hoogoven, spinnerij, stoommachine, kanalen |
+
+- **Generaties laten verstrijken.** Wie eerder klaar is dan de kalender mag bij een nieuw tijdperk de jaren ertussen laten voorbijgaan. De stad blijft staan; vorsten, erfgenamen en banden schuiven door en je leest wat er in de tussentijd gebeurde. Blijven kan ook, en later springen via Rijk, Tijd. Het kan niet tijdens een oorlog, een gevecht of een beleg.
+- **Tweeëntwintig gebeurtenissen** hebben een vast jaar: de Zwarte Dood, een boek uit een machine, land achter de horizon, het jaar zonder zomer, ijzeren rails. Elk raakt alle huizen, vraagt een keuze en werkt een tijd door in voedsel, handel, kennis of leger.
+- **De andere vorsten** stappen op dezelfde kalender over. Hun legers wisselen mee: het aandeel speren, bogen en ridders loopt per tijdperk terug (`UIT` in `core/eenheden.ts`) en musketten, dragonders en veldkanonnen nemen het over. Wat jij opleidt bepaal je zelf.
+- **1830** is de eindstreep. De geschiedschrijvers leggen alle huizen naast elkaar; daarna mag je zolang doorregeren als je wilt. Het is de vierde weg naar de overwinning.
+- `scripts/test/tijdlijn.ts <regels|start|spring|mijlpaal|opslag|eind>` bewaakt dit: starten in elk jaar, elke keuze van elke gebeurtenis, springen zonder dat iets stukgaat en hetzelfde verloop na laden.
+
+De steden houden in elke eeuw hun vakwerk en baksteen; per tijdperk komen er gebouwen bij, maar een woonhuis uit 1760 ziet er nog uit als een uit 1360.
+
+## Interface: één ding tegelijk
+- Er staat hooguit één venster open. Een paneel sluit de bouwbalk, een gebouw sluit het paneel, een bouwgroep sluit beide. In rust bedekt de interface 11% van een laptopscherm; dat was 28%.
+- Kaartlagen en kavelvlakken horen bij het gereedschap waarmee je ze opende en verdwijnen als je het neerlegt. Een kaartlaag die je zelf kiest blijft staan tot je hem uitzet.
+- **Bioscoopstand (C)** haalt alles weg en filmt wat er nu gebeurt: de burcht, een wandeling door een straat, de haven, een leger onderweg, een beleg (`ui/bioscoop.ts`). Slepen neemt de camera over, Foto bewaart het beeld.
+
+## Wegen tekenen
+De pen staat in `core/wegpen.ts`, los van beeld en muis, en werkt zoals in Cities: Skylines.
+- **Zes standen:** recht, bocht (begin, buigpunt, eind), S-bocht, vloeiend (loopt door in de richting van de vorige weg), raster en ombouwen.
+- **Vier vangopties**, elk aan of uit: bestaande wegen en kruispunten, hoeken van 15 graden, lengtes in hele kavels, en hulplijnen. Hulplijnen zijn het verlengde van een weg, de haakse lijn erop en de evenwijdige lijn met plaats voor twee rijen kavels.
+- Naast de aanwijzer staan lengte, hoek, prijs en waarom iets niet kan. Een bocht wordt in korte stukken verdeeld waar hij scherp draait.
+- Rechtsklik of Escape haalt het laatste punt weg; doortekenen gaat verder vanaf het eind.
+
+**Bouwen op veroverd land.** Na een verovering liggen er kavels klaar langs de straten van de stad die er al stond, en langs de rijksweg. Losse gebouwen krijgen vanzelf een pad naar de dichtstbijzijnde weg. `scripts/test/veroverd.ts` bewaakt dat.
 
 ## Opbouw van de code
 ```
@@ -55,9 +92,9 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 **Eén wereld, twee rekenlagen.** `simulatie/oorlog.ts` beslist wie waarheen trekt en wie wie tegenkomt; `simulatie/veldtocht.ts` geeft elk leger en elke vloot een echte plek in het landschap. Ontmoeten twee vijanden elkaar, dan kies je: zelf het bevel voeren, de maarschalk laten beslissen, een vesting insluiten of wijken. Zelf vechten gebeurt op de plek zelf (`simulatie/slag`), met de stad, de velden en de zee eromheen; daarna loopt het spel daar gewoon door.
 
 **Eenheden** staan in `core/eenheden.ts`. Elke soort heeft een gebouw, prijs, tegenstander die hij verslaat en een die hem verslaat:
-- Burcht: speerdragers en garde. Kapel en kerk: veldmonniken. Kazerne: zwaardvechters, piekeniers. Schietbaan: boog, kruisboog, haakbus.
-- Stal: lichte ruiterij, ridders, bogenruiters. Werkplaats: stormram, katapult, blijde, bombarde.
-- Scheepswerf: galei, oorlogskogge, transportschip, brander, oorlogskarveel, kraak.
+- Burcht: speerdragers en garde. Kapel en kerk: veldmonniken. Kazerne: zwaardvechters, piekeniers. Schietbaan: boog, kruisboog, haakbus, musket.
+- Stal: lichte ruiterij, ridders, bogenruiters, dragonders. Werkplaats: stormram, katapult, blijde, bombarde, veldkanon.
+- Scheepswerf: galei, oorlogskogge, transportschip, brander, oorlogskarveel, kraak, linieschip.
 
 **Op zee.** Vloten varen van zee naar zee. Een vijandelijke vloot voor je haven blokkeert de handel. Soldaten in het ruim landen op een vijandelijke kust. Branders ontbranden bij een schip en ook als ze vlakbij worden geraakt.
 
@@ -110,6 +147,7 @@ Alles wat op de landkaart staat hangt economisch, politiek en militair aan elkaa
 **Handel.** Elke provincie maakt wat haar grond geeft, eet elke maand en heeft een eigen voorraad van tien waren. Wat ontbreekt bestelt ze waar het over is. Dat komt met een karavaan over de rijksweg of een koopvaarder over zee en rivier, en is dus een echte wagen of een echt schip dat je kunt volgen.
 - Belasting reist mee: goud telt pas als de wagen binnen is. Verdragspartners sturen kooplui naar jouw markt.
 - Een grens gaat dicht door oorlog, een embargo of kwaad bloed, een weg door een beleg, een vaarroute door een brug die voor dat huis dicht blijft. Wagens en schepen zoeken een andere route of keren om.
+- Een halfvolle wagen blijft staan, behalve als er graan nodig is. Zo rijden er zo'n negentig tot honderd wagens tegelijk door het hele rijk (het plafond van 200 wordt niet gehaald). Goederen gaan pas van de voorraad af als de wagen echt vertrekt.
 - Vijandelijke legers en vloten langs de route roven wat voorbijkomt. Ligt er een leger van de eigenaar naast, dan durven ze niet. In onrustige streken doen struikrovers hetzelfde.
 
 **Politiek.** Onrust en banden zijn nooit een los getal. Ze kruipen elke maand naar een som van redenen, en die redenen staan in het paneel: belasting, te weinig eten, lege markt, garnizoen, vorige vorst, oorlogsmoeheid, handel die een huis aan ons verdient.
@@ -117,7 +155,7 @@ Alles wat op de landkaart staat hangt economisch, politiek en militair aan elkaa
 - Loopt onrust boven 60, dan kunnen boeren naar de wapens grijpen. Ze verzamelen zich een maand buiten de stad en trekken dan op. Winnen ze, dan wordt de streek vrij; je kunt haar heroveren of je met geld verzoenen. Dat overkomt de andere vorsten ook.
 - Een huis dat goed aan onze markt verdient valt ons minder snel aan. Een embargo raakt hun kist, en onze markt.
 
-**Leger.** Een leger heeft proviand bij zich voor hooguit vier maanden, een vloot voor zes. In eigen streken eet het mee uit de schuren, in vijandelijk land plundert het, verder leeft het van proviandwagens. Is het op, dan zakt de moed en lopen er mannen weg. Een leger is dus te verslaan door zijn weg af te snijden.
+**Leger.** Een leger heeft proviand bij zich voor hooguit vier maanden, een vloot voor zes. In eigen streken eet het mee uit de schuren, in vijandelijk land plundert het, verder leeft het van proviandwagens. Zodra er minder dan 2,4 maand eten over is, vertrekt de eerste wagen; is de weg lang, dan volgt er elke maand een, tot er genoeg onderweg is om de reis te overbruggen. Is het op, dan zakt de moed en lopen er mannen weg. Een leger is dus te verslaan door zijn weg af te snijden.
 
 **Zichtbaar.** De landkaart heeft vijf lagen: rijken, handel, eten, trouw en banden. Tik op een wagen of schip, op de kaart of in de wereld, en je ziet lading, herkomst, bestemming en hoe lang nog. Met één knop laat je hem onderscheppen of bewaken. Rijdt hij door het land van een vorst met wie je vrede hebt, dan wacht je leger hem op bij de laatste plek waar het mag komen.
 
@@ -203,10 +241,10 @@ In elke stap kan het omslaan: meer soldaten, een betere band of een bondgenoot, 
 ## Kroon: opdrachten, tijdperken en overwinning
 Staat in `simulatie/kroon.ts`; getest in `scripts/test/kroon.ts`.
 - **Klik een gebouw, geef een opdracht.** Kazerne, schietbaan, stal, werkplaats en werf tonen bovenaan het paneel wat je er opleidt en wat er in de rij staat. De smidse verbetert wapens, pijlen, pantser en tuig in drie stappen; dat werkt door in de snelle uitslag en op het slagveld.
-- **Een tijdperk ingaan is een keuze.** Vijf ontdekkingen maken het mogelijk, daarna betaal je in de burcht goud en grondstoffen. Wie wacht, gaat uiterlijk in 1350 en 1450 vanzelf mee.
+- **Een tijdperk ingaan is een keuze.** Vijf ontdekkingen maken het mogelijk, daarna betaal je in de burcht goud en grondstoffen. Wie wacht, gaat vanzelf mee als de kalender er is.
 - **Stormklok (B).** Iedereen rent naar huis, de poorten sluiten, wachters bezetten de doorgang en de burgerwacht telt ruim dubbel. Het werk ligt zolang stil en de stemming daalt.
 - **Vijf relikwieën** liggen verspreid over de provincies en geven 40 goud per maand en aanzien.
-- **Drie wegen naar de overwinning:** alles veroveren, een wereldwonder 36 maanden behouden, of alle relikwieën 24 maanden bezitten. De puntenlijst rechtsonder vergelijkt de huizen.
+- **Vier wegen naar de overwinning:** alles veroveren, een wereldwonder 36 maanden behouden, alle relikwieën 24 maanden bezitten, of in 1830 bovenaan de ranglijst staan. De puntenlijst rechtsonder vergelijkt de huizen.
 - **Sneltoetsen:** H burcht, B stormklok, N laatste bericht, punt het volgende bedrijf dat stilstaat (pas na anderhalve maand).
 
 - **De oude kathedraal telt niet.** De hoofdstad begint met een kathedraal; die staat in `Wereld.oudWonder` en telt niet als wereldwonder. Wie zo wil winnen bouwt er zelf een. Doelen waar de hoofdstad bij het begin al aan voldoet vervallen zonder beloning.
@@ -222,7 +260,7 @@ Alle zes huizen hebben een familie die ouder wordt (`simulatie/dynastie.ts`). Da
 - De eigen vorst sterft niet in de eerste veertig maanden.
 
 ## De koers van het rijk
-Bij de late middeleeuwen en bij de renaissance kies je één van drie wegen. Dat kan maar één keer en blijft de rest van het spel gelden (`simulatie/koers.ts`).
+Bij elk nieuw tijdperk kies je één van drie wegen. Dat kan maar één keer en blijft de rest van het spel gelden (`simulatie/koers.ts`).
 
 | Tijdperk | Weg | Goed voor | Kost | Daad |
 |---|---|---|---|---|
@@ -232,6 +270,15 @@ Bij de late middeleeuwen en bij de renaissance kies je één van drie wegen. Dat
 | Renaissance | Handelsrijk over zee | handel, kooplui | jaloerse vorsten | Vloot naar het oosten |
 | | Staand leger | soldij, leger | tevredenheid | Wapenschouw |
 | | Vrije steden | belasting, bouwen | eigenzinnige provincies | Stadsrechten |
+| Ontdekkingen | Compagnieën | handel, goud uit verre posten | tevredenheid | Aandelen |
+| | Eén geloof | tevredenheid, rust | onderzoek | Zendelingen |
+| | De vorst is de staat | belasting, leger | onrust in de provincies | Hofbal |
+| Verlichting | Rede | onderzoek, gezondheid | band met vrome vorsten | Encyclopedie |
+| | Heerser van de golven | handel, leger en vloot | trager bouwen | Vlootschouw |
+| | Stem van het volk | tevredenheid, rust | belasting | Volksraad |
+| Vroege industrie | Stoom | werkplaatsen, winning | gezondheid | Wereldtentoonstelling |
+| | Wegen en water | handel, bouwen | onderhoud | Nieuwe vaart |
+| | Eén volk, één vlag | leger, opleiden | banden met buren | Dienstplicht |
 
 De andere vorsten kiezen ook, naar hun karakter. De hoofdstad begint als rijk van de gilden.
 

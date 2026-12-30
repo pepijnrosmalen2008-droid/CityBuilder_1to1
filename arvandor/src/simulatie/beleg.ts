@@ -30,10 +30,10 @@ export interface Ring {
 export interface Gaande { t: number; duur: number; wint: boolean; begin: [Troepen, Troepen]; rest: [Troepen, Troepen]; x: number; z: number }
 
 /** Wat elk tuig per dag van een poort, van een muur of van een burcht afbreekt. */
-const KRACHT: Record<'ram' | 'katapult' | 'blijde' | 'bombarde', [poort: number, muur: number, burcht: number, vanVer: number]> = { ram: [34, 21, 38, 0], katapult: [19, 19, 20, 9], blijde: [38, 38, 40, 34], bombarde: [62, 62, 64, 46] };
+const KRACHT: Record<'ram' | 'katapult' | 'blijde' | 'bombarde' | 'veldkanon', [poort: number, muur: number, burcht: number, vanVer: number]> = { ram: [34, 21, 38, 0], katapult: [19, 19, 20, 9], blijde: [38, 38, 40, 34], bombarde: [62, 62, 64, 46], veldkanon: [38, 34, 36, 24] };
 /** Stevigheid van een motte, een stenen burcht en een koningsburcht. */
 export const BURCHTHP = [1300, 3200, 5200];
-const TUIG = ['ram', 'katapult', 'blijde', 'bombarde'] as const;
+const TUIG = ['ram', 'katapult', 'blijde', 'bombarde', 'veldkanon'] as const;
 /** Zoveel van de kracht van een muur valt weg bij een, twee of meer gaten. */
 const OPEN = [0, .62, .74, .84];
 export const FASEN = ['Omsingeld', 'Bres in de muur', 'Gevecht in de straten', 'Alleen de burcht houdt stand'];
@@ -71,7 +71,7 @@ export class Belegering {
   private stand(p: Provincie) { return clamp(this.kasteel(p)?.stand ?? 0, 0, 2); }
   /** Waar de belegeraars vandaan komen: het kamp van het eerste leger. */
   private kamp(p: Provincie): V2 { const l = this.leger(p)[0]; if (l) return this.r.v.halte(l); const g = this.kasteel(p); return g ?? { x: 0, z: 0 }; }
-  tuig(B: Leger[]) { const t = { ram: 0, katapult: 0, blijde: 0, bombarde: 0 }; for (const l of B) for (const e of TUIG) t[e] += l.troep[e] ?? 0; return t; }
+  tuig(B: Leger[]) { const t = { ram: 0, katapult: 0, blijde: 0, bombarde: 0, veldkanon: 0 }; for (const l of B) for (const e of TUIG) t[e] += l.troep[e] ?? 0; return t; }
   /** Hoeveel er per dag van dit doel af gaat. */
   private perDag(p: Provincie, B: Leger[], soort: Doelsoort, binnen: boolean) { const t = this.tuig(B), voet = B.reduce((s, l) => s + troepTel(deel(l.troep, false)), 0), hout = soort === 'burcht' && this.stand(p) === 0; let n = 0; for (const e of TUIG) { const k = KRACHT[e]; n += t[e] * (soort === 'poort' ? k[0] : soort === 'burcht' ? binnen || !this.ommuurd(p) ? k[2] : k[3] : k[1]); } if (soort === 'poort') n += Math.min(200, voet) * .06; else if (soort === 'burcht' && (binnen || !this.ommuurd(p))) n += Math.min(300, voet) * (hout ? .13 : .035); return n * Math.max(1, ...B.map(l => this.r.a.leger(l).beleg)) / this.stevig(p); }
   private taai(p: Provincie, d: Deel | 'burcht') { return d === 'burcht' ? BURCHTHP[this.stand(p)] : MUURHP[d.soort]; }
@@ -82,7 +82,7 @@ export class Belegering {
   }
   /** Zet het tuig op een ander doel. */
   richt(p: Provincie, wat: Doelsoort | { x: number; z: number } | { sleutel: string }): string | null {
-    const R = this.van(p), B = this.leger(p); if (!R) return 'Hier wordt niets belegerd'; if (R.binnen) return 'De straten zijn al van ons, alleen de burcht houdt nog stand'; if (wat === 'burcht') { if (!this.ommuurd(p) || this.perDag(p, B, 'burcht', false) > 0) { R.doel = 'burcht'; R.kies = true; R.aanpak = 'sloop'; this.versie++; return null; } return 'Over de muur heen schieten alleen blijden, katapulten en bombardes'; }
+    const R = this.van(p), B = this.leger(p); if (!R) return 'Hier wordt niets belegerd'; if (R.binnen) return 'De straten zijn al van ons, alleen de burcht houdt nog stand'; if (wat === 'burcht') { if (!this.ommuurd(p) || this.perDag(p, B, 'burcht', false) > 0) { R.doel = 'burcht'; R.kies = true; R.aanpak = 'sloop'; this.versie++; return null; } return 'Over de muur heen schieten alleen blijden, katapulten en geschut'; }
     const D = this.delen(p).filter(d => d.hp > 0), k = this.kamp(p); let d: Deel | undefined; if (typeof wat === 'string') d = D.filter(q => q.soort === wat).sort((a, b) => Math.hypot(a.x - k.x, a.z - k.z) - Math.hypot(b.x - k.x, b.z - k.z))[0]; else if ('sleutel' in wat) d = D.find(q => q.sleutel === wat.sleutel); else d = D.map(q => ({ q, a: Math.hypot(q.x - wat.x, q.z - wat.z) })).filter(q => q.a < 14).sort((a, b) => a.a - b.a)[0]?.q; if (!d) return 'Daar staat geen muur meer'; if (this.perDag(p, B, d.soort, false) < 1) return 'Zonder stormram of geschut breekt die muur niet'; R.doel = d.sleutel; R.kies = true; R.aanpak = 'sloop'; this.versie++; return null;
   }
   zetAanpak(p: Provincie, a: Aanpak) { const R = this.van(p); if (R) { R.aanpak = a; this.versie++; } }
@@ -128,7 +128,7 @@ export class Belegering {
   oogst(p: Provincie, n: number) { const R = this.van(p); if (!R) return 0; const k = Math.min(n, R.land); R.land -= k; return k; }
   private verlies(p: Provincie, R: Ring, B: Leger[]) {
     const sterk = this.bezetting(p), sloopt = R.aanpak === 'sloop' || R.binnen, torens = this.ommuurd(p) ? 2 + p.fort : 1, n = (sterk * .0042 + torens * .3) * (R.binnen ? .8 : sloopt ? 1 : .15) * (.4 + R.moed / 130), man = B.reduce((s, l) => s + troepTel(l.troep), 0) || 1; for (const l of B) { const f = 1 - Math.min(.05, n / man); for (const [e, k] of troepLijst(l.troep)) if (!isStuk(e)) l.troep[e] = k * f; else if (sloopt && k >= 1 && this.rng.next() < k * (e === 'blijde' ? .0016 : e === 'ram' ? .007 : .004) * (.4 + sterk / 260)) { l.troep[e] = k - 1; if (l.huis === 0) this.r.w.meld('let', 'vuur', `${eenheid(e).naam} verloren bij ${p.naam}`, 'Brandende pek van de muur zette hem in lichterlaaie.'); } troepNet(l.troep); }
-    const T = this.tuig(B), schiet = T.katapult + T.blijde + T.bombarde; this.dun(p, 1 - (sloopt ? .0012 + Math.min(4, schiet) * .0008 : 0) - (R.honger > 0 ? .012 + Math.min(.014, R.honger * .0005) : 0)); if (R.honger > 0) for (const l of this.o.binnen(p)) { for (const [e, k] of troepLijst(l.troep)) if (!isStuk(e)) l.troep[e] = k * .99; l.moreel = Math.max(15, l.moreel - .6); troepNet(l.troep); }
+    const T = this.tuig(B), schiet = T.katapult + T.blijde + T.bombarde + T.veldkanon; this.dun(p, 1 - (sloopt ? .0012 + Math.min(4, schiet) * .0008 : 0) - (R.honger > 0 ? .012 + Math.min(.014, R.honger * .0005) : 0)); if (R.honger > 0) for (const l of this.o.binnen(p)) { for (const [e, k] of troepLijst(l.troep)) if (!isStuk(e)) l.troep[e] = k * .99; l.moreel = Math.max(15, l.moreel - .6); troepNet(l.troep); }
   }
   /** Waar de moed van de stad naartoe gaat, met de redenen. */
   moedLijst(p: Provincie, R: Ring, B = this.leger(p)): { tekst: string; n: number }[] {

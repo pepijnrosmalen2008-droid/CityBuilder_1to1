@@ -2,7 +2,7 @@ import { clamp } from '../core/math';
 import { Rng } from '../core/rng';
 import { BOUWSTAPPEN, MAXHUIZEN, huizenIn, plaatsIn } from './nederzetting';
 import type { Huis, Provincie, Rijk } from './rijk';
-import { TIJDPERKEN } from './rijk';
+import { JAREN, LAATSTE, TIJDPERKEN } from '../core/tijdperken';
 import { MAAND } from './wereld';
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -24,9 +24,9 @@ export class Stadsbouw {
   constructor(private r: Rijk) { this.rng = new Rng(r.w.seed ^ 0x51ab); }
 
   /** Wat er bij het begin al staat: in een oud rijk halve steden, in een jong rijk gehuchten. */
-  begin(showcase: boolean) {
-    for (const h of this.r.huizen) this.groot.add(h.hoofd); for (const h of this.r.huizen) if (h.id) { h.goud = showcase ? 420 : 160; h.eeuw = showcase ? 1 : 0; }
-    for (const p of this.r.prov) if (!p.zee) p.bouw = this.rij(p, p.fort, showcase ? (this.groot.has(p.id) ? 64 : 30 + Math.floor(this.rng.next() * 16)) : this.groot.has(p.id) ? 27 : 9 + Math.floor(this.rng.next() * 8), showcase ? 1 : 0); for (const p of this.r.prov) if (!p.zee) p.bevolking = Math.round(this.plaats(p) * (.84 + this.rng.next() * .12));
+  begin(showcase: boolean, start = showcase ? 1 : 0) {
+    for (const h of this.r.huizen) this.groot.add(h.hoofd); for (const h of this.r.huizen) if (h.id) { h.goud = showcase ? 420 : 160; h.eeuw = start; }
+    for (const p of this.r.prov) if (!p.zee) p.bouw = this.rij(p, p.fort, showcase ? (this.groot.has(p.id) ? 64 : 30 + Math.floor(this.rng.next() * 16)) + Math.max(0, start - 1) * 5 : (this.groot.has(p.id) ? 27 : 9 + Math.floor(this.rng.next() * 8)) + start * 6, start); for (const p of this.r.prov) if (!p.zee) p.bevolking = Math.round(this.plaats(p) * (.84 + this.rng.next() * .12));
   }
   /** Zoveel mensen kunnen er wonen in de huizen die er staan. */ plaats(p: Provincie) { return plaatsIn(p.bouw ?? '', this.groot.has(p.id)); }
   /** Huizen per stand. */ huizen(p: Provincie) { return huizenIn(p.bouw ?? '', this.groot.has(p.id)); }
@@ -68,9 +68,15 @@ export class Stadsbouw {
   /** De koning laat aan de vesting van een provincie werken. Wat er in aanbouw was wordt vlot afgemaakt. */
   vest(p: Provincie) { if (p.werk) this.klaar(p); this.zet(p, 'f', true); }
   private eeuwstap(h: Huis, L: Provincie[]) {
-    const e = h.eeuw ?? 0, r = this.r; if (e > 1) return; const b = r.prov[h.hoofd].bouw ?? '', achter = r.tijdperk > e, kost = [520, 1300][e] * (achter ? .6 : 1); if (e > r.tijdperk || r.w.maandNr < (achter ? 0 : [70, 190][e]) || !b.includes('k') || !b.includes('z') || !b.includes('M') || L.reduce((s, p) => s + (p.bouw?.length ?? 0), 0) < [55, 130][e] || (h.goud ?? 0) < kost) return;
-    h.goud! -= kost; h.eeuw = e + 1; r.o.noteer('kroon', `${h.naam} gaat de ${TIJDPERKEN[e + 1].toLowerCase()} in`); r.w.meld('info', 'kroon', `${h.naam}: ${TIJDPERKEN[e + 1].toLowerCase()}`, e + 1 > r.tijdperk ? 'Ze zijn ons voor. Hun soldaten dragen nu beter staal.' : 'Hun soldaten dragen nu beter staal.'); r.versie++;
+    const e = h.eeuw ?? 0, r = this.r; if (e >= LAATSTE) return; /* wie achterblijft, wordt door de tijd ingehaald */ if (r.w.jaar >= JAREN[e + 1] + 15) { this.nieuw(h, 0); return; } const b = r.prov[h.hoofd].bouw ?? '', achter = r.tijdperk > e, kost = [520, 1300, 1700, 2100, 2400][e] * (achter ? .6 : 1); if (e > r.tijdperk || r.w.maandNr < (achter ? 0 : [70, 190, 320, 460, 600][e]) || !b.includes('k') || !b.includes('z') || !b.includes('M') || L.reduce((s, p) => s + (p.bouw?.length ?? 0), 0) < [55, 130, 165, 190, 210][e] || (h.goud ?? 0) < kost) return;
+    this.nieuw(h, kost);
   }
+  private nieuw(h: Huis, kost: number) {
+    const e = h.eeuw ?? 0, r = this.r; h.goud = Math.max(0, (h.goud ?? 0) - kost); h.eeuw = e + 1; r.o.noteer('kroon', `${h.naam} gaat de ${TIJDPERKEN[e + 1].toLowerCase()} in`); r.w.meld('info', 'kroon', `${h.naam}: ${TIJDPERKEN[e + 1].toLowerCase()}`, e + 1 > r.tijdperk ? 'Ze zijn ons voor. Hun soldaten dragen nu beter staal.' : 'Hun soldaten dragen nu beter staal.'); r.versie++;
+  }
+
+  /** Een generatie of meer verder: elke stad buiten de onze is een paar bouwwerken groter. */
+  groei(n: number) { for (const p of this.r.prov) { if (p.zee || p.id === this.r.thuis.id) continue; const h = this.r.huizen[Math.max(0, p.eigenaar)]; if (p.werk) this.klaar(p); for (let i = 0; i < n; i++) { const s = this.kies(p.bouw ?? '', { tijd: this.eeuw(p.eigenaar), oorlog: false, grens: false, hoofd: p.id === h.hoofd, aard: h.aard, vest: p.eigenaar ? 3 : 0 }); if (!s || (!p.eigenaar && !'hsbMkadptu'.includes(s))) break; p.werk = { s, t: 0, duur: 1 }; this.klaar(p); } p.bevolking = Math.max(p.bevolking, Math.round(this.plaats(p) * (.84 + this.rng.next() * .12))); } }
 
   // ─── Bouwen ───
   /** Elke seconde: de bouwplaatsen schieten op. Bij een belegering ligt het werk stil. */

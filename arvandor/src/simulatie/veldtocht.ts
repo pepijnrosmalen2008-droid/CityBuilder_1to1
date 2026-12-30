@@ -23,8 +23,8 @@ import type { Wereld } from './wereld';
 
 export interface Plek { x: number; z: number; rot: number; /** Schepen achter elkaar in plaats van naast elkaar. */ kolom?: boolean }
 export interface Mars { l: Lijn; d: number }
-/** Meters per seconde bij gewone snelheid. De klok van het rijk loopt veel sneller dan een voetganger. */
-export const TEMPO = { voet: 19, tuig: 15, ruiter: 29, zee: 25 };
+/** Meters per seconde bij gewone snelheid. Ruiters zijn anderhalf keer zo snel als voetvolk en tuig sjokt erachteraan; niemand schiet meer over de kaart terwijl de rest wandelt. */
+export const TEMPO = { voet: 10, tuig: 8, ruiter: 15, zee: 14 };
 /** Afstand van een vijandelijk leger tot de rand van de stad: buiten schootsafstand, of in het open veld. */
 const BELEG = 205, VELD = 306;
 const om = (p: Plek, x: number, z: number, rot = p.rot): Plek => ({ x: p.x + Math.cos(p.rot) * x + Math.sin(p.rot) * z, z: p.z - Math.sin(p.rot) * x + Math.cos(p.rot) * z, rot });
