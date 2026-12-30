@@ -8,7 +8,7 @@ import { straatnaam } from '../core/namen';
 import type { Brug } from './bruggen';
 import { Markt } from './markt';
 import { Huishouden, KWALEN } from './huishouden';
-import { brandbaar, nieuweStijl, stijlVan } from '../core/stijl';
+import { BURCHT, brandbaar, nieuweStijl, stijlVan } from '../core/stijl';
 import { hash01, hash32, Rng } from '../core/rng';
 import { WEGEN, WegType, Wegennet } from '../core/wegen';
 
@@ -320,11 +320,11 @@ export class Wereld {
     for (const g of j.gebouwen) { w.gebouwen.set(g.id, g); const c = w.cel(g.x, g.z); let s = w.bCel.get(c); if (!s) w.bCel.set(c, s = new Set()); s.add(g.id); } w.rng = new Rng(j.seed ^ j.tel); w.versie++; w.lijst = [...w.gebouwen.values()]; w.lijstV = w.versie; w.muurVersie++; k.haalVuil(); k.bosVuil.length = 0; w.cijfers(); return w;
   }
 
-  /** Burcht uitbreiden. */
-  burchtKosten(stand: number) { return [{ goud: 0, mat: {} as Bundel, naam: 'Motte', tijd: 60 }, { goud: 1500, mat: { steen: 420, hout: 180, ijzer: 40 } as Bundel, naam: 'Stenen burcht', tijd: 110 }, { goud: 5200, mat: { steen: 1300, hout: 420, ijzer: 160 } as Bundel, naam: 'Koningsburcht', tijd: 200 }][stand]; }
+  /** Burcht uitbreiden. De naam past bij hoe zij eruitziet, of eruit komt te zien. */
+  burchtKosten(stand: number) { const g = this.lijst.find(q => q.type === 'kasteel'), naam = BURCHT[g && g.stand === stand && g.staat !== 'bouw' ? stijlVan(g, this.stijl) : nieuweStijl(this.stijl)][stand]; return [{ goud: 0, mat: {} as Bundel, naam, tijd: 60 }, { goud: 1500, mat: { steen: 420, hout: 180, ijzer: 40 } as Bundel, naam, tijd: 110 }, { goud: 5200, mat: { steen: 1300, hout: 420, ijzer: 160 } as Bundel, naam, tijd: 200 }][stand]; }
   breidBurchtUit(): Uitslag {
     const g = [...this.gebouwen.values()].find(q => q.type === 'kasteel'); if (!g) return { ok: false, reden: 'Je hebt nog geen burcht' }; if (g.stand >= 2) return { ok: false, reden: 'De burcht is voltooid' }; if (g.staat !== 'klaar') return { ok: false, reden: 'Er wordt al gebouwd' }; const k = this.burchtKosten(g.stand + 1), f = this.heeft(k.goud, k.mat); if (f) return { ok: false, reden: f }; const m = this.maten('kasteel', info('kasteel').modellen[g.stand + 1]), q: Blok = { x: g.x, z: g.z, rot: g.rot, ...m }; const b = this.botst(q, g.id); if (b) return { ok: false, reden: `${info(b.type).naam} staat in de weg` }; if (!this.kavels.wegVrij(q)) return { ok: false, reden: 'Een weg ligt in de weg' };
-    this.betaal('Bouw', k.goud, k.mat); g.stand++; g.model = info('kasteel').modellen[g.stand]; g.staat = 'bouw'; g.voortgang = .05; this.kaart.egaliseer(g.x, g.z, g.rot, m.b / 2, m.d / 2, g.y, 14); this.kaart.zetBos(g.x, g.z, m.b * .8, () => 0); this.kavels.ruim(q); this.versie++; this.aanzien += 10 * g.stand; this.gebeurtenissen.push({ soort: 'gebouw~', id: g.id }); return { ok: true };
+    this.betaal('Bouw', k.goud, k.mat); g.stand++; g.model = info('kasteel').modellen[g.stand]; if (nieuweStijl(this.stijl)) g.stijl = nieuweStijl(this.stijl); g.staat = 'bouw'; g.voortgang = .05; this.kaart.egaliseer(g.x, g.z, g.rot, m.b / 2, m.d / 2, g.y, 14); this.kaart.zetBos(g.x, g.z, m.b * .8, () => 0); this.kavels.ruim(q); this.versie++; this.aanzien += 10 * g.stand; this.gebeurtenissen.push({ soort: 'gebouw~', id: g.id }); return { ok: true };
   }
   bouwtijdOver(g: Gebouw) { return (1 - g.voortgang) * info(g.type).bouwtijd * (g.type === 'huis' ? 1 + g.stand * .4 : 1) / (this.bouwtempo * this.mult.bouw); }
 }

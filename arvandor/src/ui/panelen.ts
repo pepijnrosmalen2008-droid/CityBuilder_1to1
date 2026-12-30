@@ -1,4 +1,4 @@
-import { AMBACHTEN, DEKKINGEN, Gebouw, STANDEN, heeftDek, info } from '../core/gebouwen';
+import { AMBACHTEN, DEKKINGEN, Gebouw, STANDEN, heeftDek, info, GebouwType } from '../core/gebouwen';
 import { GOEDEREN, GOED_LIJST, Goed } from '../core/goederen';
 import { STIJLEN, STIJLTEKST, inSteigers, stijlVan, wisselt } from '../core/stijl';
 import { Rijk, TIJDPERKEN } from '../simulatie/rijk';
@@ -63,8 +63,15 @@ export function economiePaneel(w: Wereld, r: Rijk, tab: EcoTab = 'kas') {
 export { diplomatiePaneel } from './raadpaneel';
 
 // ─── Selectie ───
+/** Wat er aan de grote gebouwen verandert, per stijl. */
+const MONUMENT: Partial<Record<GebouwType, string[]>> = {
+  kapel: ['Een klein kerkje van breuksteen', 'Baksteen met een trapgevel en een dakruiter', 'Wit pleister met een klokgevel', 'Een zuilenportaal en een kleine witte spits'], kerk: ['Breuksteen met een stenen spits', 'Baksteen, met een toren die in een uispits eindigt', 'Hoge boogramen en een witte toren van tempeltjes', 'Een tempelfront onder een slanke witte spits'],
+  kathedraal: ['Gotisch: luchtbogen en twee torens', 'Het gotische schip kreeg een grote ribkoepel', 'Barok, met een koepel op een kring van zuilen', 'Een zuilenfront en een koperen koepel'], raadhuis: ['Natuursteen met een belfort', 'Trapgevels, wapens en een klokkentoren', 'Een lijstgevel met koepel', 'Een zuilenportaal en een uurwerktoren'], universiteit: ['Een gesloten hof met een poorttoren', 'Vier vleugels met ronde hoektorens', 'Vier lage vleugels onder een koepel', 'Lichte vleugels met een klokkentoren'],
+  kazerne: ['Breuksteen met een weertoren', 'Baksteen met trapgevels', 'Schuiframen en kanonnen op het plein', 'Een lange kazerne met kanonnen op het plein'], wachttoren: ['Een weertoren met kantelen', 'Een bakstenen toren met geschut', 'Een uitkijk onder een koepel', 'Een seinmast geeft berichten door van toren tot toren'], haven: ['Een houten kade met pakhuizen', 'Bakstenen pakhuizen aan de kade', 'Statige pakhuizen aan de kade', 'Grote pakhuizen voor de vaart overzee'],
+  kasteel: ['Dikke muren en hoge torens', 'Een slot met uispitsen, achter muren die geschut verdragen', 'Een paleis met een voorhof, omringd door bastions', 'Een paleis met zuilen; de wal is vooral nog om op te wandelen'],
+};
 /** In welke stijl het gebouwd is, en of er een nieuwe gevel aan komt. */
-function stijlHtml(w: Wereld, g: Gebouw) { if (!wisselt(g) || g.staat === 'bouw') return ''; const s = stijlVan(g, w.stijl); return `<div class="rij" title="${STIJLTEKST[s]}">${ic('steen')}<span>Bouwstijl</span><b>${STIJLEN[s]}</b></div>${inSteigers(g, w.stijl, w.stijlDoel) ? '<p class="uitleg">Staat in de steigers: volgende maand is de nieuwe gevel klaar.</p>' : s ? '<p class="uitleg">Steen en pannen: hier slaat brand half zo vaak toe als in hout en riet.</p>' : ''}`; }
+function stijlHtml(w: Wereld, g: Gebouw) { if (!wisselt(g) || g.staat === 'bouw') return ''; const s = stijlVan(g, w.stijl), T = MONUMENT[g.type]; return `<div class="rij" title="${T ? T[s] : STIJLTEKST[s]}">${ic('steen')}<span>Bouwstijl</span><b>${STIJLEN[s]}</b></div>${inSteigers(g, w.stijl, w.stijlDoel) ? '<p class="uitleg">Staat in de steigers: volgende maand is de nieuwe gevel klaar.</p>' : T ? `<p class="uitleg">${T[s]}.</p>` : s ? '<p class="uitleg">Steen en pannen: hier slaat brand half zo vaak toe als in hout en riet.</p>' : ''}`; }
 const STAAT: Record<Gebouw['staat'], string> = { bouw: 'In aanbouw', klaar: 'In bedrijf', brand: 'Staat in brand!', leeg: 'Verlaten', bezet: 'In handen van de vijand' };
 export function gebouwPaneel(w: Wereld, r: Rijk, g: Gebouw, P: Plaatjes) {
   const T = info(g.type), S = STANDEN[g.stand], huis = g.type === 'huis', kas = g.type === 'kasteel', naam = huis ? S.naam : kas ? w.burchtKosten(g.stand).naam : T.naam, foto = P.gebouw(g, w.stijl), str = [...w.net.wegen.values()].find(q => q.a === g.knoop || q.b === g.knoop)?.naam ?? (g.langs ? 'Rijksweg' : 'Zonder weg'); let h = `<header>${foto ? `<img src="${foto}" alt="">` : `<div class="geenfoto">${ic(huis ? 'huis' : g.type, 'groot')}</div>`}<div><h3>${naam}</h3><small>${huis && g.bewoners ? `${gezinNaam(w, g.id)} · ` : ''}${str}</small><em class="${g.staat === 'brand' ? 'slecht' : g.staat === 'klaar' ? 'goed' : 'let'}">${huis && g.staat === 'klaar' ? (g.bewoners ? 'Bewoond' : 'Staat leeg') : STAAT[g.staat]}</em></div><button class="sluit" data-do="sluitkeus" aria-label="Sluiten">${ic('nee')}</button></header>`;

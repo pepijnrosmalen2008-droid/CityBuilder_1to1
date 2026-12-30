@@ -14,12 +14,12 @@ import { Huis, LATER, M, MODELLEN, Vorm, luifel, rechthoek, uithangbord } from '
 type Kl = keyof typeof STOF;
 type Punt = [number, number];
 /** Rechthoek op een wand: van (x0, y0) tot (x1, y1), z naar buiten. */
-const vlak = (B: Bouwer, x0: number, y0: number, x1: number, y1: number, z: number, laag: Laag, o: O = {}) => B.vier([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], laag, o);
+export const vlak = (B: Bouwer, x0: number, y0: number, x1: number, y1: number, z: number, laag: Laag, o: O = {}) => B.vier([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], laag, o);
 /** Ruitjes uit het kruisraam van de atlas: k kolommen en r rijen, precies op de roeden. */
-const glas = (B: Bouwer, k = 4, r = 4): { uv: Punt[] } => { const u0 = .25 + (B.rnd() < .5 ? .12 : .54) / 4, u1 = u0 + .085 * k / 4, v1 = .88, v0 = .88 - .105 * r / 4; return { uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] }; };
+export const glas = (B: Bouwer, k = 4, r = 4): { uv: Punt[] } => { const u0 = .25 + (B.rnd() < .5 ? .12 : .54) / 4, u1 = u0 + .085 * k / 4, v1 = .88, v0 = .88 - .105 * r / 4; return { uv: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]] }; };
 
 /** Schuifraam met witte kozijnen en roeden; `c` = midden van de onderdorpel. */
-function schuifraam(B: Bouwer, c: V, rot: number, w: number, h: number, st: number, o: { luik?: Kl; bak?: boolean; /** Achterkant of zijkant: daar volstaat het vlakke raam. */ zij?: boolean } = {}) {
+export function schuifraam(B: Bouwer, c: V, rot: number, w: number, h: number, st: number, o: { luik?: Kl; bak?: boolean; /** Achterkant of zijkant: daar volstaat het vlakke raam. */ zij?: boolean } = {}) {
   B.in(c, rot, () => {
     const wit = B.kleur('wit'), k = w > .8 ? 3 : 2; if (B.niv === 2) { vlak(B, -w / 2, 0, w / 2, h, .03, 'ramen', glas(B)); return; }
     vlak(B, -w / 2 - .02, -.02, w / 2 + .02, h + .02, .022, 'stof', wit); vlak(B, -w / 2 + .07, .07, w / 2 - .07, h - .07, B.niv ? .05 : .03, 'ramen', glas(B, k, 4)); if (o.luik) for (const e of [1, -1]) { const x = e * (w * .75 + .08); if (B.niv) vlak(B, x - w / 4, 0, x + w / 4, h, .04, 'stof', B.kleur(o.luik)); else { B.blok(x, 0, .035, w * .5, h, .05, 'stof', { ...B.kleur(o.luik), zonder: 'ao' }); for (const y of [.06, .53]) vlak(B, x - w * .19, h * y, x + w * .19, h * (y + .41), .066, 'stof', { ...B.kleur(o.luik), ao: .55 }); } }
@@ -31,7 +31,7 @@ function schuifraam(B: Bouwer, c: V, rot: number, w: number, h: number, st: numb
   });
 }
 /** Kruisraam in natuursteen, met een ontlastingsboog en halve luiken. */
-function kruisraam(B: Bouwer, c: V, rot: number, w: number, h: number, luik?: Kl, bak = false, zij = false) {
+export function kruisraam(B: Bouwer, c: V, rot: number, w: number, h: number, luik?: Kl, bak = false, zij = false) {
   B.raam(c, rot, w, h, 'kruis', { diep: .03 }); if (B.niv > 1) return; B.in(c, rot, () => {
     if (luik) for (const e of [1, -1]) { const x = e * (w * .75 + .04); if (B.niv) vlak(B, x - w / 4, 0, x + w / 4, h * .52, .035, 'stof', B.kleur(luik)); else { B.blok(x, 0, .035, w * .48, h * .52, .05, 'stof', { ...B.kleur(luik), zonder: 'ao' }); for (const [y, s] of [[.1, 1], [.1, -1]]) { const a: V = [x - s * w * .17, h * .52 * y, .064], q: V = [x + s * w * .17, h * .52 * (1 - y), .064]; B.balk(a, q, .035, 'stof', { ...B.kleur('creme'), kop: false }); } } }
     if (B.niv || (zij && !B.fijn)) return; B.blok(0, -.12, .07, w + .28, .12, .18, 'blok', { zonder: 'a', tint: .1 }); for (const e of [1, -1]) B.blok(e * (w / 2 + .04), 0, .05, .1, h, .11, 'blok', { zonder: 'oab', tint: .1 }); B.blok(0, 0, .055, .075, h, .06, 'blok', { zonder: 'oab' }); B.blok(0, h * .52, .055, w, .075, .058, 'blok', { zonder: 'alr' });
@@ -39,7 +39,7 @@ function kruisraam(B: Bouwer, c: V, rot: number, w: number, h: number, luik?: Kl
   });
 }
 /** Voordeur met stoep, omlijsting en bovenlicht. */
-function voordeur(B: Bouwer, x: number, z: number, h: number, st: number, kl: Kl, rijk: number, lamp = 0) {
+export function voordeur(B: Bouwer, x: number, z: number, h: number, st: number, kl: Kl, rijk: number, lamp = 0) {
   B.in([x, 0, z], 0, () => {
     const w = 1.12, hd = 2.1, y = .3, wit = B.kleur(st === 1 ? 'creme' : 'wit'); if (B.niv > 1) { vlak(B, -w / 2, 0, w / 2, hd + .3, .035, 'stof', B.kleur(kl)); return; }
     B.blok(0, -.6, .45, 1.9, .75, .9, 'blok', { zonder: 'oa', tint: .1 }); B.blok(0, -.6, .3, 1.5, .9, .6, 'blok', { zonder: 'oa', tint: .1 });
@@ -55,7 +55,7 @@ function voordeur(B: Bouwer, x: number, z: number, h: number, st: number, kl: Kl
 }
 
 /** Halve omtrek van een topgevel, van de voet naar de top; de hoogte telt vanaf de muurkroon. */
-function omtrek(v: Vorm, hb: number, h: number, niv: number): Punt[] {
+export function omtrek(v: Vorm, hb: number, h: number, niv: number): Punt[] {
   if (v === 'trap') { const n = niv > 1 ? 3 : Math.max(3, Math.min(7, Math.round(h / .74))), hs = (h + .35) / n, P: Punt[] = []; for (let i = 0; i < n; i++) { const w = i ? hb * (1 - i * hs / h) + .22 : hb; P.push([w, i * hs], [w, (i + 1) * hs]); } const t = Math.min(.42, P[P.length - 1][0]); P.push([t, n * hs], [t, n * hs + .75]); return P; }
   if (v === 'tuit') { const t = Math.min(.42, hb * .3); return [[hb, 0], [hb, .28], [t, h + .28 - h * t / hb], [t, h + .8]]; }
   if (v === 'fronton') return [[hb + .16, 0], [hb + .16, .16], [0, h + .24]];
@@ -64,7 +64,7 @@ function omtrek(v: Vorm, hb: number, h: number, niv: number): Punt[] {
   return P;
 }
 /** Topgevel als plaat met een afgedekte rand; voorvlak op z, `d` dik naar achteren. */
-function plaat(B: Bouwer, P: Punt[], y: number, z: number, d: number, laag: Laag, tint: number, rand: Laag | Kl, trap = false) {
+export function plaat(B: Bouwer, P: Punt[], y: number, z: number, d: number, laag: Laag, tint: number, rand: Laag | Kl, trap = false) {
   if (B.niv > 1) d = .05; const m = MAAT[laag], kl: O = rand in STOF ? B.kleur(rand as Kl) : { tint: .1 }, rl: Laag = rand in STOF ? 'stof' : rand as Laag; for (let i = 0; i + 1 < P.length; i++) {
     const [a, u] = P[i], [b, v] = P[i + 1], y0 = y + u, y1 = y + v; if (v - u > 1e-4) for (const e of [1, -1]) { const q = (x: number, yy: number): V => [x * e, yy, e > 0 ? z : z - d], uv = (x: number, yy: number): Punt => [x * e / m, yy / m]; if (b > .001) B.vier(q(-a, y0), q(a, y0), q(b, y1), q(-b, y1), laag, { tint, uv: [uv(-a, y0), uv(a, y0), uv(b, y1), uv(-b, y1)], seg: B.niv || a < 1 ? undefined : [Math.max(1, Math.round(a)), Math.max(1, Math.round((v - u) / 1.2))] }); else B.drie(q(-a, y0), q(a, y0), q(0, y1), laag, { tint, uv: [uv(-a, y0), uv(a, y0), uv(0, y1)] }); }
     if (B.niv > 1) continue; const uit = .07, vlakke = Math.abs(v - u) < 1e-4;
@@ -75,17 +75,17 @@ function plaat(B: Bouwer, P: Punt[], y: number, z: number, d: number, laag: Laag
   const [tb, th] = P[P.length - 1]; if (trap && B.niv < 2) { B.blok(0, y + th - .02, z - d / 2, tb * 2 + .16, .14, d + .14, rl, { ...kl, zonder: 'o' }); if (!B.niv) B.draaibank(0, z - d / 2, [[.16, y + th + .1], [.2, y + th + .3], [.06, y + th + .4], [.1, y + th + .85], [0, y + th + 1.05]], 7, 'blok', {}); } else if (tb > .001 && B.niv < 2) B.blok(0, y + th - .02, z - d / 2, tb * 2 + .2, .16, d + .18, rl, { ...kl, zonder: 'o' });
 }
 /** Gemetselde schoorsteen met kraag en potten. */
-function pijpen(B: Bouwer, x: number, z: number, y: number, h: number, b: number, d: number, n: number, laag: Laag = 'baksteen') {
+export function pijpen(B: Bouwer, x: number, z: number, y: number, h: number, b: number, d: number, n: number, laag: Laag = 'baksteen') {
   B.blok(x, y, z, b, h, d, laag, { zonder: 'o', tint: .3 }); if (B.niv > 1) return; B.blok(x, y + h - .34, z, b + .14, .12, d + .14, laag === 'baksteen' ? 'baksteen' : 'blok', { zonder: '', tint: .3 }); B.blok(x, y + h - .06, z, b + .22, .14, d + .22, 'blok', { zonder: '', tint: .1 });
   const k = B.kleur('terracotta'); for (let i = 0; i < n; i++) { const t = n > 1 ? (i / (n - 1) - .5) * (Math.max(b, d) - .34) : 0, px = x + (b >= d ? t : 0), pz = z + (b >= d ? 0 : t); if (B.niv) B.blok(px, y + h + .08, pz, .2, .4, .2, 'stof', { ...k, zonder: 'o' }); else B.draaibank(px, pz, [[.13, y + h + .06], [.1, y + h + .42], [.14, y + h + .46], [.14, y + h + .52], [.06, y + h + .5]], 7, 'stof', k); }
 }
 /** Lijst rondom of alleen langs de voorkant, met klossen. */
-function lijst(B: Bouwer, b: number, d: number, y: number, uit: number, h: number, kl: Kl, klos = true) {
+export function lijst(B: Bouwer, b: number, d: number, y: number, uit: number, h: number, kl: Kl, klos = true) {
   const k = B.kleur(kl); if (B.niv > 1) return; B.blok(0, y, 0, b + uit * 2, h, d + uit * 2, 'stof', { ...k, zonder: B.niv ? '' : 'b' }); if (B.niv) return; B.blok(0, y - .22, 0, b + .1, .22, d + .1, 'stof', { ...k, zonder: 'ob' }); B.blok(0, y + h, 0, b + uit * 2 + .1, .07, d + uit * 2 + .1, 'stof', { ...k, zonder: 'o' });
   if (klos) for (const [i, [a, c]] of rechthoek(b, d, y).entries()) if (B.fijn ? i !== 2 : !i) opWand(B, a, c, () => { const L = Math.hypot(c[0] - a[0], c[2] - a[2]), n = Math.round(L / (B.fijn ? .62 : .8)); for (let q = 0; q < n; q++) B.blok((q + .5) * L / n, -.16, uit * .45, .14, .17, uit * .8, 'stof', { ...k, zonder: 'ab' }); });
 }
 /** Dakhuis: een stenen dakkapel in de gevel, met een eigen topgevel of een fronton. */
-function dakhuis(B: Bouwer, x: number, y: number, z: number, w: number, h: number, diep: number, st: number, laag: Laag, dak: Laag) {
+export function dakhuis(B: Bouwer, x: number, y: number, z: number, w: number, h: number, diep: number, st: number, laag: Laag, dak: Laag) {
   B.in([x, y, z], 0, () => {
     if (B.niv > 1) { B.blok(0, 0, -diep / 2, w, h, diep, laag, { zonder: 'oa', tint: .35, top: dak }); vlak(B, -.4, h * .2, .4, h * .85, .03, 'ramen', glas(B)); return; }
     if (st === 1) { B.blok(0, 0, -diep / 2, w, h, diep, laag, { zonder: 'oab', tint: .35 }); kruisraam(B, [0, h * .22, 0], 0, w * .42, h * .66); B.zadel(w, diep, h, w * .6, 'z', dak, laag, { over: .1, kopover: -.12, zak: 0, c: [0, -diep / 2], kaal: true }); plaat(B, omtrek('trap', w / 2, w * .6, 1), h, 0, .26, laag, .35, 'blok', true); }
@@ -93,7 +93,7 @@ function dakhuis(B: Bouwer, x: number, y: number, z: number, w: number, h: numbe
   });
 }
 /** Zuil met voet en kapiteel. */
-const zuil = (B: Bouwer, x: number, z: number, y: number, h: number, r = .24) => { if (B.niv) { B.blok(x, y, z, r * 1.9, h, r * 1.9, 'stof', { ...B.kleur('wit'), zonder: 'ob' }); return; } B.blok(x, y, z, r * 2.7, .16, r * 2.7, 'stof', { ...B.kleur('wit'), zonder: 'o' }); B.draaibank(x, z, [[r * 1.2, y + .16], [r * 1.2, y + .28], [r, y + .34], [r * 1.02, y + h * .4], [r * .84, y + h - .34], [r * 1.05, y + h - .28], [r * 1.25, y + h - .16]], 12, 'stof', B.kleur('wit')); B.blok(x, y + h - .16, z, r * 2.7, .16, r * 2.7, 'stof', { ...B.kleur('wit'), zonder: '' }); };
+export const zuil = (B: Bouwer, x: number, z: number, y: number, h: number, r = .24) => { if (B.niv) { B.blok(x, y, z, r * 1.9, h, r * 1.9, 'stof', { ...B.kleur('wit'), zonder: 'ob' }); return; } B.blok(x, y, z, r * 2.7, .16, r * 2.7, 'stof', { ...B.kleur('wit'), zonder: 'o' }); B.draaibank(x, z, [[r * 1.2, y + .16], [r * 1.2, y + .28], [r, y + .34], [r * 1.02, y + h * .4], [r * .84, y + h - .34], [r * 1.05, y + h - .28], [r * 1.25, y + h - .16]], 12, 'stof', B.kleur('wit')); B.blok(x, y + h - .16, z, r * 2.7, .16, r * 2.7, 'stof', { ...B.kleur('wit'), zonder: '' }); };
 
 const DAK: Record<number, Partial<Record<Laag, Laag>>> = { 1: { pannen: 'rood', leien: 'pannen', riet: 'pannen' }, 2: { leien: 'pannen', riet: 'pannen' }, 3: { pannen: 'rood', leien: 'lei', riet: 'pannen', rood: 'lei' } };
 export function pand(B: Bouwer, o: Huis) {
@@ -116,7 +116,7 @@ export function pand(B: Bouwer, o: Huis) {
       if (st === 3 && v === 0 && rijk > 1 && !B.niv && !schuur) for (let q = 1; q < Math.floor(h / .55); q++) B.blok(0, q * .55 + .1, Z + .002, b - .02, .04, .012, 'stof', { ...B.kleur('grijsDonker'), zonder: 'a' }); // voegen in het pleisterwerk
       // Ramen en deuren.
       const nr = o.ramen ?? Math.max(1, Math.round(b / 2.2)), w = Math.min(1.08, b / Math.max(1, nr) * .52), rh = st === 1 ? Math.min(1.55, h * .5) : h * (v === n - 1 && n > 2 ? .52 : .6), ry = y + h * (st === 1 ? .36 : .25), deur = v === 0 && nr ? Math.min(nr - 1, o.deur ?? 0) : -1, bed = b / Math.max(1, nr);
-      const raam = (c: V, rot: number, voor: boolean) => { if (soort === 'dicht') { B.raam(c, rot, w, Math.min(1.3, h * .47), 'luikenDicht'); return; } const lk = voor && v === 0 && !(o.winkel ?? 0) && bed > 1.9 || (voor && v > 0 && st === 2 && muur === 'pleister' && bed > 2.1) ? kl : undefined; if (st === 1) kruisraam(B, c, rot, w, rh, voor && bed > 1.9 && !o.winkel ? kl : v ? undefined : lk, voor && v > 0 && B.rnd() < .5, !voor); else schuifraam(B, c, rot, w, rh, st, { luik: lk, zij: !voor, bak: voor && v > 0 && st === 2 && B.rnd() < .5 }); };
+      const raam = (c: V, rot: number, straat: boolean) => { const voor = straat && !B.grof; if (soort === 'dicht') { B.raam(c, rot, w, Math.min(1.3, h * .47), 'luikenDicht'); return; } const lk = voor && v === 0 && !(o.winkel ?? 0) && bed > 1.9 || (voor && v > 0 && st === 2 && muur === 'pleister' && bed > 2.1) ? kl : undefined; if (st === 1) kruisraam(B, c, rot, w, rh, voor && bed > 1.9 && !o.winkel ? kl : v ? undefined : lk, voor && v > 0 && B.rnd() < .5, !voor); else schuifraam(B, c, rot, w, rh, st, { luik: lk, zij: !voor, bak: voor && v > 0 && st === 2 && B.rnd() < .5 }); };
       for (let i = 0; i < nr; i++) {
         const x = -X + (i + .5) * bed; if (o.poort && !v && (o.poort === 'rij' ? i !== deur : i === deur)) { /* daar hangt het gebouw zelf zijn staldeuren of poort */ } else if (i === deur) voordeur(B, x, Z, h, st, kl, rijk, o.lamp ?? 1);
         else if (v === 0 && o.winkel && i <= o.winkel) { B.raam([x, .55, Z], 0, bed * .84, 1.75, 'winkel', { diep: .05 }); if (st === 1) luifel(B, x, 2.55, Z + .03, bed * .96, 1.15, Math.floor(B.rnd() * 4)); else { const k = B.kleur(kl); for (const e of [1, -1]) B.blok(x + e * bed * .45, .3, Z + .06, .16, 2.25, .14, 'stof', { ...k, zonder: 'oa' }); B.blok(x, 2.5, Z + .1, bed * .98, .42, .22, 'stof', { ...k, zonder: 'a' }); B.blok(x, .32, Z + .06, bed * .84, .24, .12, 'stof', { ...k, zonder: 'oa' }); if (!B.niv) { B.blok(x, 2.92, Z + .14, bed + .06, .07, .32, 'stof', { ...B.kleur('wit'), zonder: 'a' }); for (let q = 0; q < 7; q++) vlak(B, x - .62 + q * .19, 2.63, x - .62 + q * .19 + .11, 2.79, Z + .216, 'stof', B.kleur('goud')); } } }

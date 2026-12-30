@@ -76,7 +76,21 @@ Net als in Age of Empires zie je aan de huizen in welke tijd je leeft. Er zijn v
 - **Wie nu bouwt, bouwt modern.** Nieuwe huizen en bedrijven lopen iets voor op de rest en vallen nooit terug.
 - **Steen brandt slechter.** In een huis van baksteen slaat brand half zo vaak toe en over. Dat is in te lezen bij Bouwstijl in het infopaneel van elk huis.
 - **De andere vorsten** volgen hun eigen tijdperk: aan een stad op de kaart zie je hoe ver ze zijn.
-- **Zelfde maat.** Elk huis heeft per stijl een eigen model met dezelfde plattegrond, dus er schuift niets in de straat. Kerken, muren en burchten blijven zoals ze zijn.
+- **Zelfde maat.** Elk gebouw heeft per stijl een eigen model op dezelfde kavel, dus er schuift niets in de straat. Molens, mijnen en wat pas later is uitgevonden houden hun gezicht.
+
+**Kerken, burcht en stadsmuur** (`bak/pracht.ts`) gaan mee, elk in één keer en in deze volgorde: raadhuis, kazerne, universiteit, haven, kapel, wachttoren, kerk, burcht, kathedraal.
+
+| | Renaissance | Classicistisch | Vroege industrie |
+|---|---|---|---|
+| Kerk | Baksteen, trapgevels, een toren met uispitsen | Hoge boogramen, een zuilenportaal, een toren van tempeltjes | Tempelfront onder een slanke witte spits |
+| Kathedraal | Het gotische schip krijgt een ribkoepel | Een nieuw gebouw: koepel op een kring van zuilen, twee klokkentorens | Zuilenfront en een koperen koepel |
+| Burcht | Versterkt huis, Slot of Koningsslot met vier vleugels | Landhuis, Paleis of Koninklijk paleis met voorhof en tuin | Hetzelfde met zuilen en lichte muren |
+| Stadsmuur | Baksteen op een voet van natuursteen, ronde torens met geschut | Schuine wal met gras, bastions met punten en kanonnen | Een wal om op te wandelen: hek, lantaarns, buxus, paviljoens |
+| Poort | Twee torens met een trapgevel ertussen | Fronton en klokkentorentje | Triomfboog met zuilen |
+
+- **De muur gaat vak voor vak.** De ring telt zestien vakken en de vestingbouwers werken de stad rond (`muurStijl`). Het vak dat aan de beurt is staat in de steigers. Aan het eind van elke verbouwing is de hele ring gelijk.
+- **Aan de regels verandert niets.** De weergang ligt altijd op 7 m en de doorgang van de poort is altijd 5 m breed. Schutters, verkeer, sterkte, bressen en puin werken in elke eeuw hetzelfde; een kapotgeschoten muur is wel van het steen van zijn tijd.
+- **Een bastion heeft ruimte nodig.** Het steekt acht meter uit. Loopt daar een weg, staat er een huis of is er water, dan komt er een smalle toren.
 - **Pas laden als het nodig is.** Elke stijl is een los pakket van ongeveer 4 MB (`bak/stijlen.ts`, `public/bak/stijl1` tot `stijl3`, op Ultra ook `fijn1` tot `fijn3`). Tot het binnen is, blijft de oude gevel staan. Gevels met veel vormen gaan iets eerder over op het lichtere model (`Bieb.kort`).
 - `scripts/test/stijl.ts <regels|stad|rijk|brand>` bewaakt de volgorde, de overgang, opslaan en laden, oude spellen en de andere steden.
 

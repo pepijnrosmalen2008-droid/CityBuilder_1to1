@@ -23,7 +23,7 @@ export class Bouwer {
   /** Het fijnste niveau: niveau 0 met alles uit fijn.ts erbij. */
   fijn = false;
   /** Bouwstijl: 0 middeleeuws, 1 renaissance, 2 classicistisch, 3 vroege industrie. */
-  stijl = 0; /** Hoogte van de nok van het laatste huis in een latere stijl. */ nok = 0;
+  stijl = 0; /** Teken de straatkant even sober als de achterkant (binnenhoven en zijvleugels van een paleis). */ grof = false; /** Hoogte van de nok van het laatste huis in een latere stijl. */ nok = 0;
   /** Voert details uit met een eigen toevalsrij, alleen op het fijnste niveau. */
   detail(f: () => void) { if (!this.fijn) return; const z = this.z; this.z = (++this.dn * 48271 + 11) % 2147483647; this.rnd(); this.rnd(); f(); this.z = z; }
   /** Dakvlak en dakdetail, gezet door fijn.ts (anders verwijzen de bestanden in een kring). */
