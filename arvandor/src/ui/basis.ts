@@ -1,6 +1,7 @@
 import { ICONEN } from './iconen.gen';
 import { GOEDEREN, Goed } from '../core/goederen';
-import { MAAND } from '../simulatie/wereld';
+import { MAAND, Wereld } from '../simulatie/wereld';
+import type { Bundel } from '../core/goederen';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // Bouwstenen voor de bediening: iconen, getallen, balkjes en zuinig verversen
@@ -22,6 +23,8 @@ export const veilig = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', 
 /** Knop met een opdracht; met een reden erbij staat hij uit. */
 export const knop = (d: string, t: string, k = '', uit: string | null = null) => `<button class="kn ${k}" data-do="${d}"${uit ? ` disabled title="${veilig(uit)}"` : ''}>${t}</button>`;
 export const rij = (i: string, l: string, v: string, b = '') => `<div class="rij">${ic(i)}<span>${l}</span>${b}<b>${v}</b></div>`;
+/** Mist er bouwstof, dan staat hier wat de kooplui ervoor vragen, met een knop om het in één keer te halen. */
+export function bijkoop(w: Wereld, mat: Bundel, rest: number, doel: string): string { const t = w.mk.tekort(mat); if (!t) return ''; const arm = w.goud < t.goud + rest; return `<button class="kn bijkoop" data-do="bijkoop:${doel}" title="${arm ? 'Daar is nu niet genoeg goud voor' : `De kooplui leveren ${t.mis.map(([g, n]) => `${n} ${GOEDEREN[g].naam.toLowerCase()}`).join(' en ')}`}"${arm ? ' disabled' : ''}>${ic('markt')}<em>Koop wat mist</em>${prijs(t.goud, {})}</button>`; }
 export const prijs = (goud: number, mat: Partial<Record<Goed, number>>, n = 1) => `<span class="prijs"><span>${ic('goud')}${getal(goud * n)}</span>${Object.entries(mat).map(([k, v]) => `<span title="${GOEDEREN[k as Goed].naam}">${ic(k)}${getal(Math.ceil(v! * n))}</span>`).join('')}</span>`;
 /** Schild in de huiskleur met het wapendier. */
 export const schild = (kleur: string, teken: string, k = '') => `<span class="schild ${k}"><svg viewBox="0 0 100 116" aria-hidden="true"><path d="M6 6h88v48c0 30-20 47-44 58C26 101 6 84 6 54z" fill="${kleur}" stroke="#d9b56a" stroke-width="5"/><path d="M14 13h72v14H14z" fill="#fff" opacity=".1"/></svg>${ic(teken)}</span>`;

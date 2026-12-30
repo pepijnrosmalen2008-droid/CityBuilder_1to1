@@ -4,7 +4,10 @@ import { Rng } from '../../src/core/rng';
 import type { WegType } from '../../src/core/wegen';
 import { Spel } from '../../src/spel';
 import { wegenVan } from '../../src/simulatie/koers';
+import { TIJDPERKKOSTEN } from '../../src/simulatie/kroon';
 import { TECHNIEKEN } from '../../src/simulatie/rijk';
+import { KUSTEN, KUSTLIJST, Vracht } from '../../src/simulatie/verreis';
+import { rechtenVan, STANDLIJST } from '../../src/simulatie/standen';
 import { zoekOever, zoekPlek } from '../../src/simulatie/steden';
 
 // Een speler die gewoon zijn best doet: legt straten, wijst kavels aan, bouwt wat er ontbreekt, onderzoekt, leidt op en antwoordt
@@ -33,7 +36,7 @@ export class Speler {
 
   // ─── Bouwen ───
   bouw(t: GebouwType, bij: V2 = this.midden, r = 420): boolean {
-    const w = this.w, T = info(t); if (w.heeft(T.goud, T.mat)) { this.mist[t] = (this.mist[t] ?? 0) + 1; return false; } if ((this.wacht[t] ?? 0) > w.tel) return false; let p = T.plek === 'oever' ? zoekOever(w, t, bij, 700) : zoekPlek(w, t, bij, r);
+    const w = this.w, T = info(t); if (w.goud > T.goud * 1.5 + 300) { const k = w.mk.tekort(T.mat ?? {}); if (k && k.goud < 200 + w.goud * .22) w.mk.koopTekort(T.mat ?? {}, T.goud + 150); } if (w.heeft(T.goud, T.mat)) { this.mist[t] = (this.mist[t] ?? 0) + 1; return false; } if ((this.wacht[t] ?? 0) > w.tel) return false; let p = T.plek === 'oever' ? zoekOever(w, t, bij, 700) : zoekPlek(w, t, bij, r);
     if (!p && T.plek && T.plek !== 'oever') { const d = this.vindplek(t); if (d && this.spoor(d)) p = zoekPlek(w, t, d, 120); }
     const u = p ? w.plaats(t, p.x, p.z, p.rot) : null; if (!u?.ok) { this.wacht[t] = w.tel + 1200; this.mist[`plek ${t}`] = (this.mist[`plek ${t}`] ?? 0) + 1; return false; } const g = w.gebouwen.get(u.id!)!; if (!g.knoop) { const d = { x: g.x, z: g.z }; this.spoor(d, 24); } this.zeg(T.naam); return true;
   }
@@ -49,10 +52,13 @@ export class Speler {
   // ─── Elke halve maand ───
   beurt() {
     const { w, r } = this, s = w.stat, V = w.voorraad, B = w.haarden, dek = (d: Dekking) => s.dekking[d] ?? 0; const u = r.uitgaven?.bind(r); void u;
-    if (r.keuze) { const K = r.keuze.g.keuzes; for (let i = 0; i < K.length; i++) if (!K[i].kan?.(w, r)) { r.kies(i); break; } r.keuze = null; }
+    if (r.keuze) { const K = r.keuze.g.keuzes; const P = K.findIndex(q => /Sticht een post/.test(q.tekst) && !q.kan?.(w, r)); if (P >= 0) r.kies(P); else if (r.keuze.g.id === 'landdag') r.kies(Math.floor(this.rng.next() * K.length)); else for (let i = 0; i < K.length; i++) if (!K[i].kan?.(w, r)) { r.kies(i); break; } r.keuze = null; }
     const o = r.koers.open(); if (o) { const K = wegenVan(o), k = K[Math.floor(this.rng.next() * K.length)]; r.koers.kies(k); this.zeg(`kiest ${k}`); } for (const k of r.koers.van(0)) if (!r.koers.magDaad(k) && w.goud > 2600) r.koers.daad(k); const vrij = r.vorsten().find(h => !h.huwelijk && h.relatie > 30 && r.d.paar(h.id)); if (vrij && w.goud > 1400) r.actie(vrij, 'huwelijk');
+    // Verre reizen en de standen.
+    if (r.vr.reizen.length < r.vr.plekken() && r.vr.kapiteins.length) { const L = KUSTLIJST.filter(k => r.vr.weet[k] && KUSTEN[k].eeuw <= r.tijdperk && !r.vr.reizen.some(o => o.kust === k)).map(k => ({ k, n: r.vr.rust(k) * r.vr.stuk(k) / r.vr.duur(k) })).sort((a, b) => b.n - a.n); for (const { k } of L) { const n = Math.min(3, 1 + Math.floor(w.goud / Math.max(1, r.vr.kosten({ schepen: 1, vracht: 'ruil' }).goud) / 3)), p = { kust: k, schepen: n, kapitein: r.vr.kapiteins[0].id, vracht: 'ruil' as Vracht }, c = r.vr.kosten(p); if (w.goud < c.goud * 2) break; w.mk.koopTekort(c.mat, c.goud * 1.4); if (!r.vr.vaar(p)) { this.zeg(`vaart naar ${KUSTEN[k].naam}`); break; } } } for (const p of r.vr.posten) if (w.goud > r.vr.postKosten(p.kust, p.stand + 1).goud * 4) r.vr.breidUit(p.kust, p.stand < 3 ? 'stand' : 'fort');
+    if (r.sd.actief) for (const q of STANDLIJST) if (r.sd.gunst[q] < 30) { const k = rechtenVan(q).find(o => !r.sd.magGeven(o)); if (k && this.rng.next() < .1) { r.sd.geef(k); this.zeg(`geeft ${k}`); } }
     // Onderzoek en tijdperk.
-    if (!r.onderzoek) { const k = TECHNIEKEN.filter(t => r.kan(t)).sort((a, b) => a.kosten - b.kosten)[0]; if (k) r.onderzoek = k.id; } if (!r.k.magOpweg()) { r.k.gaVerder(); this.zeg('op weg naar het volgende tijdperk'); }
+    if (!r.onderzoek) { const k = TECHNIEKEN.filter(t => r.kan(t)).sort((a, b) => a.kosten - b.kosten)[0]; if (k) r.onderzoek = k.id; } { const k = TIJDPERKKOSTEN[r.tijdperk + 1]; if (k && r.k.ontdekt() > 4 && w.goud > k.goud * 1.25) w.mk.koopTekort(k.mat, k.goud); } if (!r.k.magOpweg()) { r.k.gaVerder(); this.zeg('op weg naar het volgende tijdperk'); }
     // Genoeg eten gaat voor.
     const mnd = s.voedselMnd, boer = this.aantal('boerderij'), inBouw = [...w.gebouwen.values()].filter(g => g.staat === 'bouw' && !g.kavel).length; if (inBouw > 2 + B / 900) return;
     const wens: (() => boolean)[] = []; const wil = (t: GebouwType, als: boolean, d?: Dekking) => { if (als) wens.push(() => { const T = info(t); if (d && B > 260 && !w.heeft(0, T.mat) && w.goud < T.goud && w.goud > T.goud * .35) { spaart = true; return false; } return !spaart && this.bouw(t, d ? this.zonder(d) : this.midden, d && t !== 'put' ? 300 : d ? 120 : 420); }); }; let spaart = false;

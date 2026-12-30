@@ -1,18 +1,21 @@
 import { AMBACHTEN, DEKKINGEN, Gebouw, STANDEN, heeftDek, info, GebouwType } from '../core/gebouwen';
-import { GOEDEREN, GOED_LIJST, Goed } from '../core/goederen';
+import { GOEDEREN, GOED_LIJST, Goed, isVerre } from '../core/goederen';
 import { STIJLEN, STIJLTEKST, inSteigers, stijlVan, wisselt } from '../core/stijl';
 import { gevelKeuze } from './gevelpaneel';
 import { Rijk, TIJDPERKEN } from '../simulatie/rijk';
 import { RELIEKNAMEN, ZEGES, Zege } from '../simulatie/kroon';
 import { vreemdeZege } from './raadpaneel';
 import type { Loper } from '../simulatie/straat';
-import { MAANDEN, Wereld } from '../simulatie/wereld';
+import { STANDLIJST, Stand } from '../simulatie/standen';
+import { HOFSTIJL, MAANDEN, Wereld } from '../simulatie/wereld';
 import { balk, duur, getal, grafiek, ic, pct, plus, schild, veilig } from './basis';
 import { opdrachtKaart } from './oorlogpaneel';
 import { gezinHtml, gezinNaam, persoonHtml, werkplekHtml } from './bewonerspaneel';
 import { familiePaneel, koersPaneel, portret } from './hofpaneel';
 import { handelHtml } from './leefpanelen';
 import type { Plaatjes } from './plaatjes';
+import { Reiskeus, reisPaneel } from './reispaneel';
+import { standenPaneel } from './standenpaneel';
 import { tijdPaneel, tijdlijn } from './tijdpaneel';
 export { techniekPaneel, tijdlijn } from './tijdpaneel';
 
@@ -25,11 +28,12 @@ const knop = (d: string, t: string, k = '', uit: string | null = null) => `<butt
 const som = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
 /** Alle huizen met hun punten, de sterkste bovenaan. */
 export const puntenLijst = (r: Rijk) => `<div class="punten">${r.k.ranglijst().map(({ h, n }) => `<div class="${h.id ? '' : 'wij'}${n ? '' : ' weg-h'}"><i style="background:${h.kleur}"></i><span>${veilig(h.naam)}</span>${h.band === 'oorlog' ? ic('zwaard') : h.band === 'verbond' ? ic('schild') : ''}<b>${n ? getal(n) : 'gevallen'}</b></div>`).join('')}</div>`;
-export type RijkTab = 'overzicht' | 'tijd' | 'familie' | 'koers';
+export type RijkTab = 'overzicht' | 'standen' | 'reizen' | 'tijd' | 'familie' | 'koers';
+/** Wat er in de tabbladen van het rijk openstaat. */ export interface RijkKeus { telg: number; stand: Stand | null; reis: Reiskeus }
 export type EcoTab = 'kas' | 'markt' | 'voorraad' | 'onderweg';
 const tabs = (d: string, nu: string, L: [string, string][]) => `<div class="segment tabs">${L.map(([k, t]) => `<button data-do="${d}:${k}" class="${nu === k ? 'aan' : ''}">${t}</button>`).join('')}</div>`;
-export function rijkPaneel(w: Wereld, r: Rijk, tab: RijkTab = 'overzicht', telg = 0) {
-  const T = tabs('rtab', tab, [['overzicht', 'Overzicht'], ['tijd', r.tl.doel() && !r.tl.magSpringen() ? 'Tijd <i class="nieuwstip"></i>' : 'Tijd'], ['familie', 'Familie'], ['koers', r.koers.open() ? 'Koers <i class="nieuwstip"></i>' : 'Koers']]); if (tab === 'tijd') return T + tijdPaneel(w, r); if (tab === 'familie') return T + familiePaneel(w, r, telg); if (tab === 'koers') return T + koersPaneel(w, r);
+export function rijkPaneel(w: Wereld, r: Rijk, tab: RijkTab = 'overzicht', keus: RijkKeus) {
+  const T = tabs('rtab', tab, [['overzicht', 'Rijk'], ['standen', r.sd.actief && STANDLIJST.some(s => r.sd.gunst[s] < 28) ? 'Standen <i class="nieuwstip"></i>' : 'Standen'], ['reizen', r.vr.reizen.some(o => o.vraag) || r.vr.posten.some(o => o.vraag) ? 'Reizen <i class="nieuwstip"></i>' : 'Reizen'], ['tijd', r.tl.doel() && !r.tl.magSpringen() ? 'Tijd <i class="nieuwstip"></i>' : 'Tijd'], ['familie', 'Familie'], ['koers', r.koers.open() ? 'Koers <i class="nieuwstip"></i>' : 'Koers']]); if (tab === 'tijd') return T + tijdPaneel(w, r); if (tab === 'familie') return T + familiePaneel(w, r, keus.telg); if (tab === 'standen') return T + standenPaneel(r, keus.stand); if (tab === 'reizen') return T + reisPaneel(r, keus.reis); if (tab === 'koers') return T + koersPaneel(w, r);
   const o = r.overzicht(), H = r.huizen[0], uit = som(w.vorigeMaand.uit), inn = som(w.vorigeMaand.in);
   const V = r.d.vorstVan(0); return `${T}<div class="held">${schild(H.kleur, H.teken, 'groot')}<div><h3>Koninkrijk ${veilig(w.naam)}</h3><p>${H.titel} ${veilig(w.vorst)}${V ? `, ${r.d.jaren(V)} jaar oud` : ''}</p></div>${V ? `<button class="naarhof" data-do="rtab:familie" aria-label="De vorstenfamilie">${portret(r, V)}</button>` : ''}</div>
   <div class="vakken">${[['kasteel', 'Provincies', getal(o.provincies)], ['stad', 'Steden', getal(o.steden)], ['kavels', 'Dorpen', getal(o.dorpen)], ['mensen', 'Bevolking', getal(o.bevolking)], ['leger', 'Legers', getal(o.legers)], ['schip', 'Schepen', getal(o.vloot)]].map(([i, l, v]) => `<div>${ic(i)}<b>${v}</b><span>${l}</span></div>`).join('')}</div>
@@ -44,8 +48,10 @@ export function rijkPaneel(w: Wereld, r: Rijk, tab: RijkTab = 'overzicht', telg 
 const keuze = (naam: string, d: string, nu: number, o: [number, string][]) => `<div class="keuze"><span>${naam}</span><div class="segment">${o.map(([v, t]) => `<button data-do="${d}:${v}" class="${Math.abs(nu - v) < .01 ? 'aan' : ''}">${t}</button>`).join('')}</div></div>`;
 const lijntje = (L: number[], op: boolean) => { if (L.length < 2) return '<svg class="lijntje" viewBox="0 0 60 20"></svg>'; const lo = Math.min(...L, .7), hi = Math.max(...L, 1.3), y = (v: number) => (18 - (v - lo) / (hi - lo) * 16).toFixed(1); return `<svg class="lijntje" viewBox="0 0 60 20" preserveAspectRatio="none"><path d="M0 ${y(1)}H60" class="nul"/><polyline points="${L.map((v, i) => `${(i / (L.length - 1) * 60).toFixed(1)},${y(v)}`).join(' ')}" class="${op ? 'op' : 'neer'}"/></svg>`; };
 const G1 = new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Verre waren staan er pas bij als er wat van in huis is geweest. */
+const waren = (w: Wereld) => GOED_LIJST.filter(g => !isVerre(g) || w.voorraad[g] >= 1 || w.trend[g] !== 0);
 function marktHtml(w: Wereld) {
-  const m = w.mk, n = m.partij(), L = GOED_LIJST, duur = [...L].sort((a, b) => m.koers[b] - m.koers[a]).filter(g => m.koers[g] > 1.18).slice(0, 3), laag = [...L].sort((a, b) => m.koers[a] - m.koers[b]).filter(g => m.koers[g] < .82).slice(0, 3), noem = (G: Goed[]) => G.map(g => GOEDEREN[g].naam.toLowerCase()).join(', ');
+  const m = w.mk, n = m.partij(), L = waren(w), duur = [...L].sort((a, b) => m.koers[b] - m.koers[a]).filter(g => m.koers[g] > 1.18).slice(0, 3), laag = [...L].sort((a, b) => m.koers[a] - m.koers[b]).filter(g => m.koers[g] < .82).slice(0, 3), noem = (G: Goed[]) => G.map(g => GOEDEREN[g].naam.toLowerCase()).join(', ');
   /** Waarom de prijs staat waar hij staat: onze eigen handel, of wat er in het land gebeurt. */
   const waarom = (g: Goed) => { const k = m.koers[g], d = m.doel[g]; return k < d * .8 ? 'we verkopen er veel van' : k > d * 1.25 ? 'we kopen er veel van' : Math.abs(k - 1) > .03 && (d > 1) === (k > 1) ? m.reden[g] : ''; };
   return `<p class="uitleg">Verkoop je veel van één ding, dan zakt de prijs. Schaarste, oorlog en het seizoen duwen hem weer omhoog.${duur.length ? ` <b class="op">Nu duur: ${noem(duur)}.</b>` : ''}${laag.length ? ` <b class="neer">Nu goedkoop: ${noem(laag)}.</b>` : ''}</p>${m.open ? '' : `<div class="let-op">${ic('halt')}<span>Zonder marktplein of haven komt er geen koopman langs.</span></div>`}
@@ -55,10 +61,10 @@ export function economiePaneel(w: Wereld, r: Rijk, tab: EcoTab = 'kas') {
   const T = tabs('etab', tab, [['kas', 'Schatkist'], ['markt', 'Markt'], ['voorraad', 'Voorraad'], ['onderweg', 'Onderweg']]); if (tab === 'markt') return T + marktHtml(w); if (tab === 'onderweg') return T + handelHtml(r);
   const m = w.vorigeMaand, post = (o: Record<string, number>, s: number) => Object.entries(o).filter(([, v]) => v >= .5).sort((a, b) => b[1] - a[1]).map(([k, v]) => rij('', k, plus(v * s))).join('') || '<div class="leeg">De eerste maandafrekening volgt.</div>'; const inn = som(m.in), uit = som(m.uit), h = w.historie.slice(-60);
   if (tab === 'voorraad') return `${T}<h4>Vanzelf handelen <small>opslag ${getal(w.stat.opslag)} per soort</small></h4><p class="uitleg">Links de ondergrens, rechts de bovengrens. Wat erboven ligt gaat naar de markt en de haven, wat eronder zakt kopen ze bij. Is een prijs te slecht, dan wachten ze.</p>
-  <div class="goederen">${GOED_LIJST.map(g => { const q = w.handel[g], v = w.voorraad[g]; return `<div class="waar${q.aan ? '' : ' dicht'}">${ic(g)}<span>${GOEDEREN[g].naam}<small>${plus(w.trend[g])} /mnd</small></span><b>${getal(v)}</b><div class="grens"><button data-do="handel:${g}:min:-1">−</button><i>${getal(q.min)}</i><button data-do="handel:${g}:min:1">+</button></div><div class="grens"><button data-do="handel:${g}:max:-1">−</button><i>${getal(q.max)}</i><button data-do="handel:${g}:max:1">+</button></div><button class="schuif${q.aan ? ' aan' : ''}" data-do="handel:${g}:aan" aria-label="Handel in ${GOEDEREN[g].naam}"></button></div>`; }).join('')}</div>`;
+  <div class="goederen">${waren(w).map(g => { const q = w.handel[g], v = w.voorraad[g]; return `<div class="waar${q.aan ? '' : ' dicht'}">${ic(g)}<span>${GOEDEREN[g].naam}<small>${plus(w.trend[g])} /mnd</small></span><b>${getal(v)}</b><div class="grens"><button data-do="handel:${g}:min:-1">−</button><i>${getal(q.min)}</i><button data-do="handel:${g}:min:1">+</button></div><div class="grens"><button data-do="handel:${g}:max:-1">−</button><i>${getal(q.max)}</i><button data-do="handel:${g}:max:1">+</button></div><button class="schuif${q.aan ? ' aan' : ''}" data-do="handel:${g}:aan" aria-label="Handel in ${GOEDEREN[g].naam}"></button></div>`; }).join('')}</div>`;
   return `${T}<div class="groot-getal">${ic('goud', 'groot')}<b>${getal(w.goud)}</b><span>${plus(inn - uit)} per maand</span></div>${grafiek(h.map(q => q.goud), '#d9b56a', 300, 60, 'schatkist')}
-  ${keuze('Belasting', 'beleid:belasting', w.beleid.belasting, [[.6, 'Laag'], [1, 'Gewoon'], [1.4, 'Hoog'], [1.8, 'Zwaar']])}${keuze('Huren', 'beleid:huur', w.beleid.huur, [[.7, 'Laag'], [1, 'Gewoon'], [1.35, 'Hoog']])}${keuze('Rantsoen', 'beleid:rantsoen', w.beleid.rantsoen, [[.7, 'Karig'], [1, 'Gewoon'], [1.3, 'Royaal']])}${keuze('Smeden', 'beleid:smeden', w.beleid.smeden, [[0, 'Ploegen'], [.3, 'Gemengd'], [.7, 'Vooral wapens'], [1, 'Wapens']])}${keuze('Feesten', 'beleid:feest', w.beleid.feest, [[0, 'Geen'], [1, 'Markten'], [2, 'Groots']])}
-  <div class="twee"><div><h4>Inkomsten <small>${getal(inn)}</small></h4>${post(m.in, 1)}</div><div><h4>Uitgaven <small>${getal(uit)}</small></h4>${post(m.uit, -1)}</div></div>${w.hofstaat() > 1 ? `<p class="uitleg">Hoe rijker de kroon, hoe grootser het hof. Van wat er gemiddeld boven ${getal(w.hofvrij())} goud per maand binnenkomt, gaat ruim twee derde naar gevolg, gasten en geschenken.</p>` : ''}`;
+  ${keuze('Belasting', 'beleid:belasting', w.beleid.belasting, [[.6, 'Laag'], [1, 'Gewoon'], [1.4, 'Hoog'], [1.8, 'Zwaar']])}${keuze('Huren', 'beleid:huur', w.beleid.huur, [[.7, 'Laag'], [1, 'Gewoon'], [1.35, 'Hoog']])}${keuze('Rantsoen', 'beleid:rantsoen', w.beleid.rantsoen, [[.7, 'Karig'], [1, 'Gewoon'], [1.3, 'Royaal']])}${keuze('Smeden', 'beleid:smeden', w.beleid.smeden, [[0, 'Ploegen'], [.3, 'Gemengd'], [.7, 'Vooral wapens'], [1, 'Wapens']])}${keuze('Feesten', 'beleid:feest', w.beleid.feest, [[0, 'Geen'], [1, 'Markten'], [2, 'Groots']])}${keuze('Het hof', 'beleid:hof', w.beleid.hof, HOFSTIJL.map((q, i) => [i, q.naam] as [number, string]))}<p class="uitleg klein">${HOFSTIJL[w.beleid.hof].tekst}</p>
+  <div class="twee"><div><h4>Inkomsten <small>${getal(inn)}</small></h4>${post(m.in, 1)}</div><div><h4>Uitgaven <small>${getal(uit)}</small></h4>${post(m.uit, -1)}</div></div>${w.hofstaat() > 1 ? `<p class="uitleg">Hoe rijker de kroon, hoe grootser het hof. Van wat er gemiddeld boven ${getal(w.hofvrij())} goud per maand binnenkomt, gaat nu ${Math.round(w.hofdeel() * 100)}% naar gevolg, gasten en geschenken. Een volle schatkist trekt meer gasten.</p>` : ''}`;
 }
 
 export { diplomatiePaneel } from './raadpaneel';

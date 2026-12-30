@@ -1,11 +1,12 @@
 import { Lijn, maakLijn, opLijn } from '../core/continent';
 import { troepLijst } from '../core/eenheden';
-import { GOEDEREN, GOED_LIJST, Goed } from '../core/goederen';
+import { GOEDEREN, GOED_LIJST, Goed, isVerre } from '../core/goederen';
 import { naarWereld } from '../core/kavels';
 import { V2, clamp, dist2, lerp } from '../core/math';
 import { Rng } from '../core/rng';
 import type { Leger } from './oorlog';
 import type { Huis, Provincie, Rijk } from './rijk';
+import { zeegat } from './verreis';
 import { MAAND } from './wereld';
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -19,8 +20,8 @@ import { MAAND } from './wereld';
 export const WAREN = ['graan', 'vis', 'hout', 'steen', 'ijzer', 'wol', 'laken', 'gereedschap', 'wapens', 'paarden'] as const;
 export type Waar = (typeof WAREN)[number];
 export type Lading = Record<Waar, number>;
-export type KonvooiSoort = 'handel' | 'levering' | 'reis' | 'proviand';
-export interface Konvooi { id: number; soort: KonvooiSoort; huis: number; van: number; naar: number; /** Waar deze etappe begon, en wat er nog komt. */ hier: number; pad: number[]; t: number; zee: boolean; g: Waar | null; n: number; /** Belasting of tol aan boord. */ goud: number; /** Wat de koper bij aankomst betaalt. */ prijs: number; /** Leger waar het proviand heen gaat. */ leger?: number; wacht: number; terug?: boolean }
+export type KonvooiSoort = 'handel' | 'levering' | 'reis' | 'proviand' | 'verre';
+export interface Konvooi { id: number; soort: KonvooiSoort; huis: number; van: number; naar: number; /** Waar deze etappe begon, en wat er nog komt. */ hier: number; pad: number[]; t: number; zee: boolean; g: Goed | null; n: number; /** Belasting of tol aan boord. */ goud: number; /** Wat de koper bij aankomst betaalt. */ prijs: number; /** Leger waar het proviand heen gaat. */ leger?: number; wacht: number; terug?: boolean; /** Hoeveel schepen er samen varen, bij een verre reis. */ schepen?: number }
 /** De huishouding van een provincie. */
 export interface Huishouding { v: Lading; kist: number; /** Belasting: 0 licht, 1 gewoon, 2 zwaar. */ tol: number; /** Hoeveel van de vraag er deze maand vervuld werd, en van het eten. */ gevuld: number; eten: number; /** Vorst waar het volk zich aan verbonden voelt, en sinds wanneer het onder de huidige valt. */ heer: number; sinds: number; /** Laatste vertrek van een wagen naar de hoofdstad. */ weg: number; /** De eigenaar die het volk het laatst kende, en of het in opstand is. */ nu: number; opstand?: boolean }
 export const TOL = [.5, 1, 1.55], TOLNAAM = ['Licht', 'Gewoon', 'Zwaar'];
@@ -70,7 +71,7 @@ export class Handel {
     const L = this.P.filter(p => !p.zee && p.eigenaar > 0 && !this.waaromNiet(0, p.eigenaar)), schaars = (g: Waar) => L.length ? L.reduce((s, p) => s + this.prijs(p, g), 0) / L.length / GOEDEREN[g].prijs : 1, m = w.maand;
     for (const g of GOED_LIJST) { const bron: Waar | null = g === 'brood' || g === 'meel' ? 'graan' : g === 'vlees' ? 'vis' : (WAREN as readonly Goed[]).includes(g) ? g as Waar : null; let d = bron ? .72 + (schaars(bron) - .8) * .62 : 1, waarom = d > 1.12 ? 'schaars in het land' : d < .82 ? 'ruim voorradig in het land' : '';
       if (oorlog.length && (g === 'wapens' || g === 'paarden' || g === 'ijzer')) { d += Math.min(.6, oorlog.length * (g === 'ijzer' ? .1 : .18)); waarom = oorlog[0]; } if (bron === 'graan') { const s = m >= 3 && m <= 6 ? .16 : m >= 8 && m <= 10 ? -.14 : 0; d += s; if (s && !waarom) waarom = s > 0 ? 'het magere voorjaar' : 'de oogst is binnen'; } if (w.pest > 0 && (g === 'laken' || g === 'bier')) { d -= .2; waarom = 'de pest houdt kopers thuis'; }
-      mk.doel[g] = clamp(d, .55, 1.9); mk.reden[g] = waarom; }
+      if (isVerre(g)) { d = 1.06 - .12 * Math.min(3, r.vr.vreemd.length) / 3 + (oorlog.length ? .08 : 0); waarom = oorlog.length ? 'schepen blijven weg door de oorlog' : r.vr.vreemd.length > 2 ? 'andere huizen voeren het ook aan' : ''; } mk.doel[g] = clamp(d, .55, 1.9); mk.reden[g] = waarom; }
   }
 
   /** Een maand in de huishouding: maken, opeten, belasting innen. */
@@ -136,12 +137,22 @@ export class Handel {
   /** Eten voor een leger te velde, uit de dichtstbijzijnde eigen schuur. Is de weg lang, dan volgt elke maand een wagen, tot er genoeg onderweg is om de reis te overbruggen. */
   bevoorraad(l: Leger, n: number): boolean { const K = this.konvooien.filter(k => k.leger === l.id); if (K.length) { const eet = Math.max(.4, this.r.pv.eet(l)), op = K.reduce((s, k) => s + k.n, 0) / eet + (l.mond ?? 0), reis = Math.max(...K.map(k => this.nog(k))) / MAAND; if (K.length > 5 || op > reis + 2.5 || K.some(k => k.hier === k.van && k.t * this.duur(k) < MAAND)) return true; } let b: { p: Provincie; pad: number[]; g: Waar } | null = null; for (const p of this.r.landen(l.huis)) { if (this.dicht(p) || p.id === l.prov) continue; const g: Waar = !this.isThuis(p.id) && this.h[p.id].v.vis > this.h[p.id].v.graan ? 'vis' : 'graan', o = this.isThuis(p.id) ? this.w.voorraad.graan - 40 : this.ligt(p.id, 'graan') - this.nodig(p).graan; if (o < Math.min(10, n)) continue; const pad = this.route(p.id, l.prov, l.huis, true); if (pad?.length && (!b || pad.length < b.pad.length)) b = { p, pad, g }; } if (!b) return false; const k = Math.ceil(Math.min(n, this.isThuis(b.p.id) ? this.w.voorraad.graan : this.h[b.p.id].v[b.g])); if (!this.vertrek({ soort: 'proviand', huis: l.huis, van: b.p.id, naar: l.prov, pad: b.pad, zee: false, g: b.g, n: k, goud: 0, prijs: 0, leger: l.id })) return false; this.pak(b.p, b.g, k); return true; }
 
+  /** Schepen voor een verre reis: van de kade naar de horizon, of andersom. Null als er geen kade is. */
+  zee(k: { huis: number; van: number; terug: boolean; g: Goed | null; n: number; goud: number; schepen: number }): number | null { if (!this.anker(k.van) || !this.P.some(p => p.zee)) return null; const q: Konvooi = { ...k, soort: 'verre', naar: k.van, pad: [k.van], zee: true, prijs: 0, id: this.volg++, hier: k.van, t: 0, wacht: 0 }; this.konvooien.push(q); this.versie++; return q.id; }
+  /** De zichtbare weg van een schip dat naar het westen de kaart af vaart. */
+  private zeeweg(p: number, terug: boolean): Lijn {
+    const v = this.r.v, C = v.C, s = `${p}>zee:${+terug}`; let l = this.lijnen.get(s); if (l) return l; const a = this.anker(p); if (!a) return maakLijn([{ x: 0, z: 0 }, { x: 0, z: 1 }]);
+    const rand = this.P.filter(q => q.zee).map(q => ({ q, d: q.x * 1.6 + Math.abs(q.y - this.P[p].y) })).sort((x, y) => x.d - y.d)[0].q, u = zeegat(v.tussen(a, { x: C.wx(Math.max(8, rand.x * .2)), z: C.wz(rand.y) }, true)); l = terug ? maakLijn([...u.pts].reverse()) : u; this.lijnen.set(s, l); return l;
+  }
+
   // ─── Onderweg ───
   sleutel(a: number, b: number, zee: boolean) { return a < b ? `${a}${zee ? '~' : '|'}${b}` : `${b}${zee ? '~' : '|'}${a}`; }
   /** De lijn die een konvooi nu volgt: stad uit, over de rijksweg, stad in; of van kade tot kade. */
-  lijn(k: Konvooi): Lijn { const naar = k.pad[0] ?? k.naar; return this.traject(k.hier, naar, k.zee, k.hier === k.van || this.isThuis(k.hier), k.pad.length < 2 || this.isThuis(naar)); }
+  lijn(k: Konvooi): Lijn { if (k.soort === 'verre') { this.fris(); return this.zeeweg(k.van, !!k.terug); } const naar = k.pad[0] ?? k.naar; return this.traject(k.hier, naar, k.zee, k.hier === k.van || this.isThuis(k.hier), k.pad.length < 2 || this.isThuis(naar)); }
+  /** Wegen naar huis opnieuw uitzetten als er in de stad gebouwd is. */
+  private fris() { const v = this.r.v, C = v.C, nv = `${C.versie}|${v.versie}|${this.w.net.versie}`; if (nv === this.lijnV) return; this.lijnV = nv; const T = C.thuis; for (const s of [...this.lijnen.keys()]) { const [x, y] = s.split(/[>:]/); if (+x === T || +y === T) this.lijnen.delete(s); } }
   traject(a: number, b: number, zee: boolean, uit = false, inn = false): Lijn {
-    const v = this.r.v, C = v.C, nv = `${C.versie}|${v.versie}|${this.w.net.versie}`; if (nv !== this.lijnV) { this.lijnV = nv; const T = C.thuis; for (const s of [...this.lijnen.keys()]) { const [x, y] = s.split(/[>:]/); if (+x === T || +y === T) this.lijnen.delete(s); } } const s = `${a}>${b}:${zee ? 'z' : `${+uit}${+inn}`}`; let l = this.lijnen.get(s); if (l) return l; const Z = (p: number) => C.zetels.find(q => q.prov === p);
+    const v = this.r.v, C = v.C; this.fris(); const s = `${a}>${b}:${zee ? 'z' : `${+uit}${+inn}`}`; let l = this.lijnen.get(s); if (l) return l; const Z = (p: number) => C.zetels.find(q => q.prov === p);
     if (zee) { const A = this.anker(a), B = this.anker(b); l = A && B ? v.tussen(A, B, true) : maakLijn([A ?? B ?? { x: 0, z: 0 }, B ?? A ?? { x: 0, z: 1 }]); this.lijnen.set(s, l); return l; }
     const w = C.wegen.find(q => (q.a === a && q.b === b) || (q.a === b && q.b === a)), za = Z(a), zb = Z(b); let p: V2[] = w ? (w.a === a ? [...w.pts] : [...w.pts].reverse()) : v.tussen(za ? C.poort(za) : { x: 0, z: 0 }, zb ? C.poort(zb) : { x: 0, z: 0 }, false).pts; if (uit && !za) p = [...this.stadsweg(p[0]).reverse(), ...p]; if (inn && !zb) p = [...p, ...this.stadsweg(p[p.length - 1])]; l = maakLijn(p); this.lijnen.set(s, l); return l;
   }
@@ -164,7 +175,7 @@ export class Handel {
   stap(dt: number) {
     const w = this.w, t = w.tel, r = this.r; for (const p of this.P) if (!p.zee && Math.abs(t % MAAND - (6 + (p.id * 37) % 28 * 10)) < 5) this.beurt(p); if (t % MAAND < 10) this.maand(); if (!this.konvooien.length) return;
     const L = r.o.legers.filter(l => troepLijst(l.troep).length).map(l => ({ l, p: r.v.plek(l) })); for (const k of [...this.konvooien]) {
-      if (!k.pad.length) { this.aankomst(k); continue; } if (k.t === 0 && !this.vrij(k)) { k.wacht += dt; if (k.wacht > MAAND * 3) this.stranden(k); else if (k.wacht % 100 < dt) this.omleiden(k); continue; } if (k.zee && this.brugDicht(k)) { k.wacht += dt; if (k.wacht > MAAND * (this.brugTegen(k.hier, k.pad[0] ?? k.naar, k.huis) ? 1 : 4)) this.stranden(k); continue; }
+      if (k.soort === 'verre') { if (this.brugDicht(k)) { k.wacht += dt; continue; } k.wacht = 0; k.t += dt / this.duur(k); if (this.rover(k, L) || k.t < 1) continue; k.t = 1; r.vr.aan(k); this.weg_(k); continue; } if (!k.pad.length) { this.aankomst(k); continue; } if (k.t === 0 && !this.vrij(k)) { k.wacht += dt; if (k.wacht > MAAND * 3) this.stranden(k); else if (k.wacht % 100 < dt) this.omleiden(k); continue; } if (k.zee && this.brugDicht(k)) { k.wacht += dt; if (k.wacht > MAAND * (this.brugTegen(k.hier, k.pad[0] ?? k.naar, k.huis) ? 1 : 4)) this.stranden(k); continue; }
       k.t += dt / this.duur(k); if (this.rover(k, L)) continue; if (k.t < 1) continue; this.etappe(k); if (!this.tolhek(k)) continue; if (!k.pad.length) this.aankomst(k);
     }
   }
@@ -179,7 +190,7 @@ export class Handel {
     if (!k.zee && p.onrust > 48 && !eigen && this.rng.next() < (p.onrust - 45) / 170) { const g = Math.round(k.goud * .6), n = Math.floor(k.n * .6); k.goud -= g; k.n -= n; if (k.huis === 0 || k.naar === this.r.thuis.id) this.w.meld('let', 'zwaard', `Struikrovers bij ${p.naam}`, `Een wagen verloor ${this.lading(g, n, k.g)}. Waar onrust is, zijn de wegen niet veilig.`, this.plek(k)); } return true;
   }
   /** Lading in gewone woorden. */
-  lading(goud: number, n: number, g: Waar | null) { const a = n && g ? `${Math.round(n)} ${GOEDEREN[g].naam.toLowerCase()}` : '', b = goud >= 1 ? `${Math.round(goud)} goud` : ''; return a && b ? `${a} en ${b}` : a || b || 'niets'; }
+  lading(goud: number, n: number, g: Goed | null) { const a = n && g ? `${Math.round(n)} ${GOEDEREN[g].naam.toLowerCase()}` : '', b = goud >= 1 ? `${Math.round(goud)} goud` : ''; return a && b ? `${a} en ${b}` : a || b || 'niets'; }
   waarde(k: Konvooi) { return k.goud + (k.g ? k.n * GOEDEREN[k.g].prijs : 0); }
   private weg_(k: Konvooi) { this.konvooien = this.konvooien.filter(q => q !== k); this.versie++; }
   private beslag(k: Konvooi, p: Provincie) { const u = this.r.huizen[p.eigenaar]; if (u) { if (u.id) u.goud = Math.min(2600, (u.goud ?? 0) + this.waarde(k)); else this.w.ontvang('Krijgsbuit', this.waarde(k) * .7); } if (k.huis === 0) this.w.meld('let', 'zwaard', `Beslag in ${p.naam}`, `${u?.naam ?? 'De vijand'} hield onze wagen aan: ${this.lading(k.goud, k.n, k.g)} kwijt.`, this.plek(k)); this.weg_(k); }
@@ -190,11 +201,11 @@ export class Handel {
     if (k.huis === 0) this.w.meld('gevaar', k.zee ? 'schip' : 'zwaard', k.zee ? 'Koopvaarder gekaapt' : 'Karavaan overvallen', `${H[dader.huis].naam} roofde ${T}. Zet troepen langs de weg.`, q); else if (dader.huis && k.naar === this.r.thuis.id) this.w.meld('let', k.zee ? 'schip' : 'zwaard', 'Een koopman haalde onze markt niet', `${H[dader.huis].naam} roofde ${T} onderweg vanuit ${this.P[k.van].naam}.`, q); o.score(dader.huis, k.huis, 1); this.weg_(k); return true;
   }
   /** Nergens meer heen: de lading blijft liggen waar ze is. */
-  private stranden(k: Konvooi) { const p = this.P[k.hier]; if (k.g && !this.isThuis(p.id) && !p.zee) this.h[p.id].v[k.g] += k.n; if (k.goud && !p.zee) this.h[p.id].kist += k.goud; if (k.huis === 0) this.w.meld('let', 'brief', `Wagen gestrand in ${p.naam}`, `De weg naar ${this.P[k.naar].naam} is afgesneden.`, this.plek(k)); this.weg_(k); }
+  private stranden(k: Konvooi) { const p = this.P[k.hier]; if (k.g && !this.isThuis(p.id) && !p.zee) this.h[p.id].v[k.g as Waar] += k.n; if (k.goud && !p.zee) this.h[p.id].kist += k.goud; if (k.huis === 0) this.w.meld('let', 'brief', `Wagen gestrand in ${p.naam}`, `De weg naar ${this.P[k.naar].naam} is afgesneden.`, this.plek(k)); this.weg_(k); }
 
   private aankomst(k: Konvooi) {
     const p = this.P[k.naar], thuis = this.isThuis(p.id), w = this.w, H = this.h[p.id], r = this.r; if (k.soort === 'proviand') { const l = r.o.legers.find(q => q.id === k.leger); if (l && l.prov !== k.hier && k.wacht < 5) { k.wacht++; this.omleiden(k); if (k.pad.length) return; } if (l && l.prov === k.hier) { l.mond = Math.min(6, (l.mond ?? 0) + k.n / Math.max(.4, r.pv.eet(l))); if (l.huis === 0) w.meld('info', 'brood', `Proviand voor ${l.naam}`, `${Math.round(k.n)} wagens eten uit ${this.P[k.van].naam}.`); } else if (!thuis) H.v.graan += k.n; this.weg_(k); return; }
-    if (this.dicht(p)) { k.pad = [p.id]; k.hier = k.van === p.id ? k.hier : k.van; this.stranden(k); return; } if (k.g && k.n) { if (thuis) w.stop(k.g, k.n); else H.v[k.g] += k.n; } if (k.soort === 'levering') { if (thuis) { if (k.goud) w.ontvang('Provincies', k.goud); } else { const u = r.huizen[p.eigenaar]; if (u) u.goud = Math.min(2600, (u.goud ?? 0) + k.goud); } }
+    if (this.dicht(p)) { k.pad = [p.id]; k.hier = k.van === p.id ? k.hier : k.van; this.stranden(k); return; } if (k.g && k.n) { if (thuis) w.stop(k.g, k.n); else H.v[k.g as Waar] += k.n; } if (k.soort === 'levering') { if (thuis) { if (k.goud) w.ontvang('Provincies', k.goud); } else { const u = r.huizen[p.eigenaar]; if (u) u.goud = Math.min(2600, (u.goud ?? 0) + k.goud); } }
     if (k.prijs) { let b = k.prijs; if (thuis) w.betaal('Inkoop', b); else { b = Math.min(b, H.kist + 40); H.kist = Math.max(0, H.kist - b); } if (this.isThuis(k.van)) w.ontvang('Export', b); else this.h[k.van].kist += b; } const e = p.eigenaar; if (k.huis !== e && e >= 0) this.ruil(k.huis, e, this.waarde(k) + k.prijs * .5);
     if (k.soort === 'reis' && thuis) { w.ontvang('Handelsreizen', k.goud * w.mult.handel); this.naarHuis(k); } this.weg_(k);
   }

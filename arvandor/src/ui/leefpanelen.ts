@@ -1,5 +1,6 @@
-import { GOEDEREN } from '../core/goederen';
-import { TOLNAAM, WAREN, type Konvooi, type Waar } from '../simulatie/handel';
+import { KUSTEN } from '../simulatie/verreis';
+import { GOEDEREN, Goed } from '../core/goederen';
+import { TOLNAAM, WAREN, type Konvooi } from '../simulatie/handel';
 import type { Leger } from '../simulatie/oorlog';
 import type { Huis, Provincie, Rijk } from '../simulatie/rijk';
 import type { Reden } from '../simulatie/staatkunde';
@@ -18,11 +19,13 @@ export const LEGENDA: Record<Kaartlaag, string> = { rijk: 'Wie waar regeert. De 
 const rij = (n: string, l: string, w: string, x = '') => `<div class="rij">${ic(n)}<span>${l}</span>${x}<b>${w}</b></div>`;
 /** Redenen, met de zwaarste vooraan. Positief is slecht bij onrust en goed bij een band. */
 export const redenLijst = (R: Reden[], goedIsPlus: boolean) => `<div class="redenen">${R.map(q => `<i class="${(q.n > 0) === goedIsPlus ? 'goed' : 'slecht'}"><span>${veilig(q.tekst)}</span><b>${q.n > 0 ? '+' : '−'}${Math.abs(q.n)}</b></i>`).join('')}</div>`;
-const waarnaam = (g: Waar) => GOEDEREN[g].naam;
+const waarnaam = (g: Goed) => GOEDEREN[g].naam;
 
+/** Naam van de verre kust waar een vloot heen gaat of vandaan komt; null bij gewone ritten. */
+function verreKust(r: Rijk, k: Konvooi): string | null { if (k.soort !== 'verre') return null; const o = r.vr.reizen.find(q => q.konvooi === k.id); return o ? r.vr.weet[o.kust] === 2 ? KUSTEN[o.kust].naam : 'een onbekende kust' : 'een post overzee'; }
 /** Eén rit in één regel; tikken brengt je erheen. */
 export function ritRegel(r: Rijk, k: Konvooi, uit = -1) {
-  const P = r.prov, h = r.huizen[k.huis], heen = k.van === uit; return `<button class="regel dun rit" data-do="konvooi:${k.id}">${ic(k.zee ? 'schip' : 'drukte')}<span>${heen ? 'naar' : 'uit'} ${P[heen ? k.naar : k.van].naam}<small>${r.h.lading(k.goud, k.n, k.g)}${k.wacht > 0 ? ' · <em class="slecht">staat stil</em>' : ''}</small></span><b><i class="vlek" style="background:${h.kleur}"></i>${duur(r.h.nog(k) / 10)}</b></button>`;
+  const P = r.prov, h = r.huizen[k.huis], heen = k.soort === 'verre' ? !k.terug : k.van === uit, ver = verreKust(r, k); return `<button class="regel dun rit" data-do="konvooi:${k.id}">${ic(k.zee ? 'schip' : 'drukte')}<span>${heen ? 'naar' : 'uit'} ${ver ?? P[heen ? k.naar : k.van].naam}<small>${r.h.lading(k.goud, k.n, k.g)}${k.wacht > 0 ? ' · <em class="slecht">staat stil</em>' : ''}</small></span><b><i class="vlek" style="background:${h.kleur}"></i>${duur(r.h.nog(k) / 10)}</b></button>`;
 }
 /** Voorraad van een streek, in maanden. */
 function schuren(r: Rijk, p: Provincie) {
@@ -43,7 +46,7 @@ function verzoenKnop(r: Rijk, p: Provincie) { const k = r.st.prijsVrede(p), mag 
 
 /** Kaartje van een gekozen wagen of schip. */
 export function konvooiKaart(r: Rijk, k: Konvooi, volgt: boolean) {
-  const h = r.huizen[k.huis], P = r.prov, l = k.leger ? r.o.legers.find(q => q.id === k.leger) : null, soort = k.soort === 'proviand' ? 'Proviandwagen' : k.soort === 'levering' ? k.goud ? 'Belastingwagen' : 'Voorraadwagen' : k.soort === 'reis' ? k.zee ? 'Handelsreiziger op zee' : 'Handelsreiziger' : k.zee ? 'Koopvaarder' : 'Karavaan', gevaar = r.o.legers.some(q => q.vloot === k.zee && r.o.isVijand(q.huis, k.huis) && [k.hier, k.pad[0]].includes(q.prov)); return `<header class="metschild">${schild(h.kleur, h.teken, 'groot')}<div><h3>${soort}</h3><small>van ${h.naam}</small></div><button class="sluit" data-do="sluitkeus" aria-label="Sluiten">${ic('nee')}</button></header>${k.n ? rij(k.g!, 'Lading', `${getal(k.n)} ${waarnaam(k.g!).toLowerCase()}`) : ''}${k.goud >= 1 ? rij('goud', k.soort === 'levering' ? 'Belasting aan boord' : 'Goud aan boord', getal(k.goud)) : ''}${k.prijs >= 1 ? rij('waarde', 'Betaald bij aankomst', `${getal(k.prijs)} goud`) : ''}${rij('kasteel', 'Vertrok uit', P[k.van].naam)}${rij('vlag', 'Op weg naar', l ? veilig(l.naam) : P[k.naar].naam)}${rij('klok', 'Nog', duur(r.h.nog(k) / 10))}<p class="uitleg">${k.wacht > 0 ? '<em class="slecht">Staat stil: de weg is dicht.</em> ' : ''}${gevaar ? '<em class="slecht">Er is een vijand in de buurt van deze route.</em> ' : ''}${k.huis === 0 ? 'Een leger naast de weg of een vloot op de route houdt rovers weg.' : r.o.isVijand(0, k.huis) ? 'Van de vijand: een leger langs deze weg neemt de lading als buit.' : 'Komt deze reis niet aan, dan voelen beide kanten het.'}</p><div class="knoppen"><button class="kn goud" data-do="volgkonvooi:${k.id}">${ic('oog')} ${volgt ? 'Laat los' : 'Volgen'}</button><button class="kn" data-do="gaprov:${k.naar}">${ic('rijk')} ${P[k.naar].naam}</button></div>`;
+  const h = r.huizen[k.huis], P = r.prov, l = k.leger ? r.o.legers.find(q => q.id === k.leger) : null, soort = k.soort === 'proviand' ? 'Proviandwagen' : k.soort === 'levering' ? k.goud ? 'Belastingwagen' : 'Voorraadwagen' : k.soort === 'verre' ? k.terug ? 'Retourvloot' : 'Vloot naar verre kusten' : k.soort === 'reis' ? k.zee ? 'Handelsreiziger op zee' : 'Handelsreiziger' : k.zee ? 'Koopvaarder' : 'Karavaan', gevaar = r.o.legers.some(q => q.vloot === k.zee && r.o.isVijand(q.huis, k.huis) && [k.hier, k.pad[0]].includes(q.prov)); return `<header class="metschild">${schild(h.kleur, h.teken, 'groot')}<div><h3>${soort}</h3><small>van ${h.naam}</small></div><button class="sluit" data-do="sluitkeus" aria-label="Sluiten">${ic('nee')}</button></header>${k.n ? rij(k.g!, 'Lading', `${getal(k.n)} ${waarnaam(k.g!).toLowerCase()}`) : ''}${k.goud >= 1 ? rij('goud', k.soort === 'levering' ? 'Belasting aan boord' : 'Goud aan boord', getal(k.goud)) : ''}${k.prijs >= 1 ? rij('waarde', 'Betaald bij aankomst', `${getal(k.prijs)} goud`) : ''}${(k.schepen ?? 0) > 1 ? rij('schip', 'Schepen', getal(k.schepen!)) : ''}${rij('kasteel', 'Vertrok uit', k.soort === 'verre' && k.terug ? verreKust(r, k)! : P[k.van].naam)}${rij('vlag', 'Op weg naar', l ? veilig(l.naam) : k.soort === 'verre' && !k.terug ? verreKust(r, k)! : P[k.naar].naam)}${rij('klok', 'Nog', duur(r.h.nog(k) / 10))}<p class="uitleg">${k.wacht > 0 ? '<em class="slecht">Staat stil: de weg is dicht.</em> ' : ''}${gevaar ? '<em class="slecht">Er is een vijand in de buurt van deze route.</em> ' : ''}${k.huis === 0 ? 'Een leger naast de weg of een vloot op de route houdt rovers weg.' : r.o.isVijand(0, k.huis) ? 'Van de vijand: een leger langs deze weg neemt de lading als buit.' : 'Komt deze reis niet aan, dan voelen beide kanten het.'}</p><div class="knoppen"><button class="kn goud" data-do="volgkonvooi:${k.id}">${ic('oog')} ${volgt ? 'Laat los' : 'Volgen'}</button><button class="kn" data-do="gaprov:${k.naar}">${ic('rijk')} ${P[k.naar].naam}</button></div>`;
 }
 
 /** Wat een huis aan ons bindt of van ons wegdrijft. */

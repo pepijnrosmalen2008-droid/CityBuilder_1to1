@@ -9,7 +9,7 @@ Twee manieren om te beginnen:
 
 Beide kunnen in elk tijdperk beginnen: 1254 (alleen het dorp), 1360, 1450, 1540, 1660 of 1760.
 
-## Zestien systemen, één wereld
+## Eenentwintig systemen, één wereld
 Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). Geen systeem houdt een eigen kopie bij.
 
 | Systeem | Wat het doet | Waar |
@@ -23,6 +23,10 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 | Markt | Koers per goed die meebeweegt met onze handel, schaarste, oorlog en seizoen | `simulatie/markt` |
 | Het hof | Families van alle zes huizen: leeftijd, kunde, karakter, huwelijk, opvolging, aanspraken | `simulatie/dynastie`, `ui/hofpaneel` |
 | Koers | Bij elk nieuw tijdperk één blijvende keuze uit drie, met een eigen daad | `simulatie/koers` |
+| Standen | Adel, kerk, burgers en boeren: macht, gunst, voorrechten, landdag, verzet | `simulatie/standen`, `ui/standenpaneel` |
+| Verre reizen | Negen kusten, schepen met een kapitein, handelsposten, verre waren, andere huizen overzee | `simulatie/verreis`, `simulatie/reisverhalen`, `ui/reispaneel` |
+| Voorvallen | Brieven en keuzes die bij hun eeuw horen, soms met een staartje jaren later | `simulatie/voorvallen` |
+| Raadsheer | Kijkt naar het hele rijk en zegt wat eerst moet, met een knop erheen | `simulatie/raadsheer` |
 | Tijdlijn | Zes tijdperken, gebeurtenissen op hun jaar, generaties laten verstrijken, de balans van 1830 | `core/tijdperken`, `simulatie/tijdlijn`, `ui/tijdpaneel` |
 | Omgeving | Vier seizoenen, sneeuw, oogst, bosgroei, brand, ziekte | `simulatie/wereld`, `render` |
 | Rijk | Provincies, verdragen, huwelijken, techniek, tijdperken, hofkeuzes, doelen | `simulatie/rijk`, `simulatie/gebeurtenissen` |
@@ -340,6 +344,34 @@ Bij elk nieuw tijdperk kies je één van drie wegen. Dat kan maar één keer en 
 
 De andere vorsten kiezen ook, naar hun karakter. De hoofdstad begint als rijk van de gilden.
 
+## De standen en de landdag
+Vier standen kijken mee over je schouder (`simulatie/standen.ts`). Ze worden wakker als je stad 1.500 inwoners heeft; een hoofdstad begint ermee.
+- **Macht.** De kroon, de adel, de kerk, de burgers en de boeren verdelen honderd punten. Provincies en soldaten maken de adel groter, kerken en een kathedraal de kerk, havens, markten, verdragen en de tijd zelf de burgers, boerderijen de boeren. Burcht, aanzien en raadhuis zijn voor de kroon. Boven 26 punten levert het gezag van de kroon extra belasting op, eronder kost het.
+- **Gunst** loopt van 0 tot 100 en kruipt elke maand naar waar de redenen samen op uitkomen. Het venster toont elke reden met zijn getal. Een stand die machtig wordt en geen voorrecht heeft, neemt daar geen genoegen mee. Aan een keuze van een eeuw geleden is iedereen gewend: die telt nog voor zes tiende.
+- **Wat gunst doet.** Boven 58 helpen ze, onder 42 werken ze tegen, zwaarder naarmate ze machtiger zijn: adel leger en opleiden, kerk rust en tevredenheid, burgers handel en ambacht, boeren oogst en bouwen. Blijft een stand maandenlang woedend, dan komt er verzet: toegeven, betalen of hard optreden.
+- **Voorrechten.** Drie per stand, hooguit twee tegelijk. Elk geeft iets, kost iets, en vaak baalt een andere stand. Terugnemen kan alleen als de kroon sterker is, en het wordt onthouden.
+- **Vragen.** Een tevreden stand kan iets voor je doen: leenmannen, een bijdrage, een lening met rente, herendiensten.
+- **De landdag** komt elke vier jaar bijeen. Elke stand wil iets dat past bij hoe het rijk ervoor staat. Je belooft er één, of niemand iets. Woord houden en woord breken tellen jaren door.
+
+## Verre reizen en posten
+Aan de rand van de kaart liggen negen kusten, van de Barnsteenkust (1254) tot het Zuidland (1760). Eerst is er een gerucht, dan een vraagteken op de zeekaart, en pas als er iemand geweest is een naam (`simulatie/verreis.ts`).
+- **Uitvaren.** Kies een tot vier schepen, een lading (ruilwaar, geschenken of kanonnen) en een kapitein met een kunde en een karakter. Het kost goud, hout en de lading zelf. Een reis duurt ongeveer tien maanden naar een buurkust en ruim twee jaar naar het Zuidland.
+- **Echt in de wereld.** De schepen varen vanaf de kade over zee tot ze de kaart af zijn, en komen daar ook weer terug. Een vijand op die route kan ze nemen. Een blokkade houdt ze buiten.
+- **Onderweg** schrijft de kapitein: storm, ziekte, kapers, muiterij, een onbekend eiland. Bij elke keuze staat wat het kost en hoe groot de kans is. Antwoord je niet, dan wacht het schip.
+- **Handelsposten.** Wie een band opbouwt mag een post stichten: drie maten, een fort, en drie manieren van omgaan met de mensen die er al woonden. Knijpen levert meer op en eindigt in opstand. Andere huizen stichten ook posten, en twee posten op één kust kopen elkaars waren duurder.
+- **Verre waren.** Specerijen, suiker, thee en katoen verkopen op de markt, en rijke huizen kopen ze voor aan tafel: dat brengt goud en tevredenheid. Katoen gaat naar de spinnerijen.
+- **Maat.** Reizen en posten samen brengen een havenrijk 13 tot 25% van zijn inkomen. Het is een tweede been, geen goudmijn.
+
+## Voorvallen en de raadsheer
+- Naast de vaste hofbrieven zijn er 28 voorvallen die bij hun eeuw horen: een goudmaker, een bank die wil openen, de tulpenjaren, een luchtballon, wevers die machines breken. Ze komen twee tot zes keer per jaar, niet twee keer hetzelfde binnen dertig brieven. Sommige krijgen jaren later een vervolg.
+- **De raadsheer** leest dezelfde cijfers als de panelen en zet ze op volgorde: eerst wat haast heeft (honger, schuld, een vorst die troepen verzamelt, een woedende stand), dan wat binnenkort knelt, dan kansen. Elk advies heeft een knop die je er meteen heen brengt. Elke eeuw heeft een eigen raadsheer. In beeld staat alleen het dringendste.
+
+## Tempo
+- **Ontdekkingen zijn goedkoper als je ze kent.** Elk huis dat al een tijdperk verder is, haalt een deel van de prijs af, en een handelspartner of bondgenoot twee keer zoveel, samen hooguit de helft (`Rijk.prijsVan`). Achterlopen haal je zo in, vooroplopen blijft duur.
+- **Kennis** komt van wie kan lezen, van scholen, kloosters en andere huizen met boeken, en van ontdekkingsreizen. Elke volgende school van hetzelfde soort voegt minder toe. Het tijdvenster toont waar het vandaan komt.
+- **Het hof** heeft drie standen: sober, gewoon en groots. Groots kost een vijfde meer van het vaste inkomen en geeft elke maand aanzien en een tevreden adel; sober spaart hetzelfde bedrag en stoort ze.
+- **Koop wat mist.** Wie bijna genoeg heeft voor een gebouw, een reis of een nieuw tijdperk, ziet een knop met wat de kooplui voor de rest vragen en koopt het in één keer (`Markt.koopTekort`).
+
 ## Markt
 - Elk goed heeft een koers rond 100%. Verkopen drukt hem, kopen duwt hem op, en daarna kruipt hij terug naar wat het goed in het land waard is: schaarste, oorlog en het seizoen (`simulatie/markt.ts`). Veel van één ding maken loont dus steeds minder.
 - Hoe groter de stad en hoe meer havens, hoe meer de markt kan hebben voor de prijs zakt.
@@ -347,10 +379,10 @@ De andere vorsten kiezen ook, naar hun karakter. De hoofdstad begint als rijk va
 - Steen, hout en ijzer voor de volgende burcht verkopen de kooplui niet vanzelf (`Wereld.bewaard`).
 
 ## Schatkist
-- **Het hof leeft naar zijn inkomen.** Wat een stad zelf nodig heeft groeit mee: 700 goud per maand plus 130 per duizend inwoners (`Wereld.hofvrij`). Van de vaste inkomsten daarboven (gemiddeld over het laatste halfjaar) gaat 70% naar de hofhouding (`HOFDEEL`). Een dorp merkt er niets van; een rijke havenstad wel, zodat goud waarde houdt.
+- **Het hof leeft naar zijn inkomen.** Wat een stad zelf nodig heeft groeit mee: 700 goud per maand plus 130 per duizend inwoners (`Wereld.hofvrij`). Van de vaste inkomsten daarboven (gemiddeld over het laatste halfjaar) gaat een deel naar de hofhouding (`Wereld.hofdeel`): 30% bij een lege kist, tot 90% bij een volle. Wie spaart voor een kerk of een burcht merkt er weinig van, wie op zijn goud blijft zitten wel.
 - **Een speler die meespeelt.** `scripts/test/speler.ts` legt straten, bouwt, onderzoekt, trouwt en antwoordt op brieven met alleen wat een speler ook kan. `scripts/test/hof.ts spel` speelt zo zes jaar op drie landschappen en bewaakt de groei en de schatkist.
 - **Soldij per soort.** Een speerdrager kost een half goud per maand, een ridder bijna vijf, een kraak ruim honderdzestig (`soldij` in `core/eenheden.ts`). Een groot leger is dus een keuze.
-- **Maat.** Wie met de hoofdstad begint en niets doet, heeft na twee jaar 14.000 tot 20.000 goud. `scripts/test/schatkist.ts` bewaakt dat, samen met een gezonde start en een dorp dat zich redt.
+- **Maat.** Wie met de hoofdstad begint en niets doet, heeft na twee jaar 16.000 tot 20.000 goud. `scripts/test/schatkist.ts` bewaakt dat, samen met een gezonde start en een dorp dat zich redt.
 
 ## Beeld
 - Gescande foto's van echte materialen in gecomprimeerde textuurreeksen (KTX2), in twee maten. Alle lagen van één reeks hebben dezelfde kanalen; een iPhone geeft texturen met en zonder doorzichtigheid een ander formaat en kan een gemengde reeks niet laden. `scripts/check-textuur.mjs` keurt dat bij elke test.

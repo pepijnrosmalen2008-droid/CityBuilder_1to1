@@ -49,8 +49,8 @@ export const TIJDLIJN: Mijlpaal[] = [
     { tekst: 'Alleen met een zegel van de kroon', gevolg: '15 jaar onderzoek +8%, belasting +3%', doe: (_, r) => F('pers', 'Drukken met zegel', 'boek', 15, { kennis: .08, belasting: .03 })(r) },
     { tekst: 'Verbied het ding', gevolg: 'Vrome vorsten +12, 10 jaar onderzoek −12%', doe: (_, r) => { band(r, 12, h => h.aard === 'vroom'); F('pers', 'Verbod op drukken', 'boek', 10, { kennis: -.12 }, false)(r); } }]),
   M(1492, 'nieuwewereld', 'e-karveel', 'Land achter de horizon', 'Een schipper zweert dat hij aan de overkant van de oceaan is geweest. Hij heeft een vogel bij zich die terugpraat, en hij wil drie schepen.', 'Schepen vonden land aan de overkant van de oceaan.', [
-    { tekst: 'Betaal zijn drie schepen', gevolg: '−1100 goud, 20 jaar handel +20%', kan: goud(1100), doe: (w, r) => { w.betaal('Verre handel', 1100); w.aanzien += 12; F('nieuwewereld', 'Handel op de nieuwe wereld', 'e-karveel', 20, { handel: .2 })(r); } },
-    { tekst: 'Koop alleen zijn kaarten', gevolg: '−300 goud, +220 kennis', kan: goud(300), doe: w => { w.betaal('Verre handel', 300); w.kennis += 220; } },
+    { tekst: 'Betaal zijn drie schepen', gevolg: '−1100 goud, 20 jaar handel +20%, een nieuwe kust op de kaart', kan: goud(1100), doe: (w, r) => { w.betaal('Verre handel', 1100); w.aanzien += 12; F('nieuwewereld', 'Handel op de nieuwe wereld', 'e-karveel', 20, { handel: .2 })(r); r.vr.weet.suiker = 2; r.vr.band.suiker ??= 52; r.vr.versie++; } },
+    { tekst: 'Koop alleen zijn kaarten', gevolg: '−300 goud, +160 kennis, een gerucht over een nieuwe kust', kan: goud(300), doe: (w, r) => { w.betaal('Verre handel', 300); w.kennis += 160; r.vr.hoor('suiker'); } },
     { tekst: 'Houd de vogel, stuur de man weg', gevolg: '+2 aanzien', doe: w => { w.aanzien += 2; } }]),
   M(1517, 'stellingen', 'kerk', 'Een brief op de kerkdeur', 'Een monnik heeft vijfennegentig bezwaren op de deur gespijkerd. De spijkers waren goedkoop, de gevolgen niet. Binnen een maand is elke zin overal gelezen.', 'De kerk viel uiteen, en de vorsten kozen partij.', [
     { tekst: 'Houd vast aan het oude geloof', gevolg: 'Vrome vorsten +18, provincies onrust +8, 10 jaar onderzoek −6%', doe: (_, r) => { band(r, 18, h => h.aard === 'vroom'); for (const p of r.landen(0)) p.onrust = Math.min(90, p.onrust + 8); F('stellingen', 'Het oude geloof', 'kerk', 10, { kennis: -.06 }, false)(r); } },
@@ -74,7 +74,7 @@ export const TIJDLIJN: Mijlpaal[] = [
     { tekst: 'Wij hebben betere bakkers', gevolg: 'Bewoners bezorgd', doe: w => humeur(w, -4) }]),
   M(1687, 'appel', 'kennis', 'De man met de appel', 'Een geleerde zegt te weten waarom de maan niet valt. Het staat in een boek dat niemand begrijpt en dat iedereen wil hebben.', 'Een geleerde legde uit waarom de maan niet valt.', [
     { tekst: 'Sticht een academie', gevolg: '−1500 goud, 20 jaar onderzoek +22%', kan: goud(1500), doe: (w, r) => { w.betaal('Geleerden', 1500); w.aanzien += 10; F('appel', 'De koninklijke academie', 'kennis', 20, { kennis: .22 })(r); } },
-    { tekst: 'Nodig hem uit aan tafel', gevolg: '−200 goud, +900 kennis', kan: goud(200), doe: w => { w.betaal('Hofhouding', 200); w.kennis += 900; } },
+    { tekst: 'Nodig hem uit aan tafel', gevolg: '−200 goud, +450 kennis', kan: goud(200), doe: w => { w.betaal('Hofhouding', 200); w.kennis += 450; } },
     { tekst: 'De maan is nooit een probleem geweest', gevolg: 'Geen gevolg', doe: () => {} }]),
   M(1709, 'koudste', 'winter', 'De koudste winter', 'Vogels vallen bevroren uit de lucht en de wijn barst uit de vaten. De molens staan stil in het ijs.', 'De koudste winter die iemand zich kon heugen.', [
     { tekst: 'Deel brood uit bij de kerken', gevolg: '−300 brood, bewoners blij', kan: goud(0, { brood: 300 }), doe: w => { w.stop('brood', -300); humeur(w, 9); } },
@@ -90,7 +90,7 @@ export const TIJDLIJN: Mijlpaal[] = [
     { tekst: 'Laat voor ze bidden', gevolg: 'Vrome vorsten +6', doe: (_, r) => band(r, 6, h => h.aard === 'vroom') }]),
   M(1776, 'machine', 'techniek', 'Het ding in de mijn', 'Het sist, het stampt en het pompt in een uur leeg waar veertig man een week over doen. De veertig man zijn ook komen kijken.', 'Een stoommachine pompte de mijnen leeg.', [
     { tekst: 'Zet er een in elke mijn', gevolg: '−2600 goud, −120 ijzer, 20 jaar winning +25%, tevredenheid −2%', kan: goud(2600, { ijzer: 120 }), doe: (w, r) => { w.betaal('Machines', 2600, { ijzer: 120 }); F('machine', 'Stoom in de mijnen', 'techniek', 20, { winning: .25, tevreden: -.02 })(r); } },
-    { tekst: 'Laat geleerden hem uit elkaar halen', gevolg: '−600 goud, +2500 kennis', kan: goud(600), doe: w => { w.betaal('Geleerden', 600); w.kennis += 2500; } },
+    { tekst: 'Laat geleerden hem uit elkaar halen', gevolg: '−600 goud, +800 kennis', kan: goud(600), doe: w => { w.betaal('Geleerden', 600); w.kennis += 800; } },
     { tekst: 'Beloof de mannen dat hij weggaat', gevolg: 'Bewoners blij, 8 jaar winning −8%', doe: (w, r) => { humeur(w, 8); F('machine', 'Zonder machines', 'techniek', 8, { winning: -.08 }, false)(r); } }]),
   M(1789, 'plein', 'onrust', 'Het volk op het plein', 'Het begon met brood. Nu gaat het over rechten, en over wie die eigenlijk uitdeelt. Er staan er duizenden, en de garde vraagt wat ze moet doen.', 'Het volk eiste rechten, en overal wankelden tronen.', [
     { tekst: 'Teken een grondwet', gevolg: '20 jaar tevredenheid +7%, belasting −8%, provincies veel rustiger', doe: (w, r) => { humeur(w, 10); for (const p of r.landen(0)) p.onrust = Math.max(0, p.onrust - 25); F('plein', 'De grondwet', 'brief', 20, { tevreden: .07, belasting: -.08 })(r); } },

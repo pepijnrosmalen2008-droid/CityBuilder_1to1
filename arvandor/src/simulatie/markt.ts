@@ -1,4 +1,4 @@
-import { GOEDEREN, GOED_LIJST, Goed } from '../core/goederen';
+import { Bundel, GOEDEREN, GOED_LIJST, Goed, isVerre } from '../core/goederen';
 import { clamp, lerp } from '../core/math';
 import type { Wereld } from './wereld';
 
@@ -25,7 +25,7 @@ export class Markt {
   /** Hoeveel de markt kan hebben voor de prijs zakt. */
   diepte(havens = this.havens()) { return (90 + 150 * Math.sqrt(havens) + this.w.haarden * .01) * this.w.mult.handel; }
   /** Wat de kooplui per stuk rekenen: hun marge zit erin, en die is kleiner als er schepen komen. */
-  prijs(g: Goed, koop = false, havens = this.havens()) { return GOEDEREN[g].prijs * this.koers[g] * (koop ? havens ? 1.3 : 1.7 : havens ? .72 : .5); }
+  prijs(g: Goed, koop = false, havens = this.havens()) { return GOEDEREN[g].prijs * this.koers[g] * (koop ? (havens ? 1.3 : 1.7) * (isVerre(g) ? 1.6 : 1) : havens ? .72 : .5); }
   /** Opbrengst of kosten van een partij: de prijs schuift tijdens het onderhandelen al mee. */
   waarde(g: Goed, n: number, koop = false) { const h = this.havens(), D = this.diepte(h), p = this.prijs(g, koop, h), f = n / D; return n < .01 ? 0 : p * D * (koop ? Math.exp(f) - 1 : 1 - Math.exp(-f)); }
   /** Hoeveel er in één keer over de toonbank gaat: genoeg om te merken, te weinig om de prijs te breken. */
@@ -34,6 +34,11 @@ export class Markt {
 
   verkoop(g: Goed, n: number): string | null { const w = this.w; if (!this.open) return 'Bouw eerst een marktplein of een haven'; n = Math.min(n, w.voorraad[g]); if (n < 1) return `Geen ${GOEDEREN[g].naam.toLowerCase()} om te verkopen`; const v = this.waarde(g, n); w.stop(g, -n); w.ontvang('Handel', v); this.schuif(g, -n); return null; }
   koop(g: Goed, n: number): string | null { const w = this.w; if (!this.open) return 'Bouw eerst een marktplein of een haven'; n = Math.min(n, w.stat.opslag - w.voorraad[g]); if (n < 1) return 'De schuren zijn vol'; const v = this.waarde(g, n, true); if (w.goud < v) return `Nog ${Math.ceil(v - w.goud)} goud nodig`; w.betaal('Inkoop', v); w.stop(g, n); this.schuif(g, n); return null; }
+
+  /** Wat er aan bouwstof mist voor iets, en wat de kooplui ervoor vragen. Null als er niets mist of als het niet te koop is. */
+  tekort(mat: Bundel): { mis: [Goed, number][]; goud: number } | null { const w = this.w, mis = (Object.entries(mat) as [Goed, number][]).map(([g, n]) => [g, Math.ceil(n - w.voorraad[g])] as [Goed, number]).filter(q => q[1] > 0); if (!mis.length || !this.open) return null; return { mis, goud: Math.ceil(mis.reduce((s, [g, n]) => s + this.waarde(g, n, true), 0)) }; }
+  /** Alles kopen wat er mist. De voorraad mag hier even boven de schuren uitkomen: het gaat meteen naar de bouwplaats. */
+  koopTekort(mat: Bundel, /** Wat er daarna nog over moet zijn. */ rest = 0): string | null { const w = this.w, t = this.tekort(mat); if (!t) return this.open ? null : 'Bouw eerst een marktplein of een haven'; if (w.goud < t.goud + rest) return `Nog ${Math.ceil(t.goud + rest - w.goud)} goud nodig`; w.betaal('Inkoop', t.goud); for (const [g, n] of t.mis) { w.voorraad[g] += n; this.schuif(g, n); } return null; }
 
   /** Tien keer per maand: overschot verkopen, tekort aanvullen, en de koersen laten herstellen. */
   stap(f: number) {
