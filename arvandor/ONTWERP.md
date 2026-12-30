@@ -79,6 +79,8 @@ Net als in Age of Empires zie je aan de huizen in welke tijd je leeft. Er zijn v
 - **Geen huis zonder gezicht.** Elke gevel krijgt een eigen kleur steen, een top, een deuromlijsting en iets wat uitsteekt: een erker, balkon, luifel of uithangbord (`bak/sier.ts`). Vlakke beige blokken komen niet meer voor.
 - **Zelfde maat.** Elk gebouw heeft per stijl een eigen model op dezelfde kavel, dus er schuift niets in de straat. Molens, mijnen en wat pas later is uitgevonden houden hun gezicht.
 
+**Schaduw houdt kleur.** Straat en overkant kaatsen zonlicht terug op gevels in de schaduw, en de filmcurve heeft een zachte voet: rode baksteen blijft overdag rood in plaats van blauwzwart. 's Nachts blijft de koele zweem. Het lichte model van een huis heeft rondom ramen, ook op de begane grond achter, en in het verste model blijven de geschilderde kozijnen wit.
+
 **Kerken, burcht en stadsmuur** (`bak/pracht.ts`) gaan mee, elk in één keer en in deze volgorde: raadhuis, kazerne, universiteit, haven, kapel, wachttoren, kerk, burcht, kathedraal.
 
 | | Renaissance | Classicistisch | Vroege industrie |

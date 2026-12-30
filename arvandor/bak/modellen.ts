@@ -62,7 +62,7 @@ export function huis(B: Bouwer, o: Huis) {
       if (i === deur) { const w = stn ? 1.25 : 1.1; gat([x, y, dd / 2], 0, w + .3, y - .2, y + 2.24); B.detail(() => B.in([x, y, dd / 2], 0, () => deurfijn(B, w, 2.05, o.lamp ?? 0))); B.raam([x, y + .02, dd / 2], 0, w, 2.05, stn ? 'beslagdeur' : 'plankdeur', { diep: .04 }); if (B.niv === 0) { B.blok(x, -.1, dd / 2 + .35, 1.5, .22, .7, 'breuk', { zonder: 'oa' }); B.blok(x, y + 2.05, dd / 2 + .06, w + .3, .16, .16, 'balk', { zonder: 'a' }); for (const e of [1, -1]) B.blok(x + e * (w / 2 + .07), y - .1, dd / 2 + .06, .14, 2.15, .15, stn ? 'blok' : 'balk', { zonder: 'oab' }); } }
       else if (v === 0 && o.winkel && i < o.winkel + 1) { gat([x, y, dd / 2], 0, bb / nr * .86, y + .6, y + 2.5); B.raam([x, y + .75, dd / 2], 0, bb / nr * .82, 1.35, 'winkel', { diep: .05 }); B.vier([x - bb / nr * .43, y + .72, dd / 2 + .55], [x + bb / nr * .43, y + .72, dd / 2 + .55], [x + bb / nr * .43, y + .8, dd / 2 + .02], [x - bb / nr * .43, y + .8, dd / 2 + .02], 'plank'); luifel(B, x, y + 2.35, dd / 2 + .03, bb / nr * .96, 1.15, Math.floor(B.rnd() * 4)); }
       else zetRaam([x, ry, dd / 2], 0);
-      if (B.niv === 0 || v > 0) zetRaam([-x, ry, -dd / 2], Math.PI, 'luikenDicht');
+      if (B.niv < 2 || v > 0) zetRaam([-x, ry, -dd / 2], Math.PI, 'luikenDicht');
     }
     const nz = Math.max(0, Math.floor(dd / 3.6)); for (let i = 0; i < nz; i++) { const z = -dd / 2 + (i + .5) * dd / nz; if (v > 0 || i % 2) { zetRaam([bb / 2, ry, -z], Math.PI / 2); zetRaam([-bb / 2, ry, z], -Math.PI / 2, v ? soort : 'luikenDicht'); } }
     if (B.fijn) for (const [i, [a, c]] of rechthoek(bb, dd, y).entries()) B.detail(() => opWand(B, a, c, () => {

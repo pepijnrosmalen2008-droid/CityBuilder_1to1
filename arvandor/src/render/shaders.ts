@@ -74,7 +74,8 @@ vec3 nevel(vec3 k, vec3 w) {
 #endif
   float f = 1. - exp(-max(0., dik)); float g = pow(max(dot(v, uZon), 0.), 7.); vec3 nk = mix(uNevel, uGloed, clamp(g * uMist.z, 0., 1.)); return mix(k, nk, clamp(f, 0., .985));
 }
-vec3 aces(vec3 x) { x *= .72; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+/** Filmcurve met een zachte voet: donker hout en metselwerk in de schaduw houden tekening. */
+vec3 aces(vec3 x) { x *= .72; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14) + x * .42 * exp(-x * 6.), 0., 1.); }
 vec3 naarSrgb(vec3 c) { return mix(12.92 * c, 1.055 * pow(max(c, vec3(0.)), vec3(.41667)) - .055, step(.0031308, c)); }
 #ifdef ULTRA
 /** Filmkorrel zoals een camera hem ziet (AgX): felle kleuren bleken uit in plaats van dicht te slaan, schaduwen houden tekening. */
@@ -90,7 +91,7 @@ vec4 uitvoer(vec3 k) {
 #elif defined(ULTRA)
   return vec4(agx(k * uMist.w * vec3(1.36, 1.42, 1.53) * mix(mix(1., .84, smoothstep(.5, .85, uZon.y)), .76, uTijd.z)), 1.);
 #else
-  k = aces(k * uMist.w); float l = dot(k, vec3(.2126, .7152, .0722)); k = mix(vec3(l), k, 1.09); k += (vec3(.012, .004, -.012) * smoothstep(.35, .9, l) + vec3(-.006, .0, .012) * (1. - smoothstep(0., .3, l))); return vec4(naarSrgb(clamp(k, 0., 1.)), 1.);
+  k = aces(k * uMist.w); float l = dot(k, vec3(.2126, .7152, .0722)); k = mix(vec3(l), k, 1.09); k += (vec3(.012, .004, -.012) * smoothstep(.35, .9, l) + vec3(-.006, .0, .012) * (1. - smoothstep(0., .3, l)) * mix(min(1., l * 7.), 1., uTijd.z)); return vec4(naarSrgb(clamp(k, 0., 1.)), 1.);
 #endif
 }
 `;
@@ -127,7 +128,7 @@ vec3 belicht(vec3 alb, vec3 n, vec3 ng, float ao, float sch, float ruw, vec3 w) 
 #else
 vec3 belicht(vec3 alb, vec3 n, vec3 ng, float ao, float sch, float ruw, vec3 w) {
   float nl = max(dot(n, uZon), 0.); vec3 v = normalize(uOog - w), h = normalize(v + uZon); float nh = max(dot(n, h), 0.); float e = mix(90., 6., ruw); float sp = pow(nh, e) * (e + 2.) * .04 * (1. - ruw) * .6; vec3 dir = uZonKl * nl * sch;
-  vec3 terug = uZonKl * uGrond * .16 * max(-n.y * .5 + .5, 0.); float a2 = ao * ao; vec3 amb = hemel(n) * mix(vec3(a2), vec3(ao), alb * .6 + .4) + terug * ao + stadslicht(w) * ao; return alb * (dir * mix(1., ao, .35) + amb) + dir * sp;
+  /* straat en overkant kaatsen zon terug: zo houdt metselwerk in de schaduw zijn kleur */ vec3 terug = uZonKl * uGrond * .42 * max(uZon.y * .6 + .4, 0.) * max(-n.y * .5 + .5, 0.); float a2 = ao * ao; vec3 amb = hemel(n) * mix(vec3(a2), vec3(ao), alb * .6 + .4) + terug * ao + stadslicht(w) * ao; return alb * (dir * mix(1., ao, .35) + amb) + dir * sp;
 }
 #endif
 `;
