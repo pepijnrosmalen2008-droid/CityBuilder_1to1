@@ -100,6 +100,7 @@ export interface Beurs { kas: number; achter: number; /** Maanden die ze zonder 
 export interface Gebouw {
   id: number; type: GebouwType; x: number; z: number; y: number; rot: number; model: string; schuur: string | null;
   stand: number; staat: Staat; voortgang: number; kavel: number; knoop: number; /** Ligt aan een rijksweg of een straat van een stadje. */ langs?: boolean; jaar: number; /** Bouwstijl waarin het is neergezet; de stad kan het later nog vernieuwen (core/stijl.ts). */ stijl?: number;
+  /** Beschermd: het blijft in deze stijl (simulatie/erfgoed.ts). */ vast?: number; /** De speler wees het zelf aan; een besluit voor de hele stad verandert er niets aan. */ hand?: boolean; /** Wat er aan de gevel gaat gebeuren. */ klus?: { naar: number | null; klaar: number; goud: number };
   bewoners: number; werkers: number; /** 0-1: hoe goed draait het (werkers, aanvoer, ligging). */ rendement: number;
   waarde: number; tevreden: number; conditie: number; vuur: number; /** Wat een belegeraar er al van gesloopt heeft, 0 tot 1. */ schade?: number; dek: number; /** Bitmasker van dekkingen. */
   plek: number; aanvoer: number; akkers: { x: number; z: number; rot: number; b: number; d: number; gewas: number }[] | null; leegMnd: number;

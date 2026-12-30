@@ -206,7 +206,8 @@ vec3 relief(vec2 u, float l, vec3 n, float d) {
 uniform vec3 uTop;
 #endif
 vec3 palet(float s) { return s < .2 ? vec3(1.04, .99, .9) : s < .4 ? vec3(1.02, .94, .8) : s < .55 ? vec3(.95, .97, .97) : s < .7 ? vec3(1.06, .96, .82) : s < .85 ? vec3(.98, .92, .84) : vec3(1.03, 1.01, .97); }
-/** Kleuren van stucwerk: roomwit, lichtgrijs, oker, oudroze en grijsgroen. */ vec3 gestuukt(float s) { return s < .34 ? vec3(.95, .97, 1.05) : s < .56 ? vec3(.86, .92, 1.08) : s < .74 ? vec3(1., .91, .76) : s < .88 ? vec3(1., .83, .8) : vec3(.78, .86, .82); }
+/** Kleuren van stucwerk: gebroken wit, lichtgrijs, salie en duifblauw. Nooit beige. */ vec3 gestuukt(float s) { return s < .4 ? vec3(.72, .71, .67) : s < .62 ? vec3(.58, .6, .61) : s < .82 ? vec3(.5, .555, .47) : vec3(.45, .52, .58); }
+/** Elke straat heeft panden van andere steen: rood, oranje, paarsbruin, bruin, zalm, zwart geteerd en ossenbloed. */ vec3 steenkleur(float s) { return s < .24 ? vec3(1.02, .96, .94) : s < .42 ? vec3(1.3, 1.02, .78) : s < .58 ? vec3(.62, .5, .54) : s < .72 ? vec3(.82, .82, .76) : s < .86 ? vec3(1.12, .84, .76) : s < .92 ? vec3(.6, .64, .66) : vec3(.92, .6, .52); }
 #if MENS == 1
 flat in vec4 vK;
 #endif
@@ -259,7 +260,9 @@ void main() {
   float s = fract(vI.y), vlek = texture(uRuis, vL.xz / 9. + vL.y / 7.).g; alb *= mix(.84, 1.12, vlek);
 #else
   if (vloer) { ao = .9; alb *= vI.w < 0. ? .62 : 1.15; } float s = vI.y, vlek = texture(uRuis, vW.xz / 37. + vW.y / 23.).g; alb *= mix(vec3(1.), palet(fract(s * 5.3)) * (.84 + .3 * fract(s * 17.7)), eigen) * mix(.84, 1.12, vlek);
-  if (vE.w > .15 && vE.w < .35) { alb = mix(alb, pow(textureLod(uKl, vec3(.5, .5, lg), 8.).rgb, vec3(2.)) * gestuukt(fract(s * 7.1)) * (.86 + .22 * fract(s * 17.7)), .72); nn = normalize(mix(nn, ng, .7)); } // glad gestuukte gevel van latere eeuwen
+  if (vE.w > .15 && vE.w < .35) { vec3 gem = pow(textureLod(uKl, vec3(.5, .5, lg), 8.).rgb, vec3(2.)); alb = gestuukt(fract(s * 7.1)) * mix(1., dot(alb, vec3(.33)) / max(dot(gem, vec3(.33)), .01), .45) * (.94 + .12 * fract(s * 17.7)); nn = normalize(mix(nn, ng, .7)); } // glad gestuukte gevel van latere eeuwen
+  else if (vE.w > .07 && vE.w < .13) alb *= .42; // lijnolieverf
+  else if (vE.w > .36 && vE.w < .48) alb *= steenkleur(fract(s * 11.3)); // elk pand zijn eigen steen
   // Opspattend vuil onderaan, mos en strepen naar beneden.
   float muur = 1. - abs(ng.y); alb *= mix(vec3(1.), vec3(.66, .61, .53), muur * (1. - smoothstep(.0, 1.5, vL.y)) * .75); float regen = texture(uRuis, vec2(dot(vW.xz, vec2(.71, .7)) / 5., vW.y / 60.)).a; alb *= mix(1., .8, muur * smoothstep(.5, .85, regen)); if (ng.y > .3) alb = mix(alb, alb * vec3(.72, .86, .5), smoothstep(.6, .85, vlek) * .55);
 #ifdef ULTRA

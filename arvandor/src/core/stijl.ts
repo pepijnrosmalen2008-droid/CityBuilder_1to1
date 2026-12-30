@@ -8,7 +8,7 @@ import { hash01 } from './rng';
 // ════════════════════════════════════════════════════════════════════════════════════
 
 export const STIJLEN = ['Middeleeuws', 'Renaissance', 'Classicistisch', 'Vroege industrie'];
-export const STIJLTEKST = ['Hout, leem en riet of leien', 'Baksteen met trapgevels en kruisramen', 'Strakke lijstgevels met schuiframen en een stoep', 'Hoge baksteen huizen met rijen gelijke ramen'];
+export const STIJLTEKST = ['Hout, leem en riet of leien', 'Baksteen met trapgevels en kruisramen', 'Halsgevels en klokgevels met stenen krullen, schuiframen en luiken', 'Baksteen in elke kleur, met mansardedaken, erkers en balkons'];
 /** Waar de stad per tijdperk naartoe groeit: 1,3 is voor een derde van stijl 1 naar 2. */
 export const STIJLDOEL = [0, .18, 1, 1.3, 2, 3];
 /** Zoveel stijl komt er per maand bij: een hele stad is in ruim twee jaar verbouwd. */
@@ -31,7 +31,7 @@ const rang = (g: Gebouw) => g.type === 'huis' ? (3 - Math.min(3, g.stand) + hash
 const oudPand = (g: Gebouw) => (g.model === 'h2c' || g.model === 'h3a') && hash01(g.id, 37) < .1;
 /** De stijl van dit gebouw bij een stad die op `stand` staat (0 tot 3). */
 export function stijlVan(g: Gebouw, stand: number): number {
-  if (!wisselt(g)) return 0; const vast = Math.min(g.stijl ?? 0, 3); if (stand <= vast || (!vast && oudPand(g))) return vast; const v = Math.floor(stand); return Math.min(3, Math.max(vast, v + (rang(g) < stand - v ? 1 : 0)));
+  if (!wisselt(g)) return 0; if (typeof g.vast === 'number') return g.vast; const vast = Math.min(g.stijl ?? 0, 3); if (stand <= vast || (!vast && oudPand(g))) return vast; const v = Math.floor(stand); return Math.min(3, Math.max(vast, v + (rang(g) < stand - v ? 1 : 0)));
 }
 /** De stijl van een stuk stadsmuur. `t` is de plek in de ring (0 tot 1): de vestingbouwers werken de stad rond. */
 export const muurStijl = (stand: number, t: number) => { const v = Math.floor(stand); return Math.min(3, v + (.32 + .6 * t < stand - v ? 1 : 0)); };

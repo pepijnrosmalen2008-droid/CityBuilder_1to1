@@ -11,6 +11,7 @@ export class Plaatjes {
   constructor(private B: Beeld) { this.sc.matrixWorldAutoUpdate = false; this.cv.width = 240; this.cv.height = 156; }
   /** Verwijzing naar het plaatje; leeg zolang het nog in de rij staat. */
   van(model: string) { const p = this.klaar.get(model); if (p === undefined && !this.rij.includes(model) && this.B.bieb.nr.has(model)) this.rij.push(model); return p ?? ''; }
+  /** Hetzelfde gebouw in een andere stijl; leeg zolang dat pakket nog binnenkomt. */ stijlfoto(model: string, s: number) { const n = modelIn(model, s); if (!this.B.bieb.nr.has(n)) { this.B.bieb.vraag?.(s); return ''; } return this.van(n); }
   /** Een gebouw zoals het er nu bij staat. */ gebouw(g: Gebouw, stijl: number) { return this.van(modelNaam(this.B.bieb, g, stijl)); }
   /** Bouwstijl waarin nu gebouwd wordt, voor de plaatjes in de bouwbalk. */ stijl = 0;
   type(t: GebouwType, stand = 0) { const m = t === 'huis' ? STANDEN[stand].modellen[0] : info(t).modellen[Math.min(stand, info(t).modellen.length - 1)], n = modelIn(m, this.stijl); return this.van(this.B.bieb.nr.has(n) ? n : m); }

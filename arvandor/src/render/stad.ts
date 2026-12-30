@@ -7,7 +7,7 @@ import { WEGEN } from '../core/wegen';
 import { inKlap, stadsbruggen } from '../simulatie/bruggen';
 import { muurModules } from '../simulatie/muurwerk';
 import type { Wereld } from '../simulatie/wereld';
-import { RINGVAK, STIJLSTAP, inSteigers, modelIn, muurStijl, ringStijl, stijlVan } from '../core/stijl';
+import { RINGVAK, inSteigers, modelIn, stijlVan } from '../core/stijl';
 import { Bieb, Verzameling } from './bieb';
 import { Kern } from './kern';
 import type { Terrein } from './terrein';
@@ -34,10 +34,10 @@ export class Stad {
     const w = this.w; let anders = false; const stuk = this.bv !== w.breukV; if (this.wv !== w.versie || this.biebV !== this.bieb.versie || this.bouwers.length || stuk) { this.wv = w.versie; this.biebV = this.bieb.versie; this.bouwers = []; for (const g of w.gebouwen.values()) { if (g.staat === 'bouw') this.bouwers.push(g); const s = `${modelNaam(this.bieb, g, w.stijl)}|${this.verbouwt(g) ? 'v' : ''}|${g.schuur}|${g.staat}|${g.staat === 'bouw' ? Math.floor(g.voortgang * 24) : 0}|${g.staat === 'brand' ? Math.round(g.vuur * 5) : 0}|${g.akkers?.length ?? 0}|${Math.ceil((g.schade ?? 0) * 14)}`; if (this.gezien.get(g.id) === s) continue; if (this.gezien.has(g.id)) this.wis(g.id); this.gezien.set(g.id, s); this.gebouw(g); anders = true; } for (const id of [...this.gezien.keys()]) if (id > 0 && !w.gebouwen.has(id)) { this.wis(id); this.gezien.delete(id); anders = true; } }
     if (stuk) { this.bv = w.breukV; const s = [...w.breuk].map(([k, h]) => `${k}${this.graad(h)}`).join(); if (s !== this.bs) { this.bs = s; this.mv = -1; } }
     const hv = w.gebouwen.size + w.net.versie * 1e5; if (this.hv !== hv) { this.hv = hv; if (this.hoeken.some(h => this.ruimte(h.x, h.z, h.rot) === h.smal)) this.mv = -1; }
-    const dicht = !!w.kaart.veld || this.beleg || w.poortDicht, ring = w.muren.length ? `${ringStijl(w.stijl)}${this.t && w.stijl < w.stijlDoel ? ringStijl(this.straks) : ''}${w.stijl > .3 ? this.bieb.versie : ''}` : ''; if (this.mv !== w.muurVersie || this.dicht !== dicht || this.ring !== ring) { this.mv = w.muurVersie; this.ring = ring; this.dicht = dicht; this.muren(); anders = true; } const lamp = lampNaam(this.bieb, w.stijl); if (this.av !== w.net.versie || this.lamp !== lamp) { this.av = w.net.versie; this.lamp = lamp; this.straat(); anders = true; } if (anders) { this.k.schVuil[0] = this.k.schVuil[1] = true; this.licht(); } return anders;
+    const dicht = !!w.kaart.veld || this.beleg || w.poortDicht, ring = w.muren.length ? `${w.eg.ring()}${this.t && w.eg.walBezig ? w.eg.ring(true) : ''}${w.stijl > .3 ? this.bieb.versie : ''}` : ''; if (this.mv !== w.muurVersie || this.dicht !== dicht || this.ring !== ring) { this.mv = w.muurVersie; this.ring = ring; this.dicht = dicht; this.muren(); anders = true; } const lamp = lampNaam(this.bieb, w.eg.sfeer); if (this.av !== w.net.versie || this.lamp !== lamp) { this.av = w.net.versie; this.lamp = lamp; this.straat(); anders = true; } if (anders) { this.k.schVuil[0] = this.k.schVuil[1] = true; this.licht(); } return anders;
   }
   private wis(id: number) { const p = this.pos.get(id); if (p) this.vast.haal(id, p.x, p.z, p.r); this.rook = this.rook.filter(r => r.id !== id); }
-  /** Alleen in onze eigen stad staan er steigers om een huis dat een nieuwe gevel krijgt. */ private verbouwt(g: Gebouw) { return !!this.t && inSteigers(g, this.w.stijl, this.w.stijlDoel); }
+  /** Alleen in onze eigen stad staan er steigers om een huis dat een nieuwe gevel krijgt. */ private verbouwt(g: Gebouw) { return !!this.t && (g.klus ? g.staat === 'klaar' && g.klus.klaar - this.w.maandNr <= 1 : inSteigers(g, this.w.stijl, this.w.stijlDoel)); }
   private gebouw(g: Gebouw) {
     const w = this.w, model = modelNaam(this.bieb, g, w.stijl), m = w.maten(g.type, g.model), T = info(g.type), id = g.id, op = (n: string, lx: number, lz: number, rot = 0, s = 1, y?: number) => { const p = naarWereld(g, lx, lz); this.zet(id, n, p.x, y ?? w.kaart.hoogte(p.x, p.z), p.z, g.rot + rot, s, hash01(id, Math.round(lx * 7), Math.round(lz * 5))); }; this.pos.set(id, { x: g.x, z: g.z, r: Math.hypot(m.b, m.d) / 2 + (g.akkers ? 150 : 14) });
     const gloed = g.staat === 'brand' ? -Math.max(.2, g.vuur) : g.type === 'huis' ? 1 : .8, bouw = g.staat === 'bouw', mi = this.bieb.nr.get(model), h = mi === undefined ? 5 : this.bieb.info[mi].h;
@@ -58,7 +58,7 @@ export class Stad {
   /** Er is iets stukgeschoten of hersteld dat nog niet getekend is. */ get kapot() { return this.bv !== this.w.breukV; }
   get rookVersie() { return this.rookV; }
   private hek(id: number, q: { x: number; z: number; rot: number; b: number; d: number }) { const W = this.w; for (let kant = 0; kant < 4; kant++) { const L = kant % 2 ? q.d : q.b, n = Math.floor(L / 3); for (let i = 0; i < n; i++) { if (hash01(id, kant, i) < .16 || (kant === 0 && Math.abs(i - n / 2) < 1.5)) continue; const t = (i + .5) / n - .5, lx = kant % 2 ? (kant === 1 ? .5 : -.5) * q.b : t * q.b, lz = kant % 2 ? t * q.d : (kant === 0 ? .5 : -.5) * q.d, p = naarWereld(q, lx * 1.03, lz * 1.03); if (W.net.wegBij(p, 3.6) || W.gebouwOp(p)) continue; this.zet(id, 'hek', p.x, W.kaart.hoogte(p.x, p.z), p.z, q.rot + (kant % 2 ? Math.PI / 2 : 0)); } } }
-  private ring = ''; private get straks() { return Math.min(this.w.stijlDoel, this.w.stijl + STIJLSTAP); }
+  private ring = '';
   /** Een bastion steekt acht meter uit. Loopt daar een weg of staat er een huis of een schuurtje, dan komt er een smalle toren. */
   private hoeken: { x: number; z: number; rot: number; smal: boolean }[] = []; private hv = -1;
   private ruimte(x: number, z: number, rot: number) { const w = this.w, S = w.gebouwenBij(x, z, 40).filter(g => g.schuur).map(g => naarWereld(g, 0, -w.maten(g.type, g.model).d / 2 - 2.4)); return [[0, 7], [4.8, 3], [-4.8, 3], [2.4, 5], [-2.4, 5]].every(([a, b]) => { const p = naarWereld({ x, z, rot }, a, b); return w.kaart.hoogte(p.x, p.z) > .5 && !w.gebouwOp(p) && !w.net.wegBij(p, 4.2) && !S.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 4.4); }); }
@@ -68,7 +68,7 @@ export class Stad {
       const D = muurModules(w, m), W = D.filter(q => q.model === 'muur'); let cx = 0, cz = 0; for (const p of m.punten) { cx += p.x / m.punten.length; cz += p.z / m.punten.length; }
       for (const q of D) {
         // De vestingbouwers werken de stad rond; het vak dat hierna komt, staat al in de steigers.
-        const vak = Math.floor((Math.atan2(q.x - cx, q.z - cz) / Math.PI / 2 + .5) * RINGVAK) % RINGVAK / RINGVAK, st = muurStijl(w.stijl, vak), klus = !!this.t && w.stijl < w.stijlDoel && muurStijl(this.straks, vak) !== st, N = (n: string) => inStijl(this.bieb, n, st);
+        const vak = Math.floor((Math.atan2(q.x - cx, q.z - cz) / Math.PI / 2 + .5) * RINGVAK) % RINGVAK, st = w.eg.vak(vak), klus = !!this.t && w.eg.walBezig && w.eg.vak(vak, true) !== st, N = (n: string) => inStijl(this.bieb, n, st);
         const gr = this.puin.has(q.sleutel) ? 3 : this.graad(w.breuk.get(q.sleutel) ?? 1), po = q.model === 'stadspoort', mu = q.model === 'muur', zaad = q.x * .37 + q.z * .61; if (gr === 3) { zet(-m.id, N(po ? 'poortbres' : mu ? 'muurbres' : 'torenbres'), q.x, q.z, mu || po ? q.rot : zaad); continue; }
         // Een bastion wijst naar buiten: het midden van de richtingen van de muren ernaast.
         let rot = q.rot, model: string = po && !this.dicht ? 'stadspoortopen' : mu && gr === 2 ? 'muurschade' : q.model; if (st > 1 && !mu && !po) { const B = W.map(v => ({ v, a: Math.hypot(v.x - q.x, v.z - q.z) })).sort((a, b) => a.a - b.a).slice(0, 2); rot = Math.atan2(B.reduce((t, { v }) => t + Math.sin(v.rot), 0), B.reduce((t, { v }) => t + Math.cos(v.rot), 0)); const smal = !this.ruimte(q.x, q.z, rot); this.hoeken.push({ x: q.x, z: q.z, rot, smal }); if (smal) model = 'muurtoren3'; }

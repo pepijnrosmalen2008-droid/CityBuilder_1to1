@@ -12,9 +12,9 @@ export const M = (naam: string, f: Maker, o: { bereik?: number; grond?: boolean;
 export interface Huis {
   b: number; d: number; hl: number[]; nok: 'x' | 'z'; dak: Laag; dakh: number; wand: Laag[]; kraag?: number; kapellen?: number; schoorsteen?: [number, number] | null;
   ramen?: number; raam?: 'ruitjes' | 'kruis' | 'luikenOpen' | 'luikenDicht'; deur?: number; winkel?: number; bord?: boolean; wolf?: number; gevel?: Laag; schuur?: [number, number, number, number]; trap?: boolean; ver?: number; over?: number; tint?: number; /** Alleen op het fijnste niveau: luiken (0 groen, 1 hout, -1 geen), bloembakken, klimop op wand 0-3, lantaarn links of rechts. */ luik?: number; bloem?: boolean; klim?: number; lamp?: number;
-  /** Alleen in latere stijlen (zie stijlen.ts): de vorm van de voorgevel en wat eraan hangt. */ vorm?: Vorm; muur?: Laag; kleur?: string; rijk?: number; /** Laat de voordeur weg ('deur') of alles beneden behalve de voordeur ('rij'): daar komt een eigen poort. */ poort?: 'deur' | 'rij';
+  /** Alleen in latere stijlen (zie stijlen.ts): de vorm van de voorgevel en wat eraan hangt. */ vorm?: Vorm; muur?: Laag; kleur?: string; rijk?: number; /** Gevel in het midden boven de kroonlijst. */ top?: Vorm; /** Pilasters over de verdiepingen, guirlandes onder de ramen, een balkon, en op welke plek een erker zit. */ pilaar?: boolean; slinger?: boolean; balkon?: boolean; erker?: number; /** Laat de voordeur weg ('deur') of alles beneden behalve de voordeur ('rij'): daar komt een eigen poort. */ poort?: 'deur' | 'rij';
 }
-export type Vorm = 'trap' | 'tuit' | 'klok' | 'hals' | 'fronton' | 'schild' | 'lang';
+export type Vorm = 'trap' | 'tuit' | 'klok' | 'hals' | 'fronton' | 'schild' | 'mansarde' | 'lang';
 /** Tekent hetzelfde gebouw in de stijl van een latere eeuw; gezet door stijlen.ts. */
 export const LATER: { pand: ((B: Bouwer, o: Huis) => void) | null } = { pand: null };
 const BAAN = 1.5;

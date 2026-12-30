@@ -11,6 +11,7 @@ export const len = (a: V) => Math.hypot(...a);
 export const nrm = (a: V): V => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 export const meng = (a: V, b: V, t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
+const BAKSTEEN = laagNr('baksteen'), VER = laagNr('ver');
 export interface O { tint?: number; deel?: number; w?: number | number[]; seg?: [number, number]; uv?: [number, number][]; uo?: number; vo?: number; gloed?: number; n?: V[]; ao?: number }
 export type Kant = 'v' | 'a' | 'l' | 'r';
 
@@ -23,7 +24,7 @@ export class Bouwer {
   /** Het fijnste niveau: niveau 0 met alles uit fijn.ts erbij. */
   fijn = false;
   /** Bouwstijl: 0 middeleeuws, 1 renaissance, 2 classicistisch, 3 vroege industrie. */
-  stijl = 0; /** Teken de straatkant even sober als de achterkant (binnenhoven en zijvleugels van een paleis). */ grof = false; /** Hoogte van de nok van het laatste huis in een latere stijl. */ nok = 0;
+  stijl = 0; /** Baksteen in de eigen kleur van dit pand (zie `steenkleur` in bieb.ts). */ bont = false; /** Teken de straatkant even sober als de achterkant (binnenhoven en zijvleugels van een paleis). */ grof = false; /** Hoogte van de nok van het laatste huis in een latere stijl. */ nok = 0;
   /** Voert details uit met een eigen toevalsrij, alleen op het fijnste niveau. */
   detail(f: () => void) { if (!this.fijn) return; const z = this.z; this.z = (++this.dn * 48271 + 11) % 2147483647; this.rnd(); this.rnd(); f(); this.z = z; }
   /** Dakvlak en dakdetail, gezet door fijn.ts (anders verwijzen de bestanden in een kring). */
@@ -46,7 +47,7 @@ export class Bouwer {
   richting(v: V): V { return this.draai(v); }
   punt(p: V, n: V, u: number, v: number, laag: number, o: O, i = 0) {
     this.p.push(...this.wereld(p)); this.n.push(...this.draai(n)); this.uv.push(u, v);
-    this.ex.push(laag, o.deel ?? 0, Math.round((o.tint ?? 0) * 255), Math.round((o.gloed ?? (this.stijl && laag === laagNr('pleister') ? .25 /* glad gestuukt */ : 0)) * 255));
+    this.ex.push(laag, o.deel ?? 0, Math.round((o.tint ?? 0) * 255), Math.round((o.gloed ?? (this.stijl && laag === laagNr('pleister') ? .25 /* glad gestuukt */ : this.bont && (laag === BAKSTEEN || laag === VER) ? .42 : 0)) * 255));
     this.w.push(Array.isArray(o.w) ? o.w[i] : o.w ?? 0); this.aoVast.push(o.ao ?? -1);
     return this.p.length / 3 - 1;
   }
