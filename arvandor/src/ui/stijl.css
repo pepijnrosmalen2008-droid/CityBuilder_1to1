@@ -103,8 +103,8 @@ button{transition:background-color .12s,color .12s,border-color .12s}@media(hove
 @media(max-width:859px),(max-height:519px){
 body{font-size:15px}h2{font-size:18px}
 #kop{top:calc(5px + var(--sat));left:calc(5px + var(--sal));right:calc(5px + var(--sar));flex-wrap:wrap;gap:4px;height:auto}#kop>*{border-radius:3px}
-#wapen{flex:1;min-width:0;height:42px;padding:0 9px 0 5px}#wapen>div{flex-direction:column;gap:0;min-width:0}#wapen b{font-size:14.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis}#wapen span{font-size:12px;line-height:1.1}
-#klok{padding:2px;gap:0}#klok button{min-width:35px;height:36px}
+#wapen{flex:1;min-width:0;height:42px;padding:0 5px 0 4px;gap:5px}#wapen>div{flex-direction:column;gap:0;min-width:0}#wapen b{font-size:14.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis}#wapen span{font-size:11.5px;line-height:1.1;letter-spacing:-.01em}
+#klok{padding:2px;gap:0}#klok button{min-width:min(35px,8.6vw);height:36px}
 #bronnen{order:3;width:100%;overflow:auto hidden;padding:0 2px;height:30px;scrollbar-width:none;touch-action:pan-x}#bronnen button{padding:0 9px 0 6px;gap:4px;flex:none}#bronnen .ic{width:15px;height:15px}#bronnen b{font-size:14px}#bronnen small{font-size:11.5px}
 #kaartje,#tabs{display:none}
 #rechts{top:calc(85px + var(--sat));right:calc(5px + var(--sar));width:min(250px,calc(100% - 10px));max-height:42%}.doelchip,.hof,#rechts .belegschijf{min-height:36px;font-size:13.5px}.doelchip:not(.leer){max-width:196px}
