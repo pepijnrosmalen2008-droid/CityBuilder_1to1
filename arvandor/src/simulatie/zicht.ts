@@ -135,9 +135,9 @@ export class Zicht {
   }
   stap() { const t = this.w.tel; if (t % 10 === 0) { this.kijk(true); this.rijd(); } }
 
-  naarJson() { return { mist: this.mist, weet: this.weet.map(k => k ? [k.t, Math.round(k.gar), k.fort, Math.round(k.bev), k.man] : 0), sporen: this.kwijt(), alarm: [...this.alarm], vuren: [...this.vuren], gemeld: [...this.gemeld] }; }
+  naarJson() { return { mist: this.mist, weet: this.weet.map(k => k ? [k.t, Math.round(k.gar), k.fort, Math.round(k.bev), k.man] : 0), sporen: [...this.sporen.values()], gezien: [...this.gezien], nu: [...this.nu], alarm: [...this.alarm], vuren: [...this.vuren], gemeld: [...this.gemeld] }; }
   vanJson(j: ReturnType<Zicht['naarJson']> | undefined) {
     this.maat(); this.oogV.clear(); this.gezien.clear(); this.sporen.clear(); if (!j) { for (const p of this.P) if (!p.zee && p.eigenaar) this.noteer(p); this.w.meld('info', 'oog', 'Er hangt mist over de grenzen', 'Voortaan zie je alleen wat je eigen mensen zien. Stuur lichte ruiters op verkenning of zet wachttorens langs de grens. Bij de instellingen gaat de mist ook weer uit.'); this.kijk(false); return; }
-    this.mist = j.mist; this.weet = j.weet.map(k => Array.isArray(k) ? { t: k[0], gar: k[1], fort: k[2], bev: k[3], man: k[4] } : null); this.maat(); for (const s of j.sporen) this.sporen.set(s.id, s); this.alarm = new Map(j.alarm); this.vuren = new Map(j.vuren); this.gemeld = new Map(j.gemeld); this.kijk(false);
+    this.mist = j.mist; this.weet = j.weet.map(k => Array.isArray(k) ? { t: k[0], gar: k[1], fort: k[2], bev: k[3], man: k[4] } : null); this.maat(); for (const s of j.sporen) this.sporen.set(s.id, s); this.alarm = new Map(j.alarm); this.vuren = new Map(j.vuren); this.gemeld = new Map(j.gemeld); /* precies zoals het was: opnieuw rondkijken zou sporen wissen van legers die net uit het zicht reden */ if (j.gezien && j.nu.length === this.P.length) { for (const id of j.gezien) this.gezien.add(id); this.nu.set(j.nu); this.versie++; } else this.kijk(false);
   }
 }

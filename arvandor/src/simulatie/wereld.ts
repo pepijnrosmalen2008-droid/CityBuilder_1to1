@@ -101,6 +101,8 @@ export class Wereld {
   gebouwenBij(x: number, z: number, r: number): Gebouw[] { const u: Gebouw[] = []; for (let i = Math.floor((x - r) / 48); i <= Math.floor((x + r) / 48); i++) for (let j = Math.floor((z - r) / 48); j <= Math.floor((z + r) / 48); j++) for (const id of this.bCel.get((i + 512) * 1024 + j + 512) ?? []) { const g = this.gebouwen.get(id)!; if (Math.hypot(g.x - x, g.z - z) <= r) u.push(g); } return u; }
   blok(g: Gebouw): Blok { const m = this.maten(g.type, g.model); return { x: g.x, z: g.z, rot: g.rot, b: m.b, d: m.d }; }
   maten(t: GebouwType, model = '') { const T = info(t); return t === 'kasteel' ? model === 'kasteel1' ? { b: 40, d: 40 } : model === 'kasteel2' ? { b: 66, d: 58 } : { b: 100, d: 90 } : { b: T.b, d: T.d }; }
+  /** Staat er iets binnen r meter? Zonder lijst te maken, want het zoeken van wegen vraagt dit duizenden keren. */
+  iets(x: number, z: number, r: number): boolean { const j0 = Math.floor((z - r) / 48), j1 = Math.floor((z + r) / 48); for (let i = Math.floor((x - r) / 48); i <= Math.floor((x + r) / 48); i++) for (let j = j0; j <= j1; j++) { const c = this.bCel.get((i + 512) * 1024 + j + 512); if (c) for (const id of c) { const g = this.gebouwen.get(id)!, dx = g.x - x, dz = g.z - z; if (dx * dx + dz * dz <= r * r) return true; } } return false; }
   botst(q: Blok, behalve = 0, marge = .4): Gebouw | null { for (const g of this.gebouwenBij(q.x, q.z, Math.hypot(q.b, q.d) / 2 + 62)) if (g.id !== behalve && overlap(q, this.blok(g), marge)) return g; return null; }
   muurRaakt(q: Blok, r: number) { for (const m of this.muren) for (let i = 0; i + 1 < m.punten.length + (m.dicht ? 1 : 0); i++) { const a = m.punten[i], b = m.punten[(i + 1) % m.punten.length], L = dist2(a, b); if (overlap(q, { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, rot: Math.atan2(-(b.z - a.z), b.x - a.x), b: L + 3, d: r * 2 }, .2)) return true; } return false; }
   gebouwOp(p: V2): Gebouw | null { let best: Gebouw | null = null, bd = 1e9; for (const g of this.gebouwenBij(p.x, p.z, 72)) { const b = this.blok(g), dx = p.x - g.x, dz = p.z - g.z, c = Math.cos(g.rot), s = Math.sin(g.rot), lx = Math.abs(dx * c - dz * s) - b.b / 2, lz = Math.abs(dx * s + dz * c) - b.d / 2, d = Math.max(lx, lz); if (d < .8 && d < bd) { bd = d; best = g; } } return best; }
@@ -215,7 +217,9 @@ export class Wereld {
   }
   /** 0 of pi: draait de buitenkant van de muur naar buiten. */
   muurBuiten(m: Muur, a: V2, b: V2) { const L = dist2(a, b) || 1, nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L; return m.dicht && puntInPolygoon({ x: (a.x + b.x) / 2 + nx * 2, z: (a.z + b.z) / 2 + nz * 2 }, m.punten) ? Math.PI : 0; }
-  binnenMuur(p: V2) { return this.muren.some(m => m.dicht && puntInPolygoon(p, m.punten)); }
+  /** Het vak om een muur heen: wie daar buiten staat, staat zeker buiten de muur. */
+  private muurVak = new WeakMap<V2[], [number, number, number, number]>();
+  binnenMuur(p: V2) { for (const m of this.muren) { if (!m.dicht) continue; let v = this.muurVak.get(m.punten); if (!v) { v = [1e9, 1e9, -1e9, -1e9]; for (const q of m.punten) { v[0] = Math.min(v[0], q.x); v[1] = Math.min(v[1], q.z); v[2] = Math.max(v[2], q.x); v[3] = Math.max(v[3], q.z); } this.muurVak.set(m.punten, v); } if (p.x >= v[0] && p.x <= v[2] && p.z >= v[1] && p.z <= v[3] && puntInPolygoon(p, m.punten)) return true; } return false; }
 
   // ─── Bestemming ───
   bestem(k: Kavel, z: Bestemming) { if (k.zone === z) return false; k.zone = z; this.kavels.versie++; return true; }
