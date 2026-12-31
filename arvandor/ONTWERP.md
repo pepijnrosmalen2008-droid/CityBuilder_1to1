@@ -9,7 +9,7 @@ Twee manieren om te beginnen:
 
 Beide kunnen in elk tijdperk beginnen: 1254 (alleen het dorp), 1360, 1450, 1540, 1660 of 1760. Je kiest ook waar je volk vandaan komt (zie *Zes volken*).
 
-## Vijfentwintig systemen, één wereld
+## Zesentwintig systemen, één wereld
 Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). Geen systeem houdt een eigen kopie bij.
 
 | Systeem | Wat het doet | Waar |
@@ -30,7 +30,8 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 | Tijdlijn | Zes tijdperken, gebeurtenissen op hun jaar, generaties laten verstrijken, de balans van 1830 | `core/tijdperken`, `simulatie/tijdlijn`, `ui/tijdpaneel` |
 | Omgeving | Vier seizoenen, sneeuw, oogst, bosgroei, brand, ziekte | `simulatie/wereld`, `render` |
 | Rijk | Provincies, verdragen, huwelijken, techniek, tijdperken, hofkeuzes, doelen | `simulatie/rijk`, `simulatie/gebeurtenissen` |
-| Andere vorsten | Schatkist, bouwplannen, groeiende steden, eigen tijdperk | `simulatie/stadsbouw`, `simulatie/nederzetting` |
+| Andere vorsten | Een aanpak per rijk, een rol en plattegrond per stad, bouwen tegen onze prijzen | `simulatie/bouwplan`, `simulatie/stadsbouw`, `simulatie/stadsvormen`, `simulatie/nederzetting` |
+| Speurders | Wat andere vorsten van ons weten: verkenners, onthouden forten, omwegen | `simulatie/speurders` |
 | De raad | Plannen van vorsten, gezanten met eisen, onderhandelen, leenmannen, een bond, huurlingen, tegenstand | `simulatie/raad`, `simulatie/huurlingen` |
 | Levend rijk | Voorraden, karavanen, koopvaarders, belasting, onrust, opstand, proviand | `simulatie/handel`, `simulatie/staatkunde`, `simulatie/proviand` |
 | Beleg | Muurdelen die breken, de burcht slopen, uithongeren, moed, overgave | `simulatie/beleg` |
@@ -207,7 +208,23 @@ Een fort (380 goud, 110 steen, 60 hout) mag overal in eigen land staan (`simulat
 - **Het verspert de weg** tot ongeveer 290 meter ver. Een vijandelijk leger dat erlangs wil, komt ervoor te liggen.
 - **Drie keuzes voor de aanvaller.** Bestormen (na twaalf dagen zijn de ladders klaar, eerder kost het meer mannen), wachten tot de muur stuk is of het eten op, of erlangs glippen. Glippen kost mannen, en daarna komen er geen wagens met eten meer achteraan.
 - **Verdedigen.** Er ligt vanzelf een kleine wacht. Een leger dat in de buurt staat, helpt mee. Na een aanval repareren de metselaars elke maand een stuk.
-- Wie de provincie heeft, heeft het fort. De andere vorsten bouwen ze ook, langs de weg naar hun grens.
+- **Eromheen.** Ken je het fort, dan kun je er met een boog omheen trekken (knop op het fort). Loopt er maar één weg, dan kan dat niet. De andere vorsten doen hetzelfde, als hun verkenners het fort gezien hebben.
+- Wie de provincie heeft, heeft het fort, en je ziet het aan de vlag. De andere vorsten bouwen ze ook, langs de weg naar hun grens.
+
+## Vorsten die eerst kijken
+Een andere vorst ziet net zo weinig als wij (`simulatie/speurders.ts`).
+- **Ruiters vooruit.** Voor een aanval stuurt hij een groep van twaalf lichte ruiters, uit een leger of voor 45 goud. Ze tellen de mannen op de muur en onthouden waar een fort staat. Zonder vers bericht (hooguit vijf maanden oud) schat hij, en hoe minder hij weet, hoe verder hij ernaast zit.
+- **Vangen.** Alleen ruiterij is snel genoeg om ze te pakken. Lukt dat, dan weet hun heer niets en hoor jij voor welke stad ze kwamen.
+- **Om je forten heen.** Kent hij een fort, dan trekt zijn leger eromheen, zolang dat niet te ver is. Een fort dat de enige weg bewaakt blijft dus het meest waard.
+
+| Kunde | Verkenners | Langste omweg | Bijzonder |
+|---|---|---|---|
+| Rustig | geen | geen | loopt recht op een fort af |
+| Gewoon | een groep, om de maand | 1,5 keer de weg | |
+| Kundig | een groep, bijna altijd | 2 keer | |
+| Meester | twee groepen | 2,6 keer | blijft uit het zicht van je torens |
+
+`scripts/test/speur.ts <omweg|ruiters> [zaad]` bewaakt dit.
 
 ## De grond raakt op
 Elke groeve en mijn heeft een ader van een bepaalde maat (`simulatie/grond.ts`). Een gemiddelde ader gaat bij vol werk zo'n vijftien jaar mee.
@@ -235,7 +252,7 @@ De vijf andere vorsten zijn elk van een eigen volk en trekken ook met hun eigen 
 Het hele land van de landkaart bestaat ook in 3D. Je zoomt van je eigen straat uit tot heel het rijk, zonder laadscherm.
 - **Land** (`core/continent.ts`): hoogte, kust, rivieren, bos en akkers voor alle provincies, afgeleid van dezelfde landkaart (`core/landkaart.ts`). Ligt de stad daar aan zee, dan ligt ze dat ook in het spel. Het speelveld van 3 bij 3 km sluit naadloos aan.
 - **Steden** (`simulatie/nederzetting.ts`): elke provincie heeft een eigen stadje, verbonden door rijkswegen (karrenpaden met bruggen). Een stadje is een rijtje stappen (`Provincie.bouw`, een letter per stap: huis, straat, boerderij, kazerne, muur, burcht). Wie dezelfde stappen herhaalt krijgt precies hetzelfde stadje, dus alleen dat rijtje hoeft bewaard te worden.
-- **Vorsten bouwen zelf** (`simulatie/stadsbouw.ts`): elk huis int belasting en zet die om in bouwwerken, per stadje één tegelijk. Je ziet de steigers, de muur die rondgroeit en het bedrijf buiten de poort. Kazernes, schietbanen, stallen en werkplaatsen bepalen hoe groot hun leger mag worden, muren hoe sterk een stad staat. Een volgroeid huis gaat een eigen tijdperk in, hooguit één voor op dat van jou. Bij een beleg ligt het werk stil, na een verovering brandt een deel van de huizen af en bouwt de nieuwe heer verder. In je eigen provincies groeit het dorp vanzelf en bouw je de vesting op jouw kosten.
+- **Vorsten bouwen zelf** (`simulatie/stadsbouw.ts`), volgens onze regels; zie *De andere vorsten bouwen als jij*. Je ziet de steigers, de muur die rondgroeit en het bedrijf buiten de poort. Kazernes, schietbanen, stallen en werkplaatsen bepalen hoe groot hun leger mag worden, muren hoe sterk een stad staat. Een volgroeid huis gaat een eigen tijdperk in, hooguit één voor op dat van jou. Bij een beleg ligt het werk stil, na een verovering brandt een deel van de huizen af en bouwt de nieuwe heer verder. In je eigen provincies groeit het dorp vanzelf en bouw je de vesting op jouw kosten.
 - **Overal bouwen** (`core/lappen.ts`, `simulatie/buurland.ts`): alles waar jouw banier wappert is bouwgrond. Rond een bouwplaats komt een lap fijne grond van 768 m, zodat funderingen en akkers daar net zo netjes liggen als in de stad. Wat je in een provincie bouwt gaat mee als die van eigenaar wisselt.
 - **Legers en vloten** (`simulatie/veldtocht.ts`, `render/legers.ts`): ze kamperen bij een stad, liggen voor anker en trekken zichtbaar over de weg of over zee. Schuift een kamp op, dan loopt het leger erheen. Tik een leger aan en tik of klik rechts op een stad, streek of zee om het te sturen.
 - **Slagen** krijgen een `Toneel`: opstelling, richting en doel in het echte landschap. Een beleg speelt rond de muren van die stad, een landing op het strand van die provincie, een zeeslag bij de ankerplaats.
@@ -245,6 +262,26 @@ Het hele land van de landkaart bestaat ook in 3D. Je zoomt van je eigen straat u
 - **Oude spellen** houden het land waarmee ze begonnen (`land: 1` in het opgeslagen spel); hun kust ligt net buiten het speelveld.
 
 `scripts/test/buren.ts` laat de vorsten acht jaar bouwen en bewaakt dat alles groeit, niets door elkaar of in het water staat en na laden alles op dezelfde plek terugkomt. `scripts/test/wereld.ts` bewaakt dat elke stad droog staat, elk leger op het land en elke vloot op zee is, niemand verspringt en elke slag in het echte landschap wordt beslist.
+
+## De andere vorsten bouwen als jij
+**Dezelfde prijs.** Een vorst betaalt voor een kazerne wat wij betalen: hetzelfde goud, hetzelfde hout, steen en ijzer, dezelfde bouwtijd (`stapKost` in `simulatie/bouwplan.ts`). Het goud gaat meteen uit zijn kist. De bouwstof komt met karren uit zijn eigen streken, of hij koopt hem bij tegen de marktprijs. Komt er niets, dan ligt het werk stil. Het stadspaneel laat zien wat er in aanbouw is en waar het op wacht, dus wie zijn aanvoer afsnijdt ziet zijn steden stilvallen.
+
+**Geen vast lijstje.** Drie dingen bepalen wat er komt:
+1. **De aanpak van het rijk**: volle schuren, zwaard voorop, dikke muren, volle beurzen, torens naar de hemel of veel volk. Hij past bij het karakter van de vorst en bij wat er in de wereld gebeurt, en verandert om de vijf tot tien jaar.
+2. **De rol van de stad**: hofstad, graanstad, grensstad, marktstad, ambachtsstad, bisschopsstad of mijnstad, gekozen op grond, ligging en gevaar.
+3. **Wat er nu mist**: volle huizen, te weinig eten, een vijand over de grens.
+
+**Zeven plattegronden** (`simulatie/stadsvormen.ts`): een ronde vestingstad, rechte straten, stralen, een stad langs de doorgaande weg, een oude stad met kronkelstraten, een marktstad rond een plein en een stad met de burcht aan de rand. Elk met eigen maten en bochten. Buren hebben nooit dezelfde. Het land telt mee: in de bergen eerder kronkelstraten. Passen er geen huizen meer bij, dan groeit de stad alleen nog omhoog.
+
+**Kunde** kies je bij een nieuw spel en onder Instellingen, voor alle rijken samen of per rijk. Ze staat los van hoe graag ze vechten.
+| Kunde | Wat er verschilt | Bouwstappen in acht jaar (gemiddeld over drie landschappen) |
+|---|---|---|
+| Rustig | Een vijfde minder inkomen en bouwstof, spaart niet, kiest vaak verkeerd | 1.440 |
+| Gewoon | Alles gelijk aan ons | 2.460 |
+| Kundig | Zelfde inkomen, anderhalf keer zoveel handen in bos en groeve, meer bouwplaatsen tegelijk, weinig fouten | 3.050 |
+| Meester | Twee vijfde meer inkomen, dubbel zoveel bouwstof, bijna geen fouten | 3.770 |
+
+Bij Gewoon is alles gelijk aan ons; Kundig en Meester krijgen er dus ook echt iets bij, en dat staat er in het spel gewoon bij. `scripts/test/aanpak.ts <regels|verschil|tempo>` bewaakt de prijzen, de verschillen tussen steden en rijken en de volgorde van de standen; `scripts/test/vormen.ts` keurt elke plattegrond.
 
 ## Het levende rijk
 Alles wat op de landkaart staat hangt economisch, politiek en militair aan elkaar. Drie bestanden, elk met één taak: `simulatie/handel.ts`, `simulatie/staatkunde.ts` en `simulatie/proviand.ts`.
@@ -327,13 +364,13 @@ In elke stap kan het omslaan: meer soldaten, een betere band of een bondgenoot, 
 
 **Zij kunnen ook winnen.** Een vreemd wonder dat drie jaar staat, of alle relikwieën twee jaar in één hand, beslist het spel. Je krijgt ruim van tevoren bericht en kunt het tegenhouden.
 
-**Tegenstand** kies je bij een nieuw spel en onder Instellingen, ook halverwege.
+**Hoe graag ze vechten** kies je bij een nieuw spel en onder Instellingen, ook halverwege en ook per rijk. Hoe goed ze bouwen en verkennen is een aparte keuze (*De andere vorsten bouwen als jij*).
 | Stand | Wat je merkt | Eerste eis op zijn vroegst (hoofdstad / dorp) |
 |---|---|---|
 | Vredig | Ze vallen jou niet aan, elkaar wel | nooit |
 | Gewoon | Wie zwak staat krijgt een gezant met eisen | maand 16 / 40 |
-| Fel | Meer goud en soldaten, kortere aanloop, eerder een bond | maand 9 / 26 |
-| Meedogenloos | Rijke, sterke buren die geen zwakte laten liggen | maand 5 / 16 |
+| Fel | Een vijfde meer soldaten, kortere aanloop, eerder een bond | maand 9 / 26 |
+| Meedogenloos | Twee vijfde meer soldaten, en ze laten geen zwakte liggen | maand 5 / 16 |
 
 **Slimmere legers** (`simulatie/oorlog.ts`). Legers van een huis vallen samen aan in plaats van druppelsgewijs. Ruiters gaan op plundertocht en keren met hun buit terug. Een belegerde stad krijgt ontzet. Restanten sluiten zich aan bij het hoofdleger, en een handvol mannen houdt geen beleg meer vol. Een invasievloot wacht thuis op het leger en kruist niet rond.
 
@@ -422,10 +459,10 @@ Aan de rand van de kaart liggen negen kusten, van de Barnsteenkust (1254) tot he
 - Steen, hout en ijzer voor de volgende burcht verkopen de kooplui niet vanzelf (`Wereld.bewaard`).
 
 ## Schatkist
-- **Het hof leeft naar zijn inkomen.** Wat een stad zelf nodig heeft groeit mee: 700 goud per maand plus 130 per duizend inwoners (`Wereld.hofvrij`). Van de vaste inkomsten daarboven (gemiddeld over het laatste halfjaar) gaat een deel naar de hofhouding (`Wereld.hofdeel`): 30% bij een lege kist, tot 90% bij een volle. Wie spaart voor een kerk of een burcht merkt er weinig van, wie op zijn goud blijft zitten wel.
+- **Het hof leeft naar zijn inkomen.** Wat een stad zelf nodig heeft groeit mee: 700 goud per maand plus 130 per duizend inwoners (`Wereld.hofvrij`). Van de vaste inkomsten daarboven (gemiddeld over het laatste halfjaar) gaat een deel naar de hofhouding (`Wereld.hofdeel`): 30% bij een lege kist, tot 90% bij een volle. Ligt er meer dan ruim vier keer het eigen deel van de stad, dan verdwijnt van de rest elke maand een twaalfde aan feesten en leningen (`Wereld.hoflek`). Wie spaart voor een kerk of een burcht merkt er weinig van, wie op zijn goud blijft zitten wel.
 - **Een speler die meespeelt.** `scripts/test/speler.ts` legt straten, bouwt, onderzoekt, trouwt en antwoordt op brieven met alleen wat een speler ook kan. `scripts/test/hof.ts spel` speelt zo zes jaar op drie landschappen en bewaakt de groei en de schatkist.
 - **Soldij per soort.** Een speerdrager kost een half goud per maand, een ridder bijna vijf, een kraak ruim honderdzestig (`soldij` in `core/eenheden.ts`). Een groot leger is dus een keuze.
-- **Maat.** Wie met de hoofdstad begint en niets doet, heeft na twee jaar 16.000 tot 20.000 goud. `scripts/test/schatkist.ts` bewaakt dat, samen met een gezonde start en een dorp dat zich redt.
+- **Maat.** Wie met de hoofdstad begint en niets doet, heeft na twee jaar 19.000 tot 24.000 goud. `scripts/test/schatkist.ts` bewaakt dat, samen met een gezonde start en een dorp dat zich redt.
 
 ## Beeld
 - Gescande foto's van echte materialen in gecomprimeerde textuurreeksen (KTX2), in twee maten. Alle lagen van één reeks hebben dezelfde kanalen; een iPhone geeft texturen met en zonder doorzichtigheid een ander formaat en kan een gemengde reeks niet laden. `scripts/check-textuur.mjs` keurt dat bij elke test.

@@ -73,7 +73,7 @@ export class Zicht {
   /** 2: we zien het nu, 1: we waren er ooit, 0: alleen geruchten. */
   stand(p: Provincie): 0 | 1 | 2 { return !this.mist || p.zee || !p.eigenaar || this.nu[p.id] ? 2 : this.weet[p.id] ? 1 : 0; }
   /** Ziet dit huis de stad van deze provincie? */
-  private zietStad(h: number, p: Provincie) { const e = p.eigenaar; if (e === h || this.o.isVriend(h, e)) return true; const q = p.id === this.r.thuis.id ? this.w.kaart.burcht : this.r.v.zetel(p.id); return !!q && this.ogen(h).some(k => Math.hypot(k.x - q.x, k.z - q.z) < k.r); }
+  zietStad(h: number, p: Provincie) { const e = p.eigenaar; if (e === h || this.o.isVriend(h, e)) return true; const q = p.id === this.r.thuis.id ? this.w.kaart.burcht : this.r.v.zetel(p.id); return !!q && this.ogen(h).some(k => Math.hypot(k.x - q.x, k.z - q.z) < k.r); }
   weetVan(p: Provincie) { return this.weet[p.id] ?? null; }
   /** Hoeveel man er in de vesting ligt, voor zover we weten. */
   schat(p: Provincie): Schatting {
@@ -85,7 +85,7 @@ export class Zicht {
     const o = this.o; if (this.stand(p) === 2) { const k = o.kansTegen(l, p); return { van: k, tot: k, zeker: true }; } const s = this.schat(p), was = p.garnizoen, bij = (id: number) => { const q = o.legers.find(k => k.id === id); return !!q && this.toont(q); }; p.garnizoen = s.tot; const van = o.kansTegen(l, p, bij); p.garnizoen = s.van; const tot = o.kansTegen(l, p, bij); p.garnizoen = was; return { van: Math.min(van, tot), tot: Math.max(van, tot), zeker: Math.abs(van - tot) < .03 };
   }
   /** Zoveel keer zo sterk denkt een ander huis dat deze verdediging is. Wie er geen ogen heeft, zit er soms flink naast. */
-  gok(h: number, p: Provincie) { return this.zietStad(h, p) ? 1 : .74 + hash01(h * 31 + p.id, Math.floor(this.w.tel / MAAND / 5), this.w.seed & 1023) * .58; }
+  gok(h: number, p: Provincie) { return this.zietStad(h, p) ? 1 : this.r.sp.gok(h, p); }
 
   // ─── De klok ───
   begin(showcase: boolean) { this.maat(); /* wat iedereen weet: de buren, en wie langer bestaat ook de buren daarvan */ const thuis = this.r.thuis, D = new Map<number, number>([[thuis.id, 0]]), q = [thuis.id]; while (q.length) { const a = q.shift()!, d = D.get(a)!; for (const b of this.P[a].buren) if (!D.has(b)) { D.set(b, d + 1); q.push(b); } } for (const p of this.P) if (!p.zee && p.eigenaar && (D.get(p.id) ?? 9) <= (showcase ? 2 : 1)) this.noteer(p); this.kijk(false); }
@@ -104,7 +104,7 @@ export class Zicht {
   // ─── Seinvuren ───
   /** Er duikt een vijand op: wie hem ziet steekt het vuur aan, en dat gaat van toren tot toren naar de stad. */
   private inZicht(l: Leger, q: V2) {
-    const { o, w, P } = this; if (!o.isVijand(0, l.huis) || w.tel - (this.gemeld.get(l.id) ?? -1e9) < MAAND * 4) return; const n = this.r.v.C.provincie(q.x, q.z), hier = P[n]?.eigenaar === 0 ? n : -1, eind = l.pad.length ? l.pad[l.pad.length - 1] : -1, doel = hier >= 0 ? hier : eind >= 0 && P[eind].eigenaar === 0 ? eind : -1, dicht = doel >= 0 || P[n]?.buren.some(b => P[b].eigenaar === 0 && !P[b].zee); if (!dicht) return; this.gemeld.set(l.id, w.tel); if (this.gemeld.size > 90) this.gemeld.delete(this.gemeld.keys().next().value!);
+    if (l.speur) { this.r.sp.inZicht(l, q); return; } const { o, w, P } = this; if (!o.isVijand(0, l.huis) || w.tel - (this.gemeld.get(l.id) ?? -1e9) < MAAND * 4) return; const n = this.r.v.C.provincie(q.x, q.z), hier = P[n]?.eigenaar === 0 ? n : -1, eind = l.pad.length ? l.pad[l.pad.length - 1] : -1, doel = hier >= 0 ? hier : eind >= 0 && P[eind].eigenaar === 0 ? eind : -1, dicht = doel >= 0 || P[n]?.buren.some(b => P[b].eigenaar === 0 && !P[b].zee); if (!dicht) return; this.gemeld.set(l.id, w.tel); if (this.gemeld.size > 90) this.gemeld.delete(this.gemeld.keys().next().value!);
     const K = this.sein(q), man = Math.round(troepTel(l.troep) / 10) * 10, h = this.r.huizen[l.huis], waar = doel >= 0 ? P[doel].naam : P[n]?.naam ?? 'de grens'; if (doel >= 0 && K.length) { for (const id of K) this.vuren.set(id, w.tel + SEINTIJD * .5); this.alarm.set(doel, w.tel + SEINTIJD); }
     w.meld('gevaar', K.length ? 'vuur' : l.vloot ? 'schip' : 'oog', K.length ? 'De seinvuren branden' : l.vloot ? 'Vreemde zeilen' : 'Vijand in zicht', `${h.naam} ${hier >= 0 ? `staat met ${l.vloot ? 'een vloot' : `ongeveer ${man} man`} in ${waar}` : `komt met ${l.vloot ? 'een vloot' : `ongeveer ${man} man`} richting ${waar}`}.${K.length ? ' De boeren halen hun speren van zolder.' : ''}`, { x: q.x, z: q.z });
   }
@@ -119,8 +119,10 @@ export class Zicht {
   /** Waar een groep verkenners nu het beste heen kan: wat we nooit zagen eerst, dan wat we het langst niet zagen. */
   doel(l: Leger): { p: Provincie; x: number; z: number } | null {
     const v = this.r.v, hier = v.plek(l), L = this.P.filter(p => !p.zee && p.eigenaar > 0 && !this.nu[p.id] && !this.o.isVriend(0, p.eigenaar)).map(p => { const q = v.zetel(p.id)!, k = this.weet[p.id], oud = k ? (this.w.tel - k.t) / MAAND : 60; return { p, q, s: Math.hypot(q.x - hier.x, q.z - hier.z) / 420 - Math.min(60, oud) * .55 }; }).sort((a, b) => a.s - b.s);
-    for (const { p, q } of L.slice(0, 6)) { if (this.r.o.magHeen(l, p.id)) continue; const a = Math.atan2(hier.x - q.x, hier.z - q.z); for (const da of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const d = q.r + 330, x = q.x + Math.sin(a + da) * d, z = q.z + Math.cos(a + da) * d, k = v.vrij(x, z, false); if (k && v.C.provincie(k.x, k.z) === p.id && !this.r.o.magNaar(l, k.x, k.z)) return { p, x: k.x, z: k.z }; } } return null;
+    for (const { p } of L.slice(0, 6)) { const k = this.kijkplek(l, p); if (k) return { p, x: k.x, z: k.z }; } return null;
   }
+  /** Een plek buiten schot vanwaar deze stad goed te zien is, of null als het leger er niet kan komen. */
+  kijkplek(l: Leger, p: Provincie): V2 | null { const v = this.r.v, hier = v.plek(l), q = p.id === this.r.thuis.id ? { ...this.w.kaart.burcht, r: 560 } : v.zetel(p.id); if (!q || this.r.o.magHeen(l, p.id)) return null; const a = Math.atan2(hier.x - q.x, hier.z - q.z); /* het liefst in de streek zelf, maar net over de grens zie je de muur ook */ let b: V2 | null = null; for (const da of [0, .5, -.5, 1, -1, 1.6, -1.6]) { const d = q.r + 330, k = v.vrij(q.x + Math.sin(a + da) * d, q.z + Math.cos(a + da) * d, false); if (!k || this.r.o.magNaar(l, k.x, k.z)) continue; if (v.C.provincie(k.x, k.z) === p.id) return k; b ??= k; } return b; }
   /** Laat verkenners uit zichzelf rondrijden, of haalt ze terug. */
   verken(l: Leger, aan = !l.verken): string | null { if (!aan) { l.verken = undefined; this.r.versie++; return null; } if (!this.spion(l)) return `Alleen een groep van hooguit ${SPION} lichte ruiters kan ongezien verkennen`; l.verken = true; l.houding = 'mijd'; this.r.versie++; return null; }
   /** Rijdt door naar de volgende streek als er hier niets meer te zien is. */

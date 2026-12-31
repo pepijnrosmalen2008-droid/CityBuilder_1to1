@@ -8,11 +8,13 @@ import { Lappen } from '../core/lappen';
 import type { Knoop } from '../core/wegen';
 import { Brug, rijksbruggen, stadsbruggen } from './bruggen';
 import { Buurland } from './buurland';
-import { Stadje, boerenkant, leegLand } from './nederzetting';
+import { volgorde } from './bouwplan';
+import { Oer, Stadje, boerenkant, leegLand, oergrond } from './nederzetting';
 import type { Leger, Strijd } from './oorlog';
 import type { Provincie, Rijk } from './rijk';
 import { Toneel, legerplaats } from './slag/opzet';
 import type { SlagSoort } from './slag/slag';
+import type { Vorm } from './stadsvormen';
 import type { Wereld } from './wereld';
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -24,6 +26,8 @@ import type { Wereld } from './wereld';
 
 export interface Plek { x: number; z: number; rot: number; /** Schepen achter elkaar in plaats van naast elkaar. */ kolom?: boolean }
 export interface Mars { l: Lijn; d: number }
+/** Een plek waar een leger omheen trekt: x, z, straal, en hoeveel duurder het daarbinnen is. */
+export type Boog = [number, number, number, number];
 /** Meters per seconde bij gewone snelheid. Ruiters zijn anderhalf keer zo snel als voetvolk en tuig sjokt erachteraan; niemand schiet meer over de kaart terwijl de rest wandelt. */
 export const TEMPO = { voet: 10, tuig: 8, ruiter: 15, zee: 14 };
 /** Afstand van een vijandelijk leger tot de rand van de stad: buiten schootsafstand, of in het open veld. */
@@ -31,8 +35,8 @@ const BELEG = 205, VELD = 306;
 const om = (p: Plek, x: number, z: number, rot = p.rot): Plek => ({ x: p.x + Math.cos(p.rot) * x + Math.sin(p.rot) * z, z: p.z - Math.sin(p.rot) * x + Math.cos(p.rot) * z, rot });
 
 export class Veldtocht {
-  private paden = new Map<string, Lijn>(); private stadjes = new Map<number, Stadje>(); private zt = new Map<number, Zetel>(); private veld: { v: number; aan: Plek; eigen: Plek; mid: V2; R: number } | null = null; private kustP = new Map<number, Plek | null>(); private randV = '?'; versie = 0;
-  constructor(private r: Rijk, readonly C: Continent) { for (const q of C.zetels) this.zt.set(q.prov, q); this.uitvalswegen(); this.verbind(); this.thuisveld(); /* nu alvast, onder het laadscherm */ const K = C.kaart; K.lappen = new Lappen(C); this.buurland = new Buurland(r, C, p => this.stad(p)); K.grens = this.buurland.grens; K.bezet = this.buurland.bezet; r.w.buurland = this.buurland; this.langsRivier(); }
+  private paden = new Map<string, Lijn>(); private stadjes = new Map<number, Stadje>(); private zt = new Map<number, Zetel>(); private oer = new Map<number, Oer>(); private veld: { v: number; aan: Plek; eigen: Plek; mid: V2; R: number } | null = null; private kustP = new Map<number, Plek | null>(); private randV = '?'; versie = 0;
+  constructor(private r: Rijk, readonly C: Continent) { for (const q of C.zetels) { this.zt.set(q.prov, q); this.oer.set(q.prov, oergrond(C, q.x, q.z)); } this.uitvalswegen(); this.verbind(); this.thuisveld(); /* nu alvast, onder het laadscherm */ const K = C.kaart; K.lappen = new Lappen(C); this.buurland = new Buurland(r, C, p => this.stad(p)); K.grens = this.buurland.grens; K.bezet = this.buurland.bezet; r.w.buurland = this.buurland; this.langsRivier(); }
   readonly buurland: Buurland;
   /** Alles wat er aan de grond buiten het speelveld veranderd is, om te bewaren. */
   naarGrond() { this.werkAf(); const L = this.C.kaart.lappen!, B = this.C.bosAnders, k = new Uint32Array(B.size), b = new Uint8Array(B.size); let i = 0; for (const [q, v] of B) { k[i] = q; b[i++] = v; } return { lappen: L.naarJson(), k, b }; }
@@ -46,9 +50,10 @@ export class Veldtocht {
   stad(p: number): Wereld | null { if (p === this.C.thuis) return this.r.w; const q = this.zt.get(p); if (!q) return null; return this.stadjes.get(p)?.w ?? this.bouw(q).w; }
   /** Zet het stadje neer zoals het er nu bij staat, of loopt achter wat er sindsdien gebouwd is. */
   private bouw(q: Zetel): Stadje {
-    this.straks.delete(q.prov); const P = this.r.prov[q.prov], rij = (P.bouw ?? '') + (P.werk?.s ?? ''); let s = this.stadjes.get(q.prov); if (!s || !rij.startsWith(s.gedaan)) { s = new Stadje(this.C, q, this.r.b.groot.has(q.prov), P.goed, b => this.vreemd(b)); s.w.naam = P.naam; this.stadjes.set(q.prov, s); this.versie++; }
-    s.w.stijl = 0; /* elk huis volgt de stijl van het stadje, dus zelf legt het er geen vast */ for (let i = s.gedaan.length; i < rij.length; i++) s.stap(rij[i], i === (P.bouw ?? '').length ? P.werk!.t / P.werk!.duur : 1); s.vorder(P.werk ? P.werk.t / P.werk.duur : 1); this.r.bl?.toepas(P); s.w.stijl = this.stijl(P); return s;
+    this.straks.delete(q.prov); const P = this.r.prov[q.prov], { rij, op } = volgorde(P), deel = this.delen(P, op); let s = this.stadjes.get(q.prov); if (!s || !rij.startsWith(s.gedaan)) { s = new Stadje(this.C, q, this.r.b.groot.has(q.prov), P.goed, b => this.vreemd(b), P.plat as Vorm | undefined, P.plat ? this.oer.get(q.prov) : undefined); s.w.naam = P.naam; this.stadjes.set(q.prov, s); this.versie++; }
+    s.w.stijl = 0; /* elk huis volgt de stijl van het stadje, dus zelf legt het er geen vast */ for (let i = s.gedaan.length; i < rij.length; i++) s.stap(rij[i], deel.get(i) ?? 1); s.werk(deel); this.r.bl?.toepas(P); s.w.stijl = this.stijl(P); return s;
   }
+  /** Hoe ver elk lopend werk is, op plaats in het rijtje stappen. */ private delen(P: Provincie, op: number[]) { return new Map(op.map((i, j) => [i, clamp(P.werken![j].t / P.werken![j].duur, .01, .99)])); }
   private stijl(P: Provincie) { return P.stijl ?? STIJLDOEL[this.r.b.eeuw(P.eigenaar)]; }
   /** Het stadje krijgt nieuwe gevels als de tijd van zijn heer verder is. */ kleed(p: number) { const s = this.stadjes.get(p); if (s && verbouw(s.w, this.stijl(this.r.prov[p]))) s.w.versie++; }
   /** Staat er op deze plek iets van de speler? Dan bouwt het stadje eromheen. */
@@ -57,9 +62,10 @@ export class Veldtocht {
   bouwt(p: number) { if (this.stadjes.has(p)) this.straks.add(p); }
   /** Stadjes die nog aan de beurt moeten komen. Aan het begin van een maand gaan ze bijna allemaal tegelijk bouwen; één per tel scheelt een hapering. */
   private straks = new Set<number>();
-  aanHetWerk() { for (const p of this.straks) { this.straks.delete(p); this.bouw(this.zt.get(p)!); return; } }
+  aanHetWerk() { for (const p of this.straks) { this.straks.delete(p); this.bouw(this.zt.get(p)!); return; }
+    /* en af en toe alvast een stadje dat nog niemand bekeek: anders moeten ze er allemaal tegelijk staan zodra een leger zijn weg zoekt */ if (this.r.w.tel % 40 !== 7 || this.stadjes.size >= this.zt.size) return; const b = this.C.kaart.burcht; let q: Zetel | null = null; for (const k of this.zt.values()) if (!this.stadjes.has(k.prov) && (!q || dist2(k, b) < dist2(q, b))) q = k; if (q) this.bouw(q); }
   /** De hele rij in één keer, bijvoorbeeld vlak voor het bewaren. */ werkAf() { while (this.straks.size) this.aanHetWerk(); }
-  vordert(p: number, af = false) { const s = this.stadjes.get(p), k = this.r.prov[p].werk; if (!s || (!af && this.straks.has(p))) return; if (af || !k) this.bouw(this.zt.get(p)!); else s.vorder(k.t / k.duur); }
+  vordert(p: number, af = false) { const s = this.stadjes.get(p), P = this.r.prov[p]; if (!s || (!af && this.straks.has(p))) return; if (af) this.bouw(this.zt.get(p)!); else s.werk(this.delen(P, volgorde(P).op)); }
   /** Waar in dit stadje de steigers staan. */ bouwplaats(p: number) { return this.stadjes.get(p)?.plaats ?? null; }
   steekAan(p: number, deel: number) { this.stadjes.get(p)?.brand(deel); }
   brandt(dt: number) { for (const s of this.stadjes.values()) s.tik(dt); }
@@ -146,7 +152,8 @@ export class Veldtocht {
   private kosten = { v: -1, m: new Map<number, number>() };
   private reken = (w: Wereld, x: number, z: number) => { if (w.binnenMuur({ x, z })) return 9; const h = w.kaart.hoogte(x, z), weg = w.net.wegBij({ x, z }, h < 1.2 ? 34 : 15); if (h < 1.2) return weg?.weg.brug ? 1 : 60; return weg ? .7 : 1.4 + (w.iets(x, z, 24) ? 2 : 0); };
   /** De weg tussen twee plekken, over land of over zee. */
-  tussen(a: Plek | V2, b: Plek | V2, vloot: boolean): Lijn { const k = `${Math.round(a.x)},${Math.round(a.z)}>${Math.round(b.x)},${Math.round(b.z)}${vloot ? 'z' : ''}`; let l = this.paden.get(k); if (!l) { const om_ = `${Math.round(b.x)},${Math.round(b.z)}>${Math.round(a.x)},${Math.round(a.z)}${vloot ? 'z' : ''}`, o = this.paden.get(om_); if (o) l = maakLijn([...o.pts].reverse()); else { const p = this.C.zoekPad(a, b, vloot ? 'zee' : 'land', vloot ? null : this.stadskosten) ?? [a, b]; l = maakLijn(rond(p.map(q => ({ x: q.x, z: q.z })), 2)); if (!vloot) l = this.doorStraten(l); } if (this.paden.size > 260) this.paden.delete(this.paden.keys().next().value!); this.paden.set(k, l); } return l; }
+  tussen(a: Plek | V2, b: Plek | V2, vloot: boolean, /** Hier trekt het met een boog omheen: x, z, straal en hoe zwaar dat weegt. */ mijd?: Boog[]): Lijn { const m = vloot ? 'z' : mijd?.length ? `!${mijd.join()}` : '', k = `${Math.round(a.x)},${Math.round(a.z)}>${Math.round(b.x)},${Math.round(b.z)}${m}`; let l = this.paden.get(k); if (!l) { const om_ = `${Math.round(b.x)},${Math.round(b.z)}>${Math.round(a.x)},${Math.round(a.z)}${m}`, o = this.paden.get(om_); if (o) l = maakLijn([...o.pts].reverse()); else { const p = this.C.zoekPad(a, b, vloot ? 'zee' : 'land', vloot ? null : m ? this.metBoog(mijd!) : this.stadskosten) ?? [a, b]; l = maakLijn(rond(p.map(q => ({ x: q.x, z: q.z })), 2)); if (!vloot) l = this.doorStraten(l); } if (this.paden.size > 260) this.paden.delete(this.paden.keys().next().value!); this.paden.set(k, l); } return l; }
+  private metBoog(M: Boog[]) { return (x: number, z: number) => { let c = this.stadskosten(x, z); for (const [bx, bz, R, w] of M) if ((x - bx) ** 2 + (z - bz) ** 2 < R * R) c *= w; return c; }; }
   /** Vervangt het begin en het eind van een tocht door een fijne route als die door bebouwing gaat: door de straten en door de poort, niet dwars door een huis. */
   private doorStraten(l: Lijn): Lijn {
     const n = l.pts.length - 1, druk = (p: V2) => this.stedenBij(p.x, p.z).some(w => w.iets(p.x, p.z, 60) || w.muren.length > 0 && w.muurRaakt({ x: p.x, z: p.z, rot: 0, b: 60, d: 60 }, 4)); let raak = false; for (let d = 0; d < Math.min(l.L, 460) && !raak; d += 40) raak = druk(opLijn(l, d)) || druk(opLijn(l, l.L - d)); if (!raak) return l;
@@ -179,19 +186,23 @@ export class Veldtocht {
   /** Waar dit leger thuishoort in zijn huidige provincie. */
   halte(l: Leger): Plek { if (l.post && !l.beleg) return { x: l.post[0], z: l.post[1], rot: l.post[2] }; const p = this.r.prov[l.prov]; return this.plaats(p, l, !p.zee && !l.vloot && this.r.o.isVijand(l.huis, p.eigenaar), this.nr(l)); }
   /** De lijn die een leger nu aflegt, of null als het stilstaat. */
-  tocht(l: Leger): Lijn | null { if (!l.pad.length) return null; const o = this.r.o, p = this.r.prov[l.pad[0]], van = l.start ?? (l.start = this.punt(this.halte(l))); if (l.vloot && !p.zee) { const s = this.aanLand(p.id, l.post ? { x: l.post[0], z: l.post[1] } : { x: van[0], z: van[1] }, !!l.post); if (s) return this.tussen({ x: van[0], z: van[1] }, { x: Math.round(s.schip.x), z: Math.round(s.schip.z) }, true); } if (l.post && l.pad.length === 1 && p.zee === l.vloot) return this.tussen({ x: van[0], z: van[1] }, { x: l.post[0], z: l.post[1] }, l.vloot); const door = l.pad.length > 1 && !(!p.zee && o.isVijand(l.huis, p.eigenaar)); const q0 = door && !p.zee ? this.zt.get(p.id) : null, naar = q0 ? this.C.poort(q0) : this.plaats(p, l, !p.zee && o.isVijand(l.huis, p.eigenaar), door ? 0 : o.legers.filter(q => q !== l && q.vloot === l.vloot && q.prov === p.id && (!l.vloot || q.huis === l.huis) && !q.pad.length).length); return this.tussen({ x: van[0], z: van[1] }, naar, l.vloot); }
+  tocht(l: Leger): Lijn | null { if (!l.pad.length) return null; const p = this.r.prov[l.pad[0]], van = l.start ?? (l.start = this.punt(this.halte(l))); if (l.vloot && !p.zee) { const s = this.aanLand(p.id, l.post ? { x: l.post[0], z: l.post[1] } : { x: van[0], z: van[1] }, !!l.post); if (s) return this.tussen({ x: van[0], z: van[1] }, { x: Math.round(s.schip.x), z: Math.round(s.schip.z) }, true); } return this.tussen({ x: van[0], z: van[1] }, this.halverwege(l, l.pad), l.vloot, l.mijd); }
+  /** Waar het eerste stuk van deze route eindigt: bij de poort, op de vaste plek of waar het heen gestuurd is. */
+  private halverwege(l: Leger, pad: number[]): V2 { const o = this.r.o, p = this.r.prov[pad[0]]; if (l.post && pad.length === 1 && p.zee === l.vloot) return { x: l.post[0], z: l.post[1] }; const vij = !p.zee && (o.isVijand(l.huis, p.eigenaar)), door = pad.length > 1 && !vij, q0 = door && !p.zee ? this.zt.get(p.id) : null; return q0 ? this.C.poort(q0) : this.plaats(p, l, vij, door ? 0 : o.legers.filter(q => q !== l && q.vloot === l.vloot && q.prov === p.id && (!l.vloot || q.huis === l.huis) && !q.pad.length).length); }
+  /** Alle stukken van een route over land, van waar het leger nu staat tot het eind. */
+  benen(l: Leger, pad: number[], mijd?: Boog[]): Lijn[] { let van = this.punt(this.plek(l)); const uit: Lijn[] = []; for (let i = 0; i < pad.length; i++) { const q = this.tussen({ x: van[0], z: van[1] }, this.halverwege(l, pad.slice(i)), false, mijd); uit.push(q); van = this.punt(q.pts[q.pts.length - 1]); } return uit; }
   private punt(p: V2): [number, number] { return [Math.round(p.x), Math.round(p.z)]; }
   tempo(l: Leger) { const T = troepLijst(l.troep); return (l.vloot ? TEMPO.zee : T.some(([e]) => eenheid(e).klasse === 'tuig') ? TEMPO.tuig : T.every(([e]) => eenheid(e).klasse === 'ruiter') ? TEMPO.ruiter : TEMPO.voet) * this.r.a.leger(l).tempo; }
   /** De weg die een leger nu aflegt en hoeveel meter het al gelopen heeft; null als het stilstaat. */
-  mars(l: Leger): Mars | null { const t = this.tocht(l); if (t) return { l: t, d: clamp(l.t, 0, 1) * t.L }; if (l.keer && l.keer.t < 1) { const p = this.tussen({ x: l.keer.x, z: l.keer.z }, this.halte(l), l.vloot); return { l: p, d: l.keer.t * p.L }; } return null; }
+  mars(l: Leger): Mars | null { const t = this.tocht(l); if (t) return { l: t, d: clamp(l.t, 0, 1) * t.L }; if (l.keer && l.keer.t < 1) { const p = this.tussen({ x: l.keer.x, z: l.keer.z }, this.halte(l), l.vloot, l.mijd); return { l: p, d: l.keer.t * p.L }; } return null; }
   /** Lengte van de terugtocht. */
-  keerweg(l: Leger) { return l.keer ? this.tussen({ x: l.keer.x, z: l.keer.z }, this.halte(l), l.vloot).L : 0; }
+  keerweg(l: Leger) { return l.keer ? this.tussen({ x: l.keer.x, z: l.keer.z }, this.halte(l), l.vloot, l.mijd).L : 0; }
   /** Einde van de mars van dit moment: daar begint de volgende. */
   eind(l: Leger): [number, number] { const t = this.tocht(l), p = t?.pts[t.pts.length - 1] ?? this.halte(l); return this.punt(p); }
   /** Tellen tot de volgende provincie. */
   duur(l: Leger) { const t = this.tocht(l); return t ? Math.max(40, t.L / this.tempo(l) * 10) : 1; }
   /** Plek op dit moment, met de richting waarin het leger kijkt. */
-  plek(l: Leger): Plek & { loopt: boolean } { const t = this.tocht(l); if (t) return { ...opLijn(t, clamp(l.t, 0, 1) * t.L), loopt: true }; const h = this.halte(l); if (l.keer && l.keer.t < 1) { const p = this.tussen({ x: l.keer.x, z: l.keer.z }, h, l.vloot); return { ...opLijn(p, l.keer.t * p.L), loopt: true }; } return { ...h, loopt: false }; }
+  plek(l: Leger): Plek & { loopt: boolean } { const t = this.tocht(l); if (t) return { ...opLijn(t, clamp(l.t, 0, 1) * t.L), loopt: true }; const h = this.halte(l); if (l.keer && l.keer.t < 1) { const p = this.tussen({ x: l.keer.x, z: l.keer.z }, h, l.vloot, l.mijd); return { ...opLijn(p, l.keer.t * p.L), loopt: true }; } return { ...h, loopt: false }; }
 
   // ─── Slagvelden in de wereld ───
   /** Droog en vlak genoeg om op te staan. */

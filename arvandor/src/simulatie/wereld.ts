@@ -59,7 +59,7 @@ export class Wereld {
   oogstJaar = 1; pest = 0; soldaten = 0; /** Soldij per maand; 0 zolang er geen rijk omheen zit. */ soldij = 0; /** De kathedraal die er bij het begin al stond. Die telt niet als wereldwonder. */ oudWonder = 0; /** Vaste inkomsten per maand, uitgemiddeld over het laatste halfjaar. */ inkomen = 0; bouwtempo = 1; toeloop = 0;
   /** Haakjes voor het rijk (handelsroutes, techniek, oorlog). */
   mult = { voedsel: 1, winning: 1, ambacht: 1, bouw: 1, belasting: 1, handel: 1, gezondheid: 0, tevreden: 0, kennis: 1, onderhoud: 1, /** Hoe snel er wordt opgeleid. */ les: 1 };
-  vrijOntgrendeld = false;
+  vrijOntgrendeld = false; /** Ook lange gebouwen op een helling: de bouwers graven de grond af. */ ruig = false;
   private afst = new Map<number, { v: number; d: Map<number, number> }>(); private bCel = new Map<number, Set<number>>(); private vacatures: number[] = []; private lijst: Gebouw[] = []; private lijstV = -1; private dekI = 0; private straatN = 0;
 
   /** Wat er in de rest van het rijk al staat, en waar gebouwd mag worden; null in een stadje of op een los veld. */ buurland: Omgeving | null = null; /** Hoe de wegen vanaf de stadsrand naar de buren lopen; gaat mee in het spelbestand. */ uitwegen: { v: string; l: [number, number[][]][] } | null = null; /** Ophaalbruggen over de rivier, met hun stand. */ ophaal: Brug[] = [];
@@ -83,7 +83,9 @@ export class Wereld {
   /** Inwoners in haardsteden: de maat waarin lasten en verbruik zijn opgegeven. */ get haarden() { return this.stat.bewoners / DICHT; }
   diensten() { const n = this.haarden; return Math.max(0, n - 200) * .068 * clamp(.3 + n / 15000, 0, 1); }
   /** Hoe rijker de kroon, hoe grootser het hof: van wat er gemiddeld boven `hofvrij` per maand binnenkomt gaat een deel op aan gevolg, gasten en geschenken. */
-  hofstaat() { return Math.max(0, this.inkomen - this.hofvrij()) * this.hofdeel(); }
+  hofstaat() { const over = Math.max(0, this.inkomen - this.hofvrij()); return over * this.hofdeel() + this.hoflek(over); }
+  /** Een kist die overloopt trekt vrienden aan: van alles boven ruim vier keer wat de stad per maand zelf nodig heeft gaat elke maand een twaalfde op aan feesten en leningen. Een klein hof heeft daar geen last van. */
+  hoflek(over = Math.max(0, this.inkomen - this.hofvrij())) { return Math.max(0, this.goud - this.hofvrij() * 4.2) * .08 * clamp(over / 1500, 0, 1); }
   /** Dat deel volgt de schatkist: wie voor iets spaart wordt met rust gelaten, met een volle kist komt iedereen langs. Het besluit over de hofhouding schuift het op. */
   hofdeel() { const vol = clamp((this.goud / this.hofvrij() - 1.6) / 2.6, 0, 1); return clamp(lerp(.3, .9, vol) + HOFSTIJL[this.beleid.hof].deel, .1, .95); }
   /** Wat een stad van deze grootte nodig heeft voor zichzelf. Daarboven gaat de kroon groter leven. */
@@ -126,7 +128,7 @@ export class Wereld {
     const T = info(t), m = this.maten(t, t === 'kasteel' ? 'kasteel1' : ''), q: Blok = { x, z, rot, ...m }; const gr = this.kaart.buiten(x, z, m.d / 2 + 12); if (gr) return gr; if (T.volk && !this.vrijOntgrendeld && this.vreemdVolk) { const f = this.vreemdVolk(T.volk); if (f) return f; } if (T.techniek && !this.technieken.has(T.techniek) && !this.vrijOntgrendeld) return 'Nog niet ontdekt'; if (T.uniek && [...this.gebouwen.values()].some(g => g.type === t && g.id !== behalve && g.id !== this.oudWonder)) return `Je hebt al een ${T.naam.toLowerCase()}`;
     if (t === 'fort') for (const g of this.gebouwen.values()) { const d = Math.hypot(g.x - x, g.z - z); if (g.type === 'fort' && g.id !== behalve && d < 420) return 'Te dicht bij een ander fort'; if (g.type === 'kasteel' && d < 340) return 'Een fort hoort in het veld, niet naast de burcht'; }
     const b = this.botst(q, behalve); if (b && !(b.type === 'huis' && b.staat === 'leeg')) { if (!koop || T.groep === 'burcht') return 'Er staat al iets'; const u = this.uitkoop(q, behalve); if (u.fout) return u.fout; } if (!this.kavels.wegVrij(q)) return 'Ligt op een weg'; if (this.muurRaakt(q, 1.6)) return 'Raakt de stadsmuur'; if (this.poortRaakt(q)) return 'Houd het plein bij de poort vrij'; const br = this.buurland?.raakt(q); if (br) return br;
-    let lo = 1e9, hi = -1e9; for (const ex of [-1, 0, 1]) for (const ez of [-1, 0, 1]) { const p = naarWereld(q, ex * m.b / 2, ez * m.d / 2), h = this.kaart.hoogte(p.x, p.z); if (!(T.plek === 'oever' && (opKade(t) ? ez > 0 : ez < 0))) lo = Math.min(lo, h); hi = Math.max(hi, h); } if (lo < .5) return T.plek === 'oever' ? 'Iets verder op de kant' : 'Te nat'; if (hi - lo > Math.max(5, m.b * .22) && T.groep !== 'burcht') return 'Te steil'; if (T.plek && this.plekWaarde(t, x, z) < .16) return `Zoek een betere plek: ${T.plekUitleg!.toLowerCase()}`; return null;
+    let lo = 1e9, hi = -1e9; for (const ex of [-1, 0, 1]) for (const ez of [-1, 0, 1]) { const p = naarWereld(q, ex * m.b / 2, ez * m.d / 2), h = this.kaart.hoogte(p.x, p.z); if (!(T.plek === 'oever' && (opKade(t) ? ez > 0 : ez < 0))) lo = Math.min(lo, h); hi = Math.max(hi, h); } if (lo < .5) return T.plek === 'oever' ? 'Iets verder op de kant' : 'Te nat'; if (hi - lo > Math.max(5, (this.ruig ? Math.max(m.b, m.d) : m.b) * .22) && T.groep !== 'burcht') return 'Te steil'; if (T.plek && this.plekWaarde(t, x, z) < .16) return `Zoek een betere plek: ${T.plekUitleg!.toLowerCase()}`; return null;
   }
   /** Bouwt een gebouw (de speler). */
   plaats(t: GebouwType, x: number, z: number, rot: number, gratis = false): Uitslag {

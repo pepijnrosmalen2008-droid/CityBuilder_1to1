@@ -21,6 +21,10 @@ export const STOF = {
   roestrood: 32, terracotta: 33, bruinrood: 34, zand: 35, zeil: 36, leer: 37, pompoen: 38, appelgroen: 39,
   creme: 40, donkerhout: 41, hout: 42, lichthout: 43, nacht: 44, leiblauw: 45, vuur: 46, vlam: 47,
 } as const;
+/** Vlaggen zijn blauw gebakken. De stofkleuren van de zes huizen liggen op één rij in het palet, dus een ander huis is een paar vakjes opzij: van ons, Valmeren, Lysoord, Doornwoud, Oostmark en Haldaan. */
+export const VLAG = [0, STOF.rood, STOF.petrol, STOF.groen, STOF.paars, STOF.oranje].map((k, i) => i ? k - STOF.blauw : 0);
+/** Bouwstand van een gebouw dat af is; wat erbovenop komt zegt van welk huis de vlag is. */
+export const AF = 999, vlagVan = (huis: number) => AF + (VLAG[huis] ?? 0);
 /** Bewegende onderdelen in de shader. */
 export const DEEL = { vast: 0, wiek: 1, doek: 2, beenL: 3, beenR: 4, armL: 5, armR: 6,
   // Vanaf hier mensen: knieën en ellebogen buigen, het lijf draait mee, de rok volgt de benen (zie `beweeg` in bieb.ts).

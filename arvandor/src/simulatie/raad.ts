@@ -25,11 +25,12 @@ export interface Bond { tegen: number; leden: number[]; sinds: number }
 /** Wat er op tafel ligt. Goud en schatting zijn positief als wij het krijgen. */
 export interface Voorstel { /** Provincies die wij krijgen. */ land: number[]; /** Provincies die wij afstaan. */ af: number[]; goud: number; schatting: number; leen: boolean }
 export const LEEG = (): Voorstel => ({ land: [], af: [], goud: 0, schatting: 0, leen: false });
-export const TEGENSTAND: { naam: string; uitleg: string; goud: number; leger: number; lust: number; haast: number; respijt: [number, number] }[] = [
-  { naam: 'Vredig', uitleg: 'De andere vorsten vallen ons niet aan. Ze bouwen en vechten wel met elkaar.', goud: .9, leger: .9, lust: -99, haast: 1.2, respijt: [999, 999] },
-  { naam: 'Gewoon', uitleg: 'Wie zwak staat krijgt een gezant met eisen. Na een paar jaar rust.', goud: 1, leger: 1, lust: 3, haast: .9, respijt: [40, 16] },
-  { naam: 'Fel', uitleg: 'Ze groeien sneller, bereiden zich korter voor en sluiten eerder een bond tegen ons.', goud: 1.3, leger: 1.18, lust: 11, haast: .7, respijt: [26, 9] },
-  { naam: 'Meedogenloos', uitleg: 'Rijke, sterke buren die geen zwakte laten liggen.', goud: 1.7, leger: 1.4, lust: 17, haast: .5, respijt: [16, 5] },
+/** Hoe graag de andere vorsten vechten. Hoe goed ze bouwen staat hier los van: zie OPBOUW in bouwplan.ts. */
+export const TEGENSTAND: { naam: string; uitleg: string; leger: number; lust: number; haast: number; respijt: [number, number] }[] = [
+  { naam: 'Vredig', uitleg: 'Ze vallen ons niet aan. Onderling bouwen en vechten ze wel.', leger: .9, lust: -99, haast: 1.2, respijt: [999, 999] },
+  { naam: 'Gewoon', uitleg: 'Wie zwak staat krijgt een gezant met eisen. De eerste jaren is het rustig.', leger: 1, lust: 3, haast: .9, respijt: [40, 16] },
+  { naam: 'Fel', uitleg: 'Ze bereiden zich korter voor, sluiten eerder een bond tegen ons en houden een vijfde meer soldaten.', leger: 1.18, lust: 11, haast: .7, respijt: [26, 9] },
+  { naam: 'Meedogenloos', uitleg: 'Ze laten geen zwakte liggen en houden twee vijfde meer soldaten dan hun kazernes aankunnen.', leger: 1.4, lust: 17, haast: .5, respijt: [16, 5] },
 ];
 /** Zo lang staat een vreemd wonder overeind voor het wint, en zo lang moeten de relikwieën bij elkaar zijn. */
 export const VREEMD = { bouw: 30, wonder: 36, relieken: 24 };
@@ -40,6 +41,10 @@ export class Raad {
   constructor(private r: Rijk) { this.rng = new Rng(r.w.seed ^ 0x71c5); }
   private get w() { return this.r.w; }
   private get o() { return this.r.o; }
+  /** Strijdlust van een huis: eigen instelling, of die van de rest. */ felVan(h: number) { return this.r.huizen[h]?.fel ?? this.tegenstand; }
+  standVan(h: number) { return TEGENSTAND[this.felVan(h)]; }
+  /** Zet bouwkunst of strijdlust van één huis; -1 is weer gelijk aan de rest. */
+  stel(h: number, wat: 'opbouw' | 'fel', v: number) { const q = this.r.huizen[h]; if (!q || !h) return; if (v < 0) delete q[wat]; else q[wat] = Math.min(3, v); this.r.versie++; }
   get stand() { return TEGENSTAND[this.tegenstand]; }
   private naam(h: number) { return this.r.huizen[h].naam; }
   private dat(m: number) { return this.w.tel + Math.round(m * MAAND); }
@@ -55,7 +60,7 @@ export class Raad {
   sleutel(a: number, b: number) { return a < b ? `${a}-${b}` : `${b}-${a}`; }
   bestand(a: number, b: number, m: number) { this.akkoord[this.sleutel(a, b)] = this.dat(m); const h = this.r.huizen[a || b]; if (!a || !b) h.bestandTot = Math.max(h.bestandTot, this.dat(m)); }
   /** Mag huis a nu een oorlog tegen b beginnen? */
-  private magTegen(a: number, b: number) { const o = this.o, B = this.r.huizen[b]; if (a === b || !B || B.opstand || o.isVriend(a, b) || o.isVijand(a, b) || (this.akkoord[this.sleutel(a, b)] ?? 0) > this.w.tel) return false; if (this.bond && this.bond.tegen !== b && this.bond.leden.includes(a) && this.bond.leden.includes(b)) return false; return b ? true : this.tegenstand > 0 && this.plek(a) && this.w.tel >= this.r.huizen[a].bestandTot && this.w.maandNr >= this.stand.respijt[this.r.leer ? 0 : 1]; }
+  private magTegen(a: number, b: number) { const o = this.o, B = this.r.huizen[b]; if (a === b || !B || B.opstand || o.isVriend(a, b) || o.isVijand(a, b) || (this.akkoord[this.sleutel(a, b)] ?? 0) > this.w.tel) return false; if (this.bond && this.bond.tegen !== b && this.bond.leden.includes(a) && this.bond.leden.includes(b)) return false; return b ? true : this.felVan(a) > 0 && this.plek(a) && this.w.tel >= this.r.huizen[a].bestandTot && this.w.maandNr >= this.standVan(a).respijt[this.r.leer ? 0 : 1]; }
   /** Niet iedereen tegelijk: een huis wacht zijn beurt af tot een ander met ons klaar is, behalve in een bond. */
   private plek(a: number) { return !!(this.bond && !this.bond.tegen && this.bond.leden.includes(a)) || this.r.vorsten().filter(q => q.id !== a && q.leen === undefined && (q.band === 'oorlog' || (q.plan?.h === 0 && q.plan.f > 0))).length < (this.tegenstand > 1 ? 2 : 1); }
   /** Kan het leger er echt komen? Over eigen grond tot aan de grens, of naar een kust waar de vloot het oppikt. */
@@ -70,7 +75,7 @@ export class Raad {
     for (const p of r.prov) {
       const e = p.eigenaar; if (p.zee || e < 0 || !this.magTegen(h.id, e) || !this.bereik(h.id, p)) continue; const recht = r.h.h[p.id].heer === h.id, heilig = r.k.relieken.includes(p.id), schat = p.id === r.thuis.id && !e; if (!macht.has(e)) macht.set(e, this.kamp(e)); const v = mij / macht.get(e)!, wankel = r.d.wankel(e), wonder = r.huizen[e].wonder ?? (e ? 0 : r.k.wonder);
       let n = -5 + p.welvaart * 9 - p.fort * 2.4 + clamp((v - 1) * 15, -28, 20) - (e ? o.onder[h.id][e] : h.relatie) * .2 - moe * .9 + (this.vrees[e] ?? 0) * .22 - (1 - r.st.lust(h.id, e)) * 16 + { krijgshaftig: 9, handelsgeest: -10, vroom: -3, sluw: o.vijanden(e).length ? 11 : 1, eigen: 0 }[h.aard]; let waarom = v > 1.5 ? 'Ziet een zwakke buur' : 'Wil meer land'; if (!heeft.has(p.goed)) { n += 5; waarom = `Heeft zelf geen ${p.goed}`; } if (heilig) { n += h.aard === 'vroom' ? 15 : 7; waarom = 'Wil de relikwie bezitten'; } if (recht) { n += 17; waarom = `Noemt ${p.naam} oud bezit`; }
-      if (wonder > 6 && p.id === r.huizen[e].hoofd) { n += 22; waarom = 'Wil het wonder niet laten slagen'; } if (this.bond?.tegen === e && this.bond.leden.includes(h.id)) { n += 20; waarom = `Hoort bij de bond tegen ${this.naam(e)}`; } if (wankel > .12) { n += wankel * 15; if (wankel > .4) waarom = r.d.regent(e) !== undefined ? `Bij ${this.naam(e)} zit er geen echte vorst op de troon` : `Test de nieuwe vorst van ${this.naam(e)}`; } if (r.d.aanspraak(h.id, e)) { n += 3 + wankel * 14 + (!e && (r.d.eis[h.id] ?? 0) > w.maandNr ? 12 : 0); if (wankel > .2) waarom = `Heeft familie met recht op de troon van ${this.naam(e)}`; } if (!e) n += this.stand.lust; if (schat) { n += 2; waarom = v > 1.5 ? 'Ziet een rijke stad met te weinig soldaten' : 'Wil schatting van onze stad'; } K.push({ s: schat ? 'schat' : 'land', p: p.id, h: e, waarom, n });
+      if (wonder > 6 && p.id === r.huizen[e].hoofd) { n += 22; waarom = 'Wil het wonder niet laten slagen'; } if (this.bond?.tegen === e && this.bond.leden.includes(h.id)) { n += 20; waarom = `Hoort bij de bond tegen ${this.naam(e)}`; } if (wankel > .12) { n += wankel * 15; if (wankel > .4) waarom = r.d.regent(e) !== undefined ? `Bij ${this.naam(e)} zit er geen echte vorst op de troon` : `Test de nieuwe vorst van ${this.naam(e)}`; } if (r.d.aanspraak(h.id, e)) { n += 3 + wankel * 14 + (!e && (r.d.eis[h.id] ?? 0) > w.maandNr ? 12 : 0); if (wankel > .2) waarom = `Heeft familie met recht op de troon van ${this.naam(e)}`; } if (!e) n += this.standVan(h.id).lust; if (schat) { n += 2; waarom = v > 1.5 ? 'Ziet een rijke stad met te weinig soldaten' : 'Wil schatting van onze stad'; } K.push({ s: schat ? 'schat' : 'land', p: p.id, h: e, waarom, n });
     }
     return K;
   }
@@ -94,7 +99,7 @@ export class Raad {
     // Een sterke tegenstander, een goede band of twee oorlogen tegelijk: dan maar niet.
     if (P.f < 2 && !vol && (v < (h.aard === 'krijgshaftig' ? .72 : .88) || band > 34 || o.vijanden(h.id).length > 1)) { if (P.f && onsDoel) w.meld('goed', 'duif', `${h.naam} ziet af van oorlog`, v < .9 ? `Ze hebben onze soldaten geteld en laten ${p.naam} met rust.` : 'De troepen aan de grens gaan naar huis. De band is er te goed voor.'); this.laat(h); return; }
     if (!over) return;
-    if (P.f === 0) { P.f = 1; P.sinds = w.tel; P.klaar = this.dat((4 + this.rng.next() * 3) * this.stand.haast); r.versie++; const kent = this.kent(h), z = this.verzamel(h), q = z >= 0 ? r.v.zetel(z) : null; if (onsDoel) w.meld('gevaar', 'oog', kent ? `${h.naam} bereidt een aanval voor` : 'Geruchten over een leger', `${kent > 1 ? `Onze gezant: ${P.waarom.toLowerCase()}. ` : ''}${z >= 0 ? `Er komen troepen bijeen in ${r.prov[z].naam}. ` : ''}Versterk het leger, stuur een geschenk of zoek een bondgenoot.`, q ? { x: q.x, z: q.z } : undefined); else { o.noteer('oog', `${h.naam} verzamelt troepen bij de grens met ${this.naam(e)}`); if (o.isVriend(0, e) && kent) w.meld('let', 'oog', `${h.naam} heeft plannen met ${this.naam(e)}`, `Het gaat ze om ${p.naam}. Onze bondgenoot zal om hulp vragen.`); } return; }
+    if (P.f === 0) { P.f = 1; P.sinds = w.tel; P.klaar = this.dat((4 + this.rng.next() * 3) * this.standVan(h.id).haast); r.versie++; const kent = this.kent(h), z = this.verzamel(h), q = z >= 0 ? r.v.zetel(z) : null; if (onsDoel) w.meld('gevaar', 'oog', kent ? `${h.naam} bereidt een aanval voor` : 'Geruchten over een leger', `${kent > 1 ? `Onze gezant: ${P.waarom.toLowerCase()}. ` : ''}${z >= 0 ? `Er komen troepen bijeen in ${r.prov[z].naam}. ` : ''}Versterk het leger, stuur een geschenk of zoek een bondgenoot.`, q ? { x: q.x, z: q.z } : undefined); else { o.noteer('oog', `${h.naam} verzamelt troepen bij de grens met ${this.naam(e)}`); if (o.isVriend(0, e) && kent) w.meld('let', 'oog', `${h.naam} heeft plannen met ${this.naam(e)}`, `Het gaat ze om ${p.naam}. Onze bondgenoot zal om hulp vragen.`); } return; }
     if (P.f === 1) { /* geen eis zonder leger aan de grens */ const z = this.verzamel(h), A = o.legers.filter(l => l.huis === h.id && !l.vloot && !l.tocht); if (z >= 0 && w.tel - P.sinds < MAAND * 14 && A.length && !A.some(l => l.prov === z) && A.some(l => l.pad.includes(z)) || (w.tel - P.sinds < MAAND * 16 && o.overzee(h) && o.scheepsruim(h) < o.invasie(h) * .6)) { P.klaar = this.dat(1); return; } if (onsDoel) { P.f = 2; P.klaar = this.dat(1.5); this.ultimatum(h); return; } if (this.zwicht(h, e, p, v)) return; o.verklaar(h.id, e); this.naarOorlog(h); return; }
     this.weiger(h);
   }
@@ -210,7 +215,7 @@ export class Raad {
 
   // ─── De maand ───
   maand() {
-    const { r, w } = this; this.innen(); this.bondStap(); this.reliekStand(); for (const h of r.vorsten()) { if (!r.landen(h.id).length) { h.plan = undefined; continue; } if (h.leen !== undefined && (!r.landen(h.leen).length || r.huizen[h.leen].opstand)) this.eindLeen(h); h.goud = Math.min(2600, Math.max(0, (h.goud ?? 0) + (this.stand.goud - 1) * (30 + r.landen(h.id).length * 22))); if (h.leen !== undefined) { this.volgHeer(h); continue; } if (h.band === 'oorlog') { h.sindsOorlog ??= w.tel; this.vredesgezant(h); } else h.sindsOorlog = undefined; if (!h.plan) this.kies(h); else this.volgPlan(h); }
+    const { r, w } = this; this.innen(); this.bondStap(); this.reliekStand(); for (const h of r.vorsten()) { if (!r.landen(h.id).length) { h.plan = undefined; continue; } if (h.leen !== undefined && (!r.landen(h.leen).length || r.huizen[h.leen].opstand)) this.eindLeen(h); h.goud = Math.min(2600, Math.max(0, h.goud ?? 0)); if (h.leen !== undefined) { this.volgHeer(h); continue; } if (h.band === 'oorlog') { h.sindsOorlog ??= w.tel; this.vredesgezant(h); } else h.sindsOorlog = undefined; if (!h.plan) this.kies(h); else this.volgPlan(h); }
     if (!this.stil(5) && w.maandNr > 9 && !this.gezanten.length && this.rng.next() < .3) { const K = r.vorsten().filter(h => r.landen(h.id).length && h.band !== 'oorlog'); if (K.length) this.bezoek(K[Math.floor(this.rng.next() * K.length)]); } for (const k in this.akkoord) if (this.akkoord[k] < w.tel) delete this.akkoord[k];
   }
   /** Een leenman vecht mee waar zijn heer vecht. */

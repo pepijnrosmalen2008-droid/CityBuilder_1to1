@@ -1,4 +1,5 @@
 import { Bundel, GOEDEREN, GOED_LIJST, Goed, isVerre } from '../core/goederen';
+import { info } from '../core/gebouwen';
 import { clamp, lerp } from '../core/math';
 import type { Wereld } from './wereld';
 
@@ -42,12 +43,15 @@ export class Markt {
   /** Alles kopen wat er mist. De voorraad mag hier even boven de schuren uitkomen: het gaat meteen naar de bouwplaats. */
   koopTekort(mat: Bundel, /** Wat er daarna nog over moet zijn. */ rest = 0): string | null { const w = this.w, t = this.tekort(mat); if (!t) return this.open ? null : 'Bouw eerst een marktplein of een haven'; if (w.goud < t.goud + rest) return `Nog ${Math.ceil(t.goud + rest - w.goud)} goud nodig`; for (const [g, n] of t.mis) { this.kwijt(g, this.waarde(g, n, true)); w.voorraad[g] += n; this.schuif(g, n); } return null; }
 
+  /** Eten halen de kooplui zo lang er iets in de kas zit; voor hout, steen en ijzer blijft altijd een maand aan uitgaven liggen, zodat bouwen niet wacht op een voorraad die niemand gebruikt. */
+  bodem(g: Goed) { if (g === 'graan' || g === 'meel' || g === 'brood') return 60; let u = 0; for (const n of Object.values(this.w.vorigeMaand.uit)) u += n; return Math.max(240, Math.min(1500, u)); }
   /** Tien keer per maand: overschot verkopen, tekort aanvullen, en de koersen laten herstellen. */
   stap(f: number) {
     const w = this.w, V = w.voorraad, haven = this.havens(), D = this.diepte(haven), cap = ((w.stat.dekking.markt > 0 ? 14 : 0) + haven * 85) * f * w.mult.handel, vast = cap > 0 ? w.bewaard() : {};
-    for (const g of GOED_LIJST) { this.koers[g] = lerp(this.koers[g], this.doel[g], 1 - Math.exp(-HERSTEL * f)); const h = w.handel[g]; if (cap <= 0 || !h.aan) continue; const max = h.max >= 400 ? Math.max(h.max, (vast[g] ?? 0) * 1.1) : h.max; if (V[g] > max) { if (this.koers[g] < BODEM) continue; const n = Math.min(cap, V[g] - max), p = this.prijs(g, false, haven); w.stop(g, -n); w.ontvang('Handel', n * p); this.schuif(g, -n, D); } else if (V[g] < h.min && w.goud > 60) { if (this.koers[g] > PLAFOND) continue; const n = Math.min(cap * .8, h.min - V[g]), p = this.prijs(g, true, haven); w.stop(g, n); this.kwijt(g, n * p); this.schuif(g, n, D); } }
+    for (const g of GOED_LIJST) { this.koers[g] = lerp(this.koers[g], this.doel[g], 1 - Math.exp(-HERSTEL * f)); const h = w.handel[g]; if (cap <= 0 || !h.aan) continue; const max = h.max >= 400 ? Math.max(h.max, (vast[g] ?? 0) * 1.1) : h.max; if (V[g] > max) { if (this.koers[g] < BODEM) continue; const n = Math.min(cap, V[g] - max), p = this.prijs(g, false, haven); w.stop(g, -n); w.ontvang('Handel', n * p); this.schuif(g, -n, D); } else if (V[g] < h.min && w.goud > this.bodem(g)) { if (this.koers[g] > PLAFOND) continue; const n = Math.min(cap * .8, h.min - V[g]), p = this.prijs(g, true, haven); w.stop(g, n); this.kwijt(g, n * p); this.schuif(g, n, D); } }
   }
-  maand() { this.uitV = this.uit; this.uit = {}; for (const g of GOED_LIJST) { const l = this.loop[g]; l.push(+this.koers[g].toFixed(2)); if (l.length > 18) l.shift(); } }
-  naarJson() { return { koers: { ...this.koers }, doel: { ...this.doel }, reden: { ...this.reden }, loop: this.loop, uit: { ...this.uit }, uitV: { ...this.uitV } }; }
-  vanJson(j?: ReturnType<Markt['naarJson']>) { if (!j) return; for (const k of ['koers', 'doel', 'reden', 'loop'] as const) Object.assign(this[k], j[k]); this.uit = { ...j.uit }; this.uitV = { ...j.uitV }; }
+  /** In een dorp zonder smid koopt niemand ijzer in. Vanaf de eerste smidse houden de kooplui er wat van achter de hand. */ smid = true;
+  maand() { if (!this.smid && [...this.w.gebouwen.values()].some(g => g.staat === 'klaar' && info(g.type).vraagt?.ijzer)) { this.smid = true; const h = this.w.handel.ijzer; if (!h.min) { h.min = 40; this.w.meld('goed', 'ijzer', 'De smid vraagt ijzer', 'De kooplui zorgen vanaf nu dat er 40 ijzer in huis is. Aanpassen kan bij Economie.'); } } this.uitV = this.uit; this.uit = {}; for (const g of GOED_LIJST) { const l = this.loop[g]; l.push(+this.koers[g].toFixed(2)); if (l.length > 18) l.shift(); } }
+  naarJson() { return { koers: { ...this.koers }, doel: { ...this.doel }, reden: { ...this.reden }, loop: this.loop, uit: { ...this.uit }, uitV: { ...this.uitV }, smid: this.smid }; }
+  vanJson(j?: ReturnType<Markt['naarJson']>) { if (!j) return; for (const k of ['koers', 'doel', 'reden', 'loop'] as const) Object.assign(this[k], j[k]); this.uit = { ...j.uit }; this.uitV = { ...j.uitV }; this.smid = j.smid ?? true; }
 }

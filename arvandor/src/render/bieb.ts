@@ -173,6 +173,7 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
   beweeg(q, nn, e.y, p.w * 4.);
   vU = u;
 #if MENS == 0 && STRIJD == 0
+  if (iB.w > 900. && e.y > 1.5 && e.y < 2.5 && abs(u.x - ${(((16 + STOF.blauw) % 8 + .5) / 8).toFixed(4)}) < .02 && abs(u.y - ${((Math.floor((16 + STOF.blauw) / 8) + .5) / 8).toFixed(4)}) < .02) vU.x += (iB.w - 999.) / 8.; // de vlag van het huis dat hier woont
   vRu = 0.; { float y0 = q.y; bool weg = deksel(q); if (iB.w < 0. && weg) vRu = 1.; if (weg && e.x < ${num(LAGEN.indexOf('schors') + 1)} && abs(nn.y) < .5) vU.y += (y0 - q.y) / MAAT_L[int(e.x + .5)]; } // stenen houden hun maat
 #endif
   vL = q; q *= MAATVAN; float c = cos(iA.w), s = sin(iA.w); mat3 R = mat3(c, 0., -s, 0., 1., 0., s, 0., c); vW = R * q + iA.xyz; vN = R * nn;

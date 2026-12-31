@@ -113,12 +113,13 @@ export class Wijd {
   private stadVan(w: Wereld) { for (const p of this.plaatsen.values()) if (p.w === w) return p.stad; return null; }
   breek(w: Wereld, sleutel: string) { const s = this.stadVan(w); if (s) { s.breek(sleutel); s.werkBij(); this.versie++; } }
   belegerd(w: Wereld, aan: boolean) { const s = this.stadVan(w); if (s) { s.beleg = aan; if (!aan) s.herstel(); s.werkBij(); this.versie++; } }
-  private plaats(prov: number, w: Wereld) { const oud = this.plaatsen.get(prov); if (oud?.w === w) return; if (oud) { this.k.scene.remove(oud.huizen); oud.huizen.geometry.dispose(); oud.dek.weg(); } const stad = new Stad(this.k, this.bieb, w, null), q = this.v.zetel(prov)!; stad.werkBij(); const dek = new Deklaag(this.k, this.t, this.u.uInfo, w, this.uvVeld(), this.wegMat.mat); dek.werkBij(); this.plaatsen.set(prov, { prov, w, stad, dek, huizen: this.blokjes(w), v: this.stand(w), x: q.x, z: q.z, r: 330 }); this.versie++; }
-  private stand(w: Wereld) { return `${w.versie}|${w.muurVersie}|${w.net.versie}|${this.bieb.versie}`; }
+  private plaats(prov: number, w: Wereld) { const oud = this.plaatsen.get(prov); if (oud?.w === w) return; if (oud) { this.k.scene.remove(oud.huizen); oud.huizen.geometry.dispose(); oud.dek.weg(); } const stad = new Stad(this.k, this.bieb, w, null), q = this.v.zetel(prov)!; stad.vanHuis(this.heer(prov)); stad.werkBij(); const dek = new Deklaag(this.k, this.t, this.u.uInfo, w, this.uvVeld(), this.wegMat.mat); dek.werkBij(); this.plaatsen.set(prov, { prov, w, stad, dek, huizen: this.blokjes(w), v: this.stand(w, prov), x: q.x, z: q.z, r: 330 }); this.versie++; }
+  private heer(prov: number) { return Math.max(0, this.v.rijk.prov[prov].eigenaar); }
+  private stand(w: Wereld, prov: number) { return `${this.heer(prov)}|${w.versie}|${w.muurVersie}|${w.net.versie}|${this.bieb.versie}`; }
   /** Stadjes groeien door: wat er veranderde wordt bijgewerkt, het dichtstbijzijnde eerst en nooit alles tegelijk. */
   private groei(x: number, z: number) {
-    let b: Plaats | null = null, bs = 1e9; for (const p of this.plaatsen.values()) { const nieuw = p.v !== this.stand(p.w) || p.stad.kapot, d = Math.hypot(p.x - x, p.z - z), s = d + (nieuw ? 0 : 1e5) + (p.beurt ?? 0); if (!nieuw && (d > 1500 || !p.stad.bouwers.length)) continue; if (s < bs) { bs = s; b = p; } } if (!b) return; for (const p of this.plaatsen.values()) p.beurt = p === b ? 6000 : (p.beurt ?? 0) * .7;
-    if (b.v !== this.stand(b.w)) { b.v = this.stand(b.w); this.k.scene.remove(b.huizen); b.huizen.geometry.dispose(); const aan = b.huizen.visible; b.huizen = this.blokjes(b.w); b.huizen.visible = aan; b.dek.werkBij(); this.versie++; } if (b.stad.werkBij()) this.versie++;
+    let b: Plaats | null = null, bs = 1e9; for (const p of this.plaatsen.values()) { const nieuw = p.v !== this.stand(p.w, p.prov) || p.stad.kapot, d = Math.hypot(p.x - x, p.z - z), s = d + (nieuw ? 0 : 1e5) + (p.beurt ?? 0); if (!nieuw && (d > 1500 || !p.stad.bouwers.length)) continue; if (s < bs) { bs = s; b = p; } } if (!b) return; for (const p of this.plaatsen.values()) p.beurt = p === b ? 6000 : (p.beurt ?? 0) * .7;
+    if (b.v !== this.stand(b.w, b.prov)) { b.v = this.stand(b.w, b.prov); b.stad.vanHuis(this.heer(b.prov)); this.k.scene.remove(b.huizen); b.huizen.geometry.dispose(); const aan = b.huizen.visible; b.huizen = this.blokjes(b.w); b.huizen.visible = aan; b.dek.werkBij(); this.versie++; } if (b.stad.werkBij()) this.versie++;
   }
   /** De wegen tussen de steden, met een brug waar ze water kruisen. */
   private legWegen() {

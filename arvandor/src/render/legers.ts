@@ -10,6 +10,7 @@ import { ROMP } from '../simulatie/slag/slag';
 import type { Mars, Plek, Veldtocht } from '../simulatie/veldtocht';
 import type { Beeld } from './beeld';
 import { BelegBeeld } from './beleg';
+import { vlagVan } from './lagen';
 import { Bieb, Emmers, STAP_I, Verzameling, strijdMaterialen } from './bieb';
 import { DEK, TWEEDE, Vlakken, lineair } from './slagbeeld';
 import { DOET, HOUDING, UITERLIJK } from './strijd';
@@ -61,7 +62,7 @@ export class LegersBeeld {
   /** Tenten, vuren en vaandels achter een leger dat stilligt. */
   private kamp(g: Groep) {
     const l = g.l, P = g.plek, tenten = clamp(Math.round(troepTel(l.troep) / 26), 4, 15), sl = l.vloot || l.los || P.loopt || this.weg.has(l.id) || (l.post && g.stil < 4) ? '' : `${Math.round(P.x)}|${Math.round(P.z)}|${tenten}`; if (sl === g.kamp) return; if (g.kamp) { const [x, z] = g.kamp.split('|').map(Number); this.kampen.haal(-l.id, x, z, 110); } g.kamp = sl; this.B.k.schVuil[0] = this.B.k.schVuil[1] = true; if (!sl) return;
-    const K = this.v.C.kaart, w = this.v.rijk.w, co = Math.cos(P.rot), si = Math.sin(P.rot), M = this.B.bieb, zet = (n: string, lx: number, lz: number, rot: number, s = 1) => { const x = P.x + co * lx + si * lz, z = P.z - si * lx + co * lz, y = K.hoogte(x, z), nr = M.nr.get(n); if (nr === undefined || y < 1.4 || w.net.wegBij({ x, z }, 5) || w.gebouwenBij(x, z, 16).length || (l.post && this.v.dicht(x, z, false))) return; this.kampen.voeg(nr, x, y, z, P.rot + rot, s, (l.huis * .19 + .07) % 1, 0, 999, -l.id); };
+    const K = this.v.C.kaart, w = this.v.rijk.w, co = Math.cos(P.rot), si = Math.sin(P.rot), M = this.B.bieb, zet = (n: string, lx: number, lz: number, rot: number, s = 1) => { const x = P.x + co * lx + si * lz, z = P.z - si * lx + co * lz, y = K.hoogte(x, z), nr = M.nr.get(n); if (nr === undefined || y < 1.4 || w.net.wegBij({ x, z }, 5) || w.gebouwenBij(x, z, 16).length || (l.post && this.v.dicht(x, z, false))) return; this.kampen.voeg(nr, x, y, z, P.rot + rot, s, (l.huis * .19 + .07) % 1, 0, vlagVan(l.huis), -l.id); };
     for (let i = 0; i < tenten; i++) { const kol = i % 5, rij = Math.floor(i / 5), h = hash01(l.id, i, 5); zet('tent', (kol - 2) * 10.5 + (h - .5) * 3, -40 - rij * 11 + (h * 7 % 1 - .5) * 2.4, (h - .5) * .9 + (rij % 2 ? Math.PI : 0), .95 + h * .3); if (h > .7) zet(h > .85 ? 'kratten' : 'vaten', (kol - 2) * 10.5 + 5, -40 - rij * 11 - 2, h * 9); } for (const [x, z] of [[-16, -33], [2, -34.5], [19, -33]]) zet('fakkel', x, z, 0); zet('banier', -7, -35, 0, 1.15); zet('banier', 9, -35, 0, 1.15); zet('kar', 30, -44, 1.1); zet('houtstapel', -30, -40, .4, .8);
   }
 

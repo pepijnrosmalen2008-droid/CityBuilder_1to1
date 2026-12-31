@@ -10,6 +10,7 @@ import type { Wereld } from '../simulatie/wereld';
 import type { Beeld } from './beeld';
 import type { Emmers, Verzameling } from './bieb';
 import type { Fig, Groep } from './legers';
+import { vlagVan } from './lagen';
 import { Deeltjes } from './slagbeeld';
 import { DOET, HOUDING } from './strijd';
 
@@ -67,7 +68,7 @@ export class BelegBeeld {
   /** Wachtposten op de wegen rond een stad die uitgehongerd wordt. */
   private posten(T: Toneel) {
     const { p, R, w } = T, k = T.burcht, n = R.aanpak === 'honger' && !R.binnen ? Math.round(clamp(R.dicht, .3, 1) * this.veel.post) : 0, sl = n ? `${n}|${R.door}|${w.muurVersie}` : ''; if (sl === T.postSl) return; if (T.postSl) for (const q of T.posten) this.kampen.haal(this.id(T), q.x, q.z, 14); T.postSl = sl; T.posten = []; this.B.k.schVuil[0] = this.B.k.schVuil[1] = true; if (!n || !k) return;
-    const D = this.bl.delen(p), L = this.bl.leger(p)[0], h = L ? this.v.halte(L) : k, a0 = Math.atan2(h.x - k.x, h.z - k.z), M = this.B.bieb, zet = (naam: string, x: number, z: number, rot: number, s = 1) => { const nr = M.nr.get(naam), y = this.v.C.kaart.hoogte(x, z); if (nr !== undefined && y > 1.2 && !this.v.dicht(x, z, false)) this.kampen.voeg(nr, x, y, z, rot, s, (R.door * .19 + .07) % 1, 0, 999, this.id(T)); };
+    const D = this.bl.delen(p), L = this.bl.leger(p)[0], h = L ? this.v.halte(L) : k, a0 = Math.atan2(h.x - k.x, h.z - k.z), M = this.B.bieb, zet = (naam: string, x: number, z: number, rot: number, s = 1) => { const nr = M.nr.get(naam), y = this.v.C.kaart.hoogte(x, z); if (nr !== undefined && y > 1.2 && !this.v.dicht(x, z, false)) this.kampen.voeg(nr, x, y, z, rot, s, (R.door * .19 + .07) % 1, 0, vlagVan(R.door), this.id(T)); };
     for (let i = 1; i <= n; i++) { const a = a0 + i / (n + 1) * Math.PI * 2, sx = Math.sin(a), sz = Math.cos(a); let r = k.r + 70; for (const d of D) { const dx = d.x - k.x, dz = d.z - k.z, l = dx * sx + dz * sz; if (l > 0 && Math.abs(dx * sz - dz * sx) < 26) r = Math.max(r, l + 46); } for (const e of [0, 14, 30, 48]) { const x = k.x + sx * (r + e), z = k.z + sz * (r + e); if (this.v.C.kaart.hoogte(x, z) < 1.4 || this.v.dicht(x, z, false)) continue; T.posten.push({ x, z, rot: a + Math.PI }); zet('tent', x + sx * 7, z + sz * 7, a + hash01(p.id, i) * .8, .95); zet('fakkel', x + sz * 2.6, z - sx * 2.6, 0); if (i % 2) zet('banier', x - sz * 3.4 + sx * 2, z + sx * 3.4 + sz * 2, a, 1.05); break; } }
   }
 
