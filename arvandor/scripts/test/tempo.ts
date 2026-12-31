@@ -1,0 +1,6 @@
+// Hoe traag is deze machine? Een vast rekensommetje, gemeten naast een gewone ontwikkelmachine (1 = even snel, 2 = twee keer zo traag).
+// De gedeelde testmachine is de ene keer anderhalf keer zo traag als de andere; zo meet een tijdlimiet het spel en niet de buren.
+const GEWOON = 4;
+const som = () => { const n = 60000, a = new Float64Array(n), k = new Int32Array(n); let z = 12345; for (let i = 0; i < n; i++) { z = (Math.imul(z, 1103515245) + 12345) & 0x7fffffff; a[i] = z / 0x7fffffff; k[i] = z % n; } let s = 0; for (let r = 0; r < 14; r++) for (let i = 0; i < n; i++) { const q = k[i]; s += Math.sqrt(a[q] * a[i] + r); if (s > 1e6) s -= 1e6; a[q] = a[q] * .5 + .25; } const m = new Map<number, number>(); for (let i = 0; i < 20000; i++) m.set(k[i], i); return s + m.size; };
+/** Meet tussen het rekenen door mee: tik() af en toe aanroepen, factor() geeft hoeveel trager dan gewoon het ging. Nooit streng en nooit ruimer dan drie keer. */
+export class Tempo { private T: number[] = []; constructor() { for (let i = 0; i < 6; i++) som(); } tik() { const t = performance.now(); som(); this.T.push(performance.now() - t); } factor() { const T = this.T.sort((a, b) => a - b); return Math.min(3, Math.max(1, T[Math.floor(T.length * .8)] / GEWOON)); } }
