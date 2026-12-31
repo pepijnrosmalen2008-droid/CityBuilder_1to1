@@ -177,7 +177,7 @@ export class Raad {
       const n = Math.min(s.n, (V.goud ?? 0) + s.n * .75); V.goud = Math.max(0, (V.goud ?? 0) - s.n * .25); if (!s.aan) w.ontvang('Schatting', n); else A.goud = Math.min(2600, (A.goud ?? 0) + n * .5); }
   }
   /** Een provincie wisselt van heer aan de onderhandelingstafel. */
-  draagOver(p: Provincie, naar: number) { const { r, o } = this, oud = p.eigenaar; if (oud === naar) return; for (const l of [...o.legers]) if (!l.vloot && l.prov === p.id && !l.pad.length) { l.beleg = null; } p.eigenaar = naar; p.onrust = Math.max(p.onrust, r.h.h[p.id].heer === naar ? 14 : 34); p.garnizoen = Math.round(p.garnizoen * .5) + 25; r.v.buurland.eigendom(); if (oud > 0) { const H = r.huizen[oud], over = r.landen(oud); if (over.length && p.id === H.hoofd) H.hoofd = over.sort((a, b) => b.fort - a.fort)[0].id; } o.noteer('vlag', `${p.naam} gaat van ${this.naam(oud)} naar ${this.naam(naar)}`); r.versie++; }
+  draagOver(p: Provincie, naar: number) { const { r, o } = this, oud = p.eigenaar; if (oud === naar) return; for (const l of [...o.legers]) if (!l.vloot && l.prov === p.id && !l.pad.length) { l.beleg = null; } p.eigenaar = naar; if (!naar) r.af.veroverd(p); p.onrust = Math.max(p.onrust, r.h.h[p.id].heer === naar ? 14 : 34); p.garnizoen = Math.round(p.garnizoen * .5) + 25; r.v.buurland.eigendom(); if (oud > 0) { const H = r.huizen[oud], over = r.landen(oud); if (over.length && p.id === H.hoofd) H.hoofd = over.sort((a, b) => b.fort - a.fort)[0].id; } o.noteer('vlag', `${p.naam} gaat van ${this.naam(oud)} naar ${this.naam(naar)}`); r.versie++; }
 
   // ─── Anderen in beweging zetten ───
   /** Vraagt een bondgenoot mee te vechten. */

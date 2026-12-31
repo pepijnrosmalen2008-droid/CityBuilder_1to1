@@ -1,4 +1,4 @@
-import { Troepen, deel, samenstel, samenstelVloot, troepBij } from '../../core/eenheden';
+import { Eenheid, Troepen, deel, samenstel, samenstelVloot, troepBij } from '../../core/eenheden';
 import type { VeldSoort } from '../../core/kaart';
 import type { Aard as Landschap } from '../../core/landkaart';
 import { V2, dist2, lerp, puntInPolygoon } from '../../core/math';
@@ -50,4 +50,4 @@ export function maakSlag(p: SlagPlan): Slag {
 function gehucht2(w: Wereld) { w.vrijOntgrendeld = true; const p = Wegennet.lijn({ x: -430, z: -190 }, { x: 0, z: -150 }, { x: 430, z: -205 }); w.legWeg(p, 'weg', true); huizen(w, k => Math.abs(k.x) > 60 && Math.abs(k.x) < 260, .4, 14); const m = zoekPlek(w, 'molen', { x: 150, z: -190 }, 120); if (m) w.zet('molen', m.x, m.z, m.rot, 0, 1); }
 
 /** Een verzonnen leger voor een losse slag. */
-export function proefLeger(n: number, aard: Parameters<typeof samenstel>[1], tijdperk: number, o: { tuig?: number; garnizoen?: boolean; schepen?: number; landing?: boolean } = {}): Troepen { const t = n > 0 ? samenstel(n, aard, tijdperk, o) : {}; if (o.schepen) troepBij(t, samenstelVloot(o.schepen, aard, tijdperk, o.landing)); return t; }
+export function proefLeger(n: number, aard: Parameters<typeof samenstel>[1], tijdperk: number, o: { tuig?: number; garnizoen?: boolean; schepen?: number; landing?: boolean; eigen?: Eenheid } = {}): Troepen { const t = n > 0 ? samenstel(n, aard, tijdperk, o) : {}; if (o.schepen) troepBij(t, samenstelVloot(o.schepen, aard, tijdperk, o.landing)); return t; }

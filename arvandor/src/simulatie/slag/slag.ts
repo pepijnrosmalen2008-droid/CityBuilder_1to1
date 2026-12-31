@@ -1,4 +1,4 @@
-import { Eenheid, EenheidInfo, SchotSoort, Smeedwerk, Troepen, eenheid, isStuk, klap, troepLijst } from '../../core/eenheden';
+import { Eenheid, EenheidInfo, SchotSoort, Smeedwerk, Troepen, eenheid, isStuk, klap, smeedVal, troepLijst } from '../../core/eenheden';
 import { V2, clamp, lerp } from '../../core/math';
 import { Rng } from '../../core/rng';
 import type { Wereld } from '../wereld';
@@ -161,7 +161,7 @@ export class Slag {
     if (v.breuk || v.terug) { this.loop(m, v.ax + (m.plek % 7 - 3) * 2, v.az, i.snel * (v.breuk ? 1.06 : .95)); if (this.buiten(m.x, m.z)) m.weg = true; m.y = this.t.y(m.x, m.z); return; }
     const schut = !!i.schot && i.klasse !== 'tuig'; if (i.klasse === 'tuig') { this.stapTuig(m); return; }
     // Monniken verbinden de gewonden om zich heen.
-    if (i.geneest && m.her <= 0) { let g: Man | null = null, gh = .97; this.rond(m.x, m.z, 9, q => { if (q.v.kant === v.kant && q.i.klasse !== 'tuig' && q.hp / q.i.hp < gh) { gh = q.hp / q.i.hp; g = q; } }); if (g) { const q = g as Man; q.hp = Math.min(q.i.hp, q.hp + i.geneest * i.herlaad); m.her = i.herlaad; m.daad = 'slag'; m.daadT = 0; m.rot = naar(m.rot, Math.atan2(q.x - m.x, q.z - m.z), .6); } else m.her = .5; }
+    if (i.geneest && m.her <= 0 && (i.val < 4 || !m.doel)) { let g: Man | null = null, gh = .97; this.rond(m.x, m.z, 9, q => { if (q.v.kant === v.kant && q.i.klasse !== 'tuig' && q.hp / q.i.hp < gh) { gh = q.hp / q.i.hp; g = q; } }); if (g) { const q = g as Man; q.hp = Math.min(q.i.hp, q.hp + i.geneest * i.herlaad); m.her = i.herlaad; m.daad = 'slag'; m.daadT = 0; m.rot = naar(m.rot, Math.atan2(q.x - m.x, q.z - m.z), .6); } else m.her = .5; }
     const orde = v.orde, doelV = orde.s === 'val' ? this.vendels[orde.doel] : v.prooi, wijk = orde.s === 'ga' && !orde.val;
     // Zoek een tegenstander van dichtbij.
     if (this.tel % 4 === m.id % 4 || (m.doel && (m.doel.dood >= 0 || m.doel.weg || m.doel.aanBoord))) m.doel = wijk ? this.zoek(m, i.reik + .8, null) : this.zoek(m, v.gevecht ? (i.klasse === 'ruiter' ? 34 : 20) : schut ? 5 : i.reik + 2.2, doelV);
@@ -189,7 +189,7 @@ export class Slag {
   // ─── Klappen ───
   private voordeel(ay: number, by: number) { return 1 + clamp((ay - by) * .035, -.22, .25); }
   private sla(m: Man, t: Man, D: number) {
-    const i = m.i, v = m.v, p = this.partijen[v.kant]; m.her = i.herlaad * (.9 + this.rng.next() * .2); m.daad = 'slag'; m.daadT = 0; let mult = p.mult * (p.smid?.val[i.klasse] ?? 1) * this.voordeel(m.y, t.y) * (i.schot ? .5 : 1) * (v.formatie === 'los' ? .88 : 1); const front = Math.abs(hoek(Math.atan2(m.x - t.x, m.z - t.z) - t.rot)); let stoot = 1;
+    const i = m.i, v = m.v, p = this.partijen[v.kant]; m.her = i.herlaad * (.9 + this.rng.next() * .2); m.daad = 'slag'; m.daadT = 0; let mult = p.mult * smeedVal(p.smid, i) * this.voordeel(m.y, t.y) * (i.schot ? .5 : 1) * (v.formatie === 'los' ? .88 : 1); const front = Math.abs(hoek(Math.atan2(m.x - t.x, m.z - t.z) - t.rot)); let stoot = 1;
     if (i.stoot && i.klasse === 'ruiter') { const vaart = Math.hypot(m.vx, m.vz) / i.snel; if (vaart > .55 && v.rijd > 1.6) { const speer = t.i.klasse === 'speer' && front < 1.3 && t.loop < 2.5; if (speer) { this.wond(m, t.i.val * (t.i.bonus?.ruiter ?? 1) * .9, t, .6); this.vfx('kling', t.x, t.y + 1, t.z); if (m.dood >= 0) return; stoot = .8; } else { stoot = 1 + i.stoot * vaart * (v.formatie === 'wig' ? 1.25 : 1) * (t.v.formatie === 'blok' ? .75 : 1); if (t.i.klasse !== 'ruiter' && t.i.klasse !== 'tuig') { t.vx += m.vx * .8; t.vz += m.vz * .8; } if (t.v.schok <= 0) { t.v.schok = 6; t.v.moreel -= front > 1.6 ? 14 : 7; } this.vfx('stof', t.x, t.y, t.z, 1.4); } } }
     if (front > 1.9) { mult *= 1.35; t.v.moreel -= .25; } if (this.t.bosBij(m.x, m.z) > .45 && i.klasse === 'ruiter') mult *= .75; void D; this.wond(t, klap(i, t.i, false, mult) * stoot * (.8 + this.rng.next() * .4), m, front > 1.9 ? 1.5 : 1); if (this.rng.next() < .3) this.vfx('kling', t.x, t.y + 1.2, t.z);
   }

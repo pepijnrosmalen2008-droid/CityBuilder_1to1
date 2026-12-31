@@ -180,4 +180,4 @@ M('kogge', B => { romp(B, 21, 7, 2.6, 1.6, 2.2); B.balk([0, 0, .5], [0, 19, 0], 
 // ─── Leger ──────────────────────────────────────────────────────────────────────────────────
 M('tent', B => { const k = B.kleur('linnen'); B.draaibank(0, 0, [[2.2, 0], [2.1, 1.7], [0, 3.6]], [10, 8, 5][B.niv], 'stof', { ...k, tint: 1 }); B.balk([0, 3.4, 0], [0, 4.4, 0], .07); });
 M('belegering', B => { for (const e of [1, -1]) { B.balk([e * 1, .5, -2], [e * 1, .5, 2.4], .3); B.balk([e * 1, .5, -.6], [e * .5, 3.4, .2], .24); B.balk([e * 1, .5, 1.4], [e * .5, 3.4, .2], .24); for (const z of [-1.6, 1.9]) B.wiel(e * 1.2, z, .55, .05); } B.balk([-.6, 3.3, .2], [.6, 3.3, .2], .2); B.balk([0, 1.2, -2.6], [0, 5, 2.2], .22); B.blok(0, .8, -2.7, .9, 1, .9, 'plank', { zonder: '' }); }, { bereik: 2 });
-export { slang, romp, zeil, rond, muurstuk };
+export { slang, romp, zeil, rond, muurstuk, ring, zaal };

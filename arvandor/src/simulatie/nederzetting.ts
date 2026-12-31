@@ -5,6 +5,7 @@ import { Kaart } from '../core/kaart';
 import { Blok, Kavel, lokaal, overlap } from '../core/kavels';
 import { V2, clamp, dist2, puntInPolygoon } from '../core/math';
 import { Rng, hash01 } from '../core/rng';
+import { VOLKEN, VOLKLIJST } from '../core/volk';
 import { Wegennet } from '../core/wegen';
 import { zoekPlek } from './steden';
 import { Muur, Wereld } from './wereld';
@@ -29,6 +30,7 @@ export const BOUWSTAPPEN: Record<string, { naam: string; goud: number; duur: num
   h: { naam: 'een woonhuis', goud: 22, duur: .7 }, u: { naam: 'een groter huis', goud: 36, duur: .6 }, s: { naam: 'een nieuwe straat', goud: 40, duur: .3 }, b: { naam: 'een boerderij', goud: 65, duur: 1 }, M: { naam: 'een marktplein', goud: 95, duur: 1 }, k: { naam: 'een kerk', goud: 260, duur: 3 }, a: { naam: 'een werkplaats voor ambachten', goud: 45, duur: .9 }, d: { naam: 'een bedrijf voor grondstoffen', goud: 80, duur: 1.1 }, p: { naam: 'een waterput', goud: 25, duur: .4 },
   t: { naam: 'een wachttoren', goud: 85, duur: 1 }, z: { naam: 'een kazerne', goud: 230, duur: 2 }, y: { naam: 'een schietbaan', goud: 160, duur: 1.4 }, r: { naam: 'een stoeterij', goud: 230, duur: 1.8 }, w: { naam: 'een belegeringswerkplaats', goud: 260, duur: 1.8 }, f: { naam: 'een vesting', goud: 170, duur: 1.5 },
 };
+for (const v of VOLKLIJST) BOUWSTAPPEN[VOLKEN[v].stap] = { naam: `een ${info(VOLKEN[v].gebouw).naam.toLowerCase()}`, goud: 420, duur: 3 };
 /** Huizen per stand, afgelezen uit het rijtje stappen: voor de markt er is bouwt men hutten, daarna ambachtshuizen. */
 export function huizenIn(rij: string, groot: boolean): number[] { const n = [0, 0, 0, 0], top = groot ? 3 : 2; let markt = 0; for (const c of rij) if (c === 'h') n[markt]++; else if (c === 'M') markt = 1; else if (c === 'u') { const s = n.findIndex((k, i) => k > 0 && i < top); if (s >= 0) { n[s]--; n[s + 1]++; } } return n; }
 /** Zoveel mensen kunnen er wonen: dezelfde maat per huis als in de eigen stad. */
@@ -74,6 +76,7 @@ export class Stadje {
     else if (s === 'b') voeg(this.zet('boerderij', this.zij * (n % 2 ? 250 : 130), this.q.r + 30, 190, false, v0)); else if (s === 'd') { const t = GOED[this.goed] ?? 'pakhuis'; voeg(this.zet(t, this.zij * 180, this.q.r + 30, 210, false, v0) ?? this.zet('pakhuis', 60, 92, 130, true, v0)); }
     else if (s === 't') voeg(this.zet('wachttoren', n % 2 ? -76 : 76, 78, 120, true, v0)); else if (s === 'p') voeg(this.zet(n % 2 ? 'put' : 'fontein', n % 2 ? -60 : 8, 70, 120, true, v0));
     else if (s === 'f') { if (n === 0) { voeg(this.zet('wachttoren', -16, this.q.r - 26, 60, true, v0)); voeg(this.zet('wachttoren', 20, this.q.r - 26, 60, true, v0)); } else if (n === 1 && this.muur) { this.muur.klaar = v0; w.muren.push(this.muur); w.muurVersie++; w.versie++; muur = true; } else if (n === 2) { const g = [...w.gebouwen.values()].find(q => q.type === 'kasteel')!; g.stand = 1; g.model = info('kasteel').modellen[1]; g.staat = 'bouw'; w.versie++; van = .04; G.push(g); } }
+    else if (s >= '1' && s <= '6') { const t = VOLKEN[VOLKLIJST.find(v => VOLKEN[v].stap === s)!].gebouw; voeg(this.zet(t, 60, 60, 120, true, v0) ?? this.zet(t, this.zij * 200, this.q.r + 30, 260, false, v0)); }
     else { const p = this.plek.get(s); if (p && !n) voeg(this.neer(p.t, p, v0)); }
     this.gedaan += s; this.bezig = { G, van, muur }; this.rust(); if (v >= 1) this.vorder(1); else this.vorder(v); return anders || muur || !!G.length;
   }

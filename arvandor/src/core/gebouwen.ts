@@ -1,5 +1,6 @@
 import type { Eenheid } from './eenheden';
 import type { Bundel, Goed } from './goederen';
+import type { Volk } from './volk';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // GEBOUWEN: wat ze doen, kosten en nodig hebben
@@ -21,7 +22,7 @@ export interface TypeInfo {
   maakt?: Bundel; vraagt?: Bundel; /** Per maand bij volle bezetting en goede ligging. */ /** Kennis per maand. */ kennis?: number;
   dekt?: { soort: Dekking; bereik: number; cap: number };
   aanzien?: number; tijdperk?: number; techniek?: string; uniek?: boolean;
-  plek?: 'oever' | 'bos' | 'steen' | 'erts' | 'vrucht'; plekUitleg?: string; akkers?: number; pakhuis?: number; soldaten?: number; hoog?: boolean;
+  plek?: 'oever' | 'bos' | 'steen' | 'erts' | 'zilver' | 'vrucht'; plekUitleg?: string; akkers?: number; pakhuis?: number; soldaten?: number; hoog?: boolean; /** Alleen dit volk bouwt het. */ volk?: Volk;
 }
 const T = (t: TypeInfo) => t;
 export const TYPEN = {
@@ -42,6 +43,7 @@ export const TYPEN = {
   houthakker: T({ naam: 'Houthakkerskamp', groep: 'grondstof', uitleg: 'Kapt hout; het bos eromheen dunt uit en groeit langzaam terug.', b: 14, d: 11, goud: 50, onderhoud: 2, bouwtijd: 10, werk: 10, modellen: ['houthakker'], maakt: { hout: 58 }, plek: 'bos', plekUitleg: 'In of naast bos' }),
   steengroeve: T({ naam: 'Steengroeve', groep: 'grondstof', uitleg: 'Hakt bouwsteen uit de heuvels.', b: 22, d: 24, goud: 120, mat: { hout: 20 }, onderhoud: 4, bouwtijd: 18, werk: 16, modellen: ['steengroeve'], maakt: { steen: 46 }, plek: 'steen', plekUitleg: 'Op rotsige grond' }),
   ijzermijn: T({ naam: 'IJzermijn', groep: 'grondstof', uitleg: 'Delft erts en smelt ijzer.', b: 24, d: 16, goud: 220, mat: { hout: 40, steen: 15 }, onderhoud: 6, bouwtijd: 24, werk: 18, modellen: ['ijzermijn'], maakt: { ijzer: 30 }, plek: 'erts', plekUitleg: 'Op een ertsader' }),
+  zilvermijn: T({ naam: 'Zilvermijn', groep: 'grondstof', uitleg: 'Zilver voor de munt: elke maand goud, tot de ader op is. Ligt maar op een paar plekken.', b: 24, d: 16, goud: 420, mat: { hout: 60, steen: 30, gereedschap: 10 }, onderhoud: 10, bouwtijd: 30, werk: 20, modellen: ['ijzermijn'], plek: 'zilver', plekUitleg: 'Op een zilverader' }),
   // Voorzieningen.
   put: T({ naam: 'Waterput', groep: 'voorziening', uitleg: 'Schoon water en bluswater.', b: 4, d: 4, goud: 15, mat: { steen: 6 }, onderhoud: .5, bouwtijd: 5, modellen: ['put'], dekt: { soort: 'water', bereik: 190, cap: 900 } }),
   markt: T({ naam: 'Marktplein', groep: 'voorziening', uitleg: 'Kramen met voedsel en waren; brengt een wijk tot leven.', b: 28, d: 24, goud: 120, mat: { hout: 20, steen: 12 }, onderhoud: 4, bouwtijd: 12, werk: 18, modellen: ['markt'], dekt: { soort: 'markt', bereik: 420, cap: 3600 }, aanzien: 1 }),
@@ -64,7 +66,15 @@ export const TYPEN = {
   hoogoven: T({ naam: 'Hoogoven', groep: 'grondstof', uitleg: 'Smelt ijzer met cokes, dag en nacht. Een hoogoven levert zoveel als vier mijnen.', b: 35, d: 27, goud: 4200, mat: { steen: 520, ijzer: 120, hout: 80 }, onderhoud: 32, bouwtijd: 100, werk: 40, modellen: ['hoogoven'], vraagt: { hout: 26 }, maakt: { ijzer: 124 }, techniek: 'cokes' }),
   // Verdediging.
   wachttoren: T({ naam: 'Wachttoren', groep: 'verdediging', uitleg: 'Houdt de wijk veilig en ziet brand vroeg.', b: 7, d: 7, goud: 120, mat: { steen: 45, hout: 10 }, onderhoud: 4, bouwtijd: 18, werk: 6, modellen: ['wachttoren'], dekt: { soort: 'veiligheid', bereik: 420, cap: 4200 }, hoog: true }),
+  fort: T({ naam: 'Fort', groep: 'verdediging', uitleg: 'Een sterke plek in het open veld. Houdt elk vijandelijk leger tegen dat langs wil, ziet ver en geeft het seinvuur door.', b: 32, d: 32, goud: 380, mat: { steen: 110, hout: 60 }, onderhoud: 14, bouwtijd: 40, modellen: ['fort'], hoog: true }),
   kazerne: T({ naam: 'Kazerne', groep: 'verdediging', uitleg: 'Leidt soldaten op en houdt de orde (+150 plaatsen).', b: 24, d: 20, goud: 420, mat: { steen: 90, hout: 60 }, onderhoud: 12, bouwtijd: 36, werk: 20, modellen: ['kazerne'], dekt: { soort: 'veiligheid', bereik: 620, cap: 7000 }, soldaten: 150 }),
+  // Eigen gebouwen: elk volk heeft er een.
+  munthuis: T({ naam: 'Rijksmunt', groep: 'voorziening', uitleg: 'Hier wordt geld gemaakt, letterlijk. Belasting +8%, en elke zilvermijn levert 40% meer op.', b: 22, d: 18, goud: 780, mat: { steen: 190, hout: 50, ijzer: 20 }, onderhoud: 9, bouwtijd: 50, werk: 14, modellen: ['munthuis'], aanzien: 5, uniek: true, volk: 'rivier' }),
+  toernooiveld: T({ naam: 'Toernooiveld', groep: 'verdediging', uitleg: 'Een zandbaan, twee tribunes en veel gebroken lansen. Opleiden gaat 20% sneller, leger +3%, en heel de stad komt kijken.', b: 46, d: 28, goud: 560, mat: { hout: 170, steen: 30 }, onderhoud: 9, bouwtijd: 36, werk: 10, modellen: ['toernooiveld'], dekt: { soort: 'vermaak', bereik: 620, cap: 5200 }, aanzien: 5, soldaten: 60, uniek: true, volk: 'ridder' }),
+  koopmanshof: T({ naam: 'Koopmanshof', groep: 'handel', uitleg: 'Slaapzalen, pakhuizen en een binnenplaats waar zeven talen tegelijk klinken. Handel +20% en opslag (+500).', b: 28, d: 26, goud: 840, mat: { steen: 160, hout: 150, laken: 10 }, onderhoud: 10, bouwtijd: 48, werk: 20, modellen: ['koopmanshof'], pakhuis: 500, aanzien: 5, uniek: true, volk: 'kust' }),
+  jachtslot: T({ naam: 'Jachtslot', groep: 'voedsel', uitleg: 'Geweien aan de muur en wild op tafel. De jagers kennen elk pad: legers en torens zien 12% verder.', b: 26, d: 22, goud: 560, mat: { hout: 130, steen: 80 }, onderhoud: 7, bouwtijd: 38, werk: 12, modellen: ['jachtslot'], maakt: { vlees: 70 }, aanzien: 6, uniek: true, volk: 'woud' }),
+  ordehuis: T({ naam: 'Ordehuis', groep: 'voorziening', uitleg: 'Klooster, ziekenzaal en wapenkamer onder één dak. Onderzoek +8%, tevredener volk, en hier leer je monniken en ordebroeders op.', b: 34, d: 30, goud: 900, mat: { steen: 270, hout: 70 }, onderhoud: 11, bouwtijd: 60, werk: 14, modellen: ['ordehuis'], dekt: { soort: 'geloof', bereik: 640, cap: 6200 }, kennis: 5, aanzien: 6, uniek: true, volk: 'orde' }),
+  bergsmederij: T({ naam: 'Bergsmederij', groep: 'ambacht', uitleg: 'Vier ovens in een rij, dag en nacht. Maakt wapens en gereedschap van ijzer, en verbeteringen bij de smid kosten 30% minder.', b: 26, d: 20, goud: 720, mat: { steen: 170, hout: 60, ijzer: 30 }, onderhoud: 9, bouwtijd: 46, werk: 20, modellen: ['bergsmederij'], vraagt: { ijzer: 22, hout: 14 }, maakt: { gereedschap: 13, wapens: 14 }, aanzien: 4, uniek: true, volk: 'berg' }),
   // Burcht.
   schietbaan: T({ naam: 'Schietbaan', groep: 'verdediging', uitleg: 'Leidt schutters op, van handboog tot musket (+90 plaatsen).', b: 24, d: 21, goud: 300, mat: { hout: 90, steen: 20 }, onderhoud: 7, bouwtijd: 26, werk: 10, modellen: ['schietbaan'], soldaten: 90 }),
   stal: T({ naam: 'Koninklijke stallen', groep: 'verdediging', uitleg: 'Fokt paarden op graan en leidt alle ruiters op, van verkenner tot dragonder (+80 plaatsen).', b: 25, d: 20, goud: 460, mat: { hout: 110, steen: 40 }, onderhoud: 12, bouwtijd: 32, werk: 14, modellen: ['stal'], vraagt: { graan: 24 }, maakt: { paarden: 5 }, soldaten: 80 }),
@@ -102,7 +112,7 @@ export interface Gebouw {
   stand: number; staat: Staat; voortgang: number; kavel: number; knoop: number; /** Ligt aan een rijksweg of een straat van een stadje. */ langs?: boolean; jaar: number; /** Bouwstijl waarin het is neergezet; de stad kan het later nog vernieuwen (core/stijl.ts). */ stijl?: number;
   /** Beschermd: het blijft in deze stijl (simulatie/erfgoed.ts). */ vast?: number; /** De speler wees het zelf aan; een besluit voor de hele stad verandert er niets aan. */ hand?: boolean; /** Wat er aan de gevel gaat gebeuren. */ klus?: { naar: number | null; klaar: number; goud: number };
   bewoners: number; werkers: number; /** 0-1: hoe goed draait het (werkers, aanvoer, ligging). */ rendement: number;
-  waarde: number; tevreden: number; conditie: number; vuur: number; /** Wat een belegeraar er al van gesloopt heeft, 0 tot 1. */ schade?: number; dek: number; /** Bitmasker van dekkingen. */
+  waarde: number; tevreden: number; conditie: number; vuur: number; /** Wat een belegeraar er al van gesloopt heeft, 0 tot 1. */ schade?: number; /** Wat er nog in de grond zit, en hoeveel het was (simulatie/grond.ts). */ ader?: [number, number]; /** Hoe vaak er dieper gegraven is. */ diep?: number; /** Tot wanneer er gegraven wordt. */ graaft?: number; dek: number; /** Bitmasker van dekkingen. */
   plek: number; aanvoer: number; akkers: { x: number; z: number; rot: number; b: number; d: number; gewas: number }[] | null; leegMnd: number;
   /** Alleen bij een woonhuis. */ beurs?: Beurs; /** Zieken onder de bewoners of onder de werkers. */ ziek?: number;
   /** Verzamelpunt voor wie hier wordt opgeleid: een plek in de wereld of het nummer van een leger. */ punt?: [number, number] | number; /** De groep die daar als laatste heen ging. */ groep?: number; /** Leidt deze soort op zolang er geld en plaats is. */ door?: Eenheid; /** Wie krijgt het eerst werkvolk: 1 eerst, -1 laatst. */ voorrang?: 1 | -1;

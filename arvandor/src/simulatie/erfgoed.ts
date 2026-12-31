@@ -20,6 +20,9 @@ const DUUR = 18, WALDUUR = 8;
 const SLAAP = 45, BESTEED = .95, ONDERHOUD = .22;
 const GROOT: Partial<Record<GebouwType, number>> = { kasteel: 14, kathedraal: 12, kerk: 6, raadhuis: 6, universiteit: 6, kapel: 2.5, wachttoren: 2, haven: 3, kazerne: 2 };
 
+/** Wat van ons is en met de tijd meegaat. Een fort van een ander laten we met rust. */
+const onsWerk = (g: Gebouw) => wisselt(g) && g.staat !== 'bezet';
+
 export class Erfgoed {
   /** Wat de hele stad doet, en wat de stadsmuur doet. */ stad: Gevelkeuze = 'mee'; wal: Gevelkeuze = 'mee';
   /** De stijl van de muur als hij niet met de tijd meegaat. */ private walVast: number | null = null; private walKlus: { van: string; naar: number | null; begin: number } | null = null;
@@ -33,7 +36,7 @@ export class Erfgoed {
   get hoogste() { return Math.max(nieuweStijl(this.w.stijlDoel), Math.ceil(this.w.stijl)); }
   beschermd(g: Gebouw) { return g.klus ? g.klus.naar !== null : g.vast !== undefined; }
   /** Dit gebouw blijft zoals het er nu bij staat. */
-  bewaar(g: Gebouw, hand = true): boolean { if (!wisselt(g) || (this.beschermd(g) && !g.klus && !!g.hand === hand)) return false; const s = stijlVan(g, this.w.stijl); g.vast = s; g.klus = undefined; g.hand = hand || undefined; this.w.versie++; return true; }
+  bewaar(g: Gebouw, hand = true): boolean { if (!onsWerk(g) || (this.beschermd(g) && !g.klus && !!g.hand === hand)) return false; const s = stijlVan(g, this.w.stijl); g.vast = s; g.klus = undefined; g.hand = hand || undefined; this.w.versie++; return true; }
   /** Dit gebouw gaat weer met de tijd mee. */
   laat(g: Gebouw, over = 1): boolean { if (!this.beschermd(g)) return false; g.hand = undefined; const nu = stijlVan(g, this.w.stijl), straks = this.natuurlijk(g); if (nu === straks) { g.vast = undefined; g.klus = undefined; } else g.klus = { naar: null, klaar: this.w.maandNr + over, goud: 0 }; this.w.versie++; return true; }
   /** Zo zou het eruitzien als niemand zich ermee bemoeide. */
@@ -49,11 +52,11 @@ export class Erfgoed {
 
   // ─── De hele stad ───
   /** Wat het kost om de hele stad in één stijl te brengen; de rekening komt pand voor pand. */
-  kosten(s: number) { let n = 0; for (const g of this.w.gebouwen.values()) if (wisselt(g) && !g.hand && stijlVan(g, this.w.stijl) !== s) n += this.prijs(g) * .3; return Math.round(n); }
+  kosten(s: number) { let n = 0; for (const g of this.w.gebouwen.values()) if (onsWerk(g) && !g.hand && stijlVan(g, this.w.stijl) !== s) n += this.prijs(g) * .3; return Math.round(n); }
   zetStad(k: Gevelkeuze): Uitslag {
     const w = this.w; if (typeof k === 'number' && (k > this.hoogste || k < 0)) return { ok: false, reden: 'Zo wordt er nog niet gebouwd' }; this.stad = k; let i = 0;
     for (const g of w.gebouwen.values()) {
-      if (!wisselt(g) || g.hand) continue; const nu = stijlVan(g, w.stijl), over = 1 + Math.floor(DUUR * (g.type === 'huis' ? .15 + .85 * hash01(g.id, 61) : hash01(g.id, 61) * .5)); i++;
+      if (!onsWerk(g) || g.hand) continue; const nu = stijlVan(g, w.stijl), over = 1 + Math.floor(DUUR * (g.type === 'huis' ? .15 + .85 * hash01(g.id, 61) : hash01(g.id, 61) * .5)); i++;
       if (k === 'bewaar') { g.klus = undefined; g.vast = nu; } else if (k === 'mee') { if (g.vast !== undefined || g.klus) { g.vast ??= nu; this.laat(g, over); } }
       else if (nu === k) { g.klus = undefined; g.vast = k; } else { g.vast = nu; g.klus = { naar: k, klaar: w.maandNr + over, goud: Math.round(this.prijs(g) * .3) }; }
     }

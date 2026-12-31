@@ -18,6 +18,7 @@ uniform vec4 uSchM; // straal dichtbij, midden x, midden z, breedte van de verre
 uniform highp sampler2D uBlok0, uBlok1; uniform vec4 uSchB; // diepte van het dichtstbijzijnde vlak; meters per diepte (2x) en per kaartbreedte (2x)
 #endif
 uniform highp sampler2D uRuis; uniform mediump sampler2D uLicht; uniform float uKaart;
+uniform mediump sampler2D uBlik; uniform vec4 uBlikV; uniform float uBlikA; // land waar niemand van ons kijkt: zie mist.ts
 // Warm schijnsel van ramen en fakkels bij nacht, per plek op de kaart.
 float gStad = 1.; // deel van de straatverlichting dat dit punt haalt (daken krijgen weinig)
 vec3 stadslicht(vec3 w) { return uTijd.z < .02 ? vec3(0.) : vec3(1., .5, .17) * texture(uLicht, w.xz / uKaart + .5).r * uTijd.z * 1.5 * gStad; }
@@ -65,8 +66,9 @@ vec3 hemel(vec3 n) { float z = dot(n, normalize(vec3(uZon.x, .15, uZon.z))) * .5
 #else
 vec3 hemel(vec3 n) { return mix(uGrond, uHemel, n.y * .5 + .5); }
 #endif
-// Nevel met hoogteval en gloed rond de zon.
+// Nevel met hoogteval en gloed rond de zon. Land waar niemand van ons kijkt wordt eerst grauw en stil.
 vec3 nevel(vec3 k, vec3 w) {
+  if (uBlikA > .01) { float z = mix(1., texture(uBlik, (w.xz - uBlikV.xy) * uBlikV.zw).r, uBlikA); k = mix(dot(k, vec3(.26, .62, .12)) * vec3(.4, .46, .54), k, z); }
   vec3 v = w - uOog; float L = length(v); v /= L; float h = max(uMist.y, 1e-4), b = v.y * h; float dik = uMist.x * exp(-max(0., uOog.y) * h) * (abs(b) > 1e-5 ? (1. - exp(-L * b)) / b : L);
   
 #ifdef ULTRA

@@ -16,7 +16,7 @@ export const STIJLSTAP = .04;
 /** Minder gevels dan middeleeuwse huizen, zodat er in een overgang niet te veel soorten door elkaar staan. */
 const BASIS: Record<string, string> = { h1a: 'h1a', h1b: 'h1b', h1c: 'h1a', h1d: 'h1b', h2a: 'h2a', h2b: 'h2b', h2c: 'h2c', h2d: 'h2b', h2e: 'h2a', h3a: 'h3a', h3b: 'h3b', h3c: 'h3c', h3d: 'h3b', h4a: 'h4a', h4b: 'h4b' };
 for (const t of ['smidse', 'bakkerij', 'weverij', 'brouwerij', 'timmerwerf', 'herberg', 'pakhuis', 'school', 'hospitaal', 'boerderij', 'graanschuur', 'stal',
-  'kapel', 'kerk', 'kathedraal', 'raadhuis', 'universiteit', 'kazerne', 'wachttoren', 'haven', 'kasteel1', 'kasteel2', 'kasteel3',
+  'kapel', 'kerk', 'kathedraal', 'raadhuis', 'universiteit', 'kazerne', 'wachttoren', 'fort', 'haven', 'kasteel1', 'kasteel2', 'kasteel3',
   'muur', 'muurtoren1', 'muurtoren2', 'muurtoren3', 'stadspoort', 'stadspoortopen', 'muurschade', 'muurbres', 'torenbres', 'poortbres']) BASIS[t] = t;
 /** Gaat dit gebouw met zijn tijd mee? Molens, mijnen en wat pas later is uitgevonden houden hun gezicht. */
 export const wisselt = (g: Gebouw) => g.model in BASIS;
@@ -24,7 +24,7 @@ export const modelIn = (model: string, stijl: number) => stijl > 0 && BASIS[mode
 
 /** Werkplaatsen gaan ambacht voor ambacht over: zo staan er nooit twee soorten smidses, wat ook tekenwerk scheelt. */
 const AMBACHT: Record<string, number> = { herberg: .14, pakhuis: .22, hospitaal: .3, school: .38, brouwerij: .46, weverij: .54, bakkerij: .62, smidse: .7, stal: .76, timmerwerf: .84, graanschuur: .9, boerderij: .95,
-  /* Het grote werk: de stad begint bij haar raadhuis en eindigt bij de kathedraal. */ raadhuis: .34, kazerne: .36, universiteit: .44, haven: .5, kapel: .56, wachttoren: .58, kerk: .66, kasteel1: .8, kasteel2: .8, kasteel3: .8, kathedraal: .92 };
+  /* Het grote werk: de stad begint bij haar raadhuis en eindigt bij de kathedraal. */ raadhuis: .34, kazerne: .36, fort: .58, universiteit: .44, haven: .5, kapel: .56, wachttoren: .58, kerk: .66, kasteel1: .8, kasteel2: .8, kasteel3: .8, kathedraal: .92 };
 /** Rijke huizen het eerst (0), hutten het laatst (1). */
 const rang = (g: Gebouw) => g.type === 'huis' ? (3 - Math.min(3, g.stand) + hash01(g.id, 31)) / 4 : AMBACHT[g.model] ?? .5;
 /** Eén op de tien vakwerkhuizen blijft altijd staan. */

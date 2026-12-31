@@ -68,3 +68,4 @@ M('v-linie', B => { // Linieschip: drie rijen geschut en een toren van zeilen.
   geschut(B, breedte(L, W, .5), 1.6, -13, 13, 12); geschut(B, breedte(L, W, .72), 3.4, -13, 12.4, 12); geschut(B, breedte(L, W, .9), 5.1, -11, 10.6, 10); roer(B, -22.4, 7);
 }, { grond: false, bereik: 5 });
 void HOOFD;
+export { hoed };

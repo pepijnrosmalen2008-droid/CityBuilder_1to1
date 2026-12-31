@@ -27,7 +27,7 @@ export interface Kamp { x: number; z: number; rot: number; delen: { m: string; x
 
 /** Hoeveel mensen er op een uur buiten zijn (0-1). */
 export const DRUKTE = (u: number) => u < 5 ? .05 : u < 7 ? lerp(.1, .8, (u - 5) / 2) : u < 18 ? 1 : u < 21.5 ? lerp(1, .22, (u - 18) / 3.5) : .1;
-const KARREN: [GebouwType, GebouwType[], number][] = [['boerderij', ['molen', 'graanschuur', 'markt'], 1], ['molen', ['bakkerij', 'graanschuur'], 1], ['houthakker', ['timmerwerf', 'pakhuis', 'kasteel'], 2], ['steengroeve', ['pakhuis', 'kasteel', 'kathedraal'], 4], ['ijzermijn', ['smidse', 'pakhuis'], 4], ['brouwerij', ['herberg', 'markt'], 3], ['haven', ['pakhuis', 'markt'], 3], ['pakhuis', ['haven', 'markt'], 3], ['schaapskooi', ['weverij', 'markt'], 1]];
+const KARREN: [GebouwType, GebouwType[], number][] = [['boerderij', ['molen', 'graanschuur', 'markt'], 1], ['molen', ['bakkerij', 'graanschuur'], 1], ['houthakker', ['timmerwerf', 'pakhuis', 'kasteel'], 2], ['steengroeve', ['pakhuis', 'kasteel', 'kathedraal'], 4], ['ijzermijn', ['smidse', 'pakhuis'], 4], ['zilvermijn', ['kasteel', 'raadhuis'], 4], ['brouwerij', ['herberg', 'markt'], 3], ['haven', ['pakhuis', 'markt'], 3], ['pakhuis', ['haven', 'markt'], 3], ['schaapskooi', ['weverij', 'markt'], 1]];
 
 /** Fase van de pas per meter (gelijk aan PASMAAT in mens.ts) en hoe lang de benen zijn. */
 const PASMAAT = 5.05, BEEN = (f: Figuur) => f === 'kind' ? .665 : 1;

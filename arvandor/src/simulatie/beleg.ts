@@ -30,10 +30,10 @@ export interface Ring {
 export interface Gaande { t: number; duur: number; wint: boolean; begin: [Troepen, Troepen]; rest: [Troepen, Troepen]; x: number; z: number }
 
 /** Wat elk tuig per dag van een poort, van een muur of van een burcht afbreekt. */
-const KRACHT: Record<'ram' | 'katapult' | 'blijde' | 'bombarde' | 'veldkanon', [poort: number, muur: number, burcht: number, vanVer: number]> = { ram: [34, 21, 38, 0], katapult: [19, 19, 20, 9], blijde: [38, 38, 40, 34], bombarde: [62, 62, 64, 46], veldkanon: [38, 34, 36, 24] };
+export const KRACHT: Record<'ram' | 'katapult' | 'blijde' | 'bombarde' | 'veldkanon', [poort: number, muur: number, burcht: number, vanVer: number]> = { ram: [34, 21, 38, 0], katapult: [19, 19, 20, 9], blijde: [38, 38, 40, 34], bombarde: [62, 62, 64, 46], veldkanon: [38, 34, 36, 24] };
 /** Stevigheid van een motte, een stenen burcht en een koningsburcht. */
 export const BURCHTHP = [1300, 3200, 5200];
-const TUIG = ['ram', 'katapult', 'blijde', 'bombarde', 'veldkanon'] as const;
+export const TUIG = ['ram', 'katapult', 'blijde', 'bombarde', 'veldkanon'] as const;
 /** Zoveel van de kracht van een muur valt weg bij een, twee of meer gaten. */
 const OPEN = [0, .62, .74, .84];
 export const FASEN = ['Omsingeld', 'Bres in de muur', 'Gevecht in de straten', 'Alleen de burcht houdt stand'];
@@ -67,7 +67,7 @@ export class Belegering {
   gaten(p: Provincie) { return this.ommuurd(p) ? this.delen(p).filter(d => d.hp <= 0).length : 0; }
   /** Hoeveel van het voordeel van de muur al weg is. */
   open(p: Provincie) { return this.muur.has(p.id) || this.los.has(p.id) ? OPEN[Math.min(3, this.gaten(p))] : 0; }
-  private stevig(p: Provincie) { return p.eigenaar === 0 ? this.r.muurMult * (this.thuis(p) ? this.r.w.eg.walSterkte : 1) : 1 + this.r.b.eeuw(p.eigenaar) * .08; }
+  private stevig(p: Provincie) { return p.eigenaar === 0 ? this.r.muurMult * (this.thuis(p) ? this.r.w.eg.walSterkte : 1) : (1 + this.r.b.eeuw(p.eigenaar) * .08) * this.r.af.muur(p.eigenaar); }
   private stand(p: Provincie) { return clamp(this.kasteel(p)?.stand ?? 0, 0, 2); }
   /** Waar de belegeraars vandaan komen: het kamp van het eerste leger. */
   private kamp(p: Provincie): V2 { const l = this.leger(p)[0]; if (l) return this.r.v.halte(l); const g = this.kasteel(p); return g ?? { x: 0, z: 0 }; }

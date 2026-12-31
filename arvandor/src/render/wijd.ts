@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Mistlaag } from './mist';
 import { CSTAP, Continent, TEGEL, opLijn } from '../core/continent';
 import { HALF, Rand, STAP, N } from '../core/kaart';
 import { LAP, LN, Lap } from '../core/lappen';
@@ -58,7 +59,9 @@ interface Plaats { prov: number; w: Wereld; stad: Stad; dek: Deklaag; huizen: TH
 
 export class Wijd {
   readonly u: Record<string, THREE.IUniform>; mat: THREE.RawShaderMaterial; readonly plaatsen = new Map<number, Plaats>(); private T: { hoogte: THREE.DataTexture; info: THREE.DataTexture; mask: THREE.DataTexture }; private I: Uint8Array; private M: Uint8Array; private geo: THREE.InstancedBufferGeometry[] = []; private inst: THREE.InstancedBufferAttribute[] = []; private huisMat: THREE.RawShaderMaterial; private stadHuizen: THREE.Mesh; private wegMat: Deklaag; private wegen: THREE.Mesh[] = []; private wegV = -1; private rijkV = ''; private rijkT: THREE.DataTexture | null = null; readonly brug: Verzameling; versie = 0; readonly C: Continent; tegels = 0; private bouwT = 0;
+  /** Wolkendek boven land waar niemand van ons kijkt. */ readonly mist: Mistlaag;
   constructor(private k: Kern, private t: Texturen, private bieb: Bieb, readonly v: Veldtocht, private w: Wereld, private terrein: Terrein) {
+    this.mist = new Mistlaag(k, v);
     const C = this.C = v.C, G = C.nx * C.nz; this.I = new Uint8Array(G * 4); this.M = new Uint8Array(G * 4); const f = (d: Float32Array | Uint8Array, fl: boolean) => { const x = new THREE.DataTexture(d as never, C.nx, C.nz, fl ? THREE.RedFormat : THREE.RGBAFormat, fl ? THREE.FloatType : THREE.UnsignedByteType); x.minFilter = fl ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter; x.magFilter = fl ? THREE.NearestFilter : THREE.LinearFilter; x.generateMipmaps = !fl; x.unpackAlignment = 1; x.wrapS = x.wrapT = THREE.MirroredRepeatWrapping; x.anisotropy = fl ? 1 : 4; x.needsUpdate = true; return x; };
     this.reken(); this.T = { hoogte: f(C.h, true), info: f(this.I, false), mask: f(this.M, false) }; this.u = { uHoogte: { value: this.T.hoogte }, uInfo: { value: this.T.info }, uMasker: { value: this.T.mask }, uKl: t.U.uKl, uNo: t.U.uNo, uRooster: { value: new THREE.Vector4() }, uKroonW: { value: new THREE.Vector3(0, 0, 900) }, uRijk: { value: null }, uRijkV: terrein.u.uRijkV, uRijkA: terrein.u.uRijkA }; this.rijkskaart();
     this.mat = k.mat({ vs: VS(C), fs: FS(C), u: this.u, def: { WIJD: 1 } as never, kant: THREE.DoubleSide /* de randen die naden dichten zijn van beide kanten te zien */ }); for (const [n, max] of [[terrein.raster, 700], [terrein.raster / 2, 700]] as const) { const g = rooster(n), a = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', a); const m = new THREE.Mesh(g, this.mat); m.frustumCulled = false; m.renderOrder = 6; k.scene.add(m); this.geo.push(g); this.inst.push(a); }

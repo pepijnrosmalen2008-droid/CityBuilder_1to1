@@ -5,7 +5,7 @@ import { Spel } from '../../src/spel';
 // Oude gevels: kiezen per gebouw en voor de hele stad, wat het kost en oplevert, en of het bewaard blijft.
 let fout = 0; const ok = (t: string, w: boolean, extra: unknown = '') => { if (!w) fout++; console.log(w ? '  goed  ' : '  FOUT  ', t, extra); };
 const deel = process.argv[2] ?? 'keuze', loop = (s: Spel, m: number) => { for (let i = 0; i < m * MAAND; i++) { s.w.stap(); s.r.stap(); if (i % MAAND === 0) s.r.keuze = null; } };
-const L = (s: Spel) => [...s.w.gebouwen.values()].filter(wisselt), st = (s: Spel, g: Gebouw) => stijlVan(g, s.w.stijl), tel = (s: Spel) => { const n = [0, 0, 0, 0]; for (const g of L(s)) n[st(s, g)]++; return n; }, pak = (s: Spel) => structuredClone(s.pak('auto', { x: 0, z: 0, afstand: 300, yaw: 0, pitch: 1 }));
+const L = (s: Spel) => [...s.w.gebouwen.values()].filter(g => wisselt(g) && g.staat !== 'bezet'), st = (s: Spel, g: Gebouw) => stijlVan(g, s.w.stijl), tel = (s: Spel) => { const n = [0, 0, 0, 0]; for (const g of L(s)) n[st(s, g)]++; return n; }, pak = (s: Spel) => structuredClone(s.pak('auto', { x: 0, z: 0, afstand: 300, yaw: 0, pitch: 1 }));
 /** Alleen de maandelijkse stap van de gevels, zonder de rest van het rijk. */
 const maanden = (s: Spel, m: number) => { for (let i = 0; i < m; i++) { s.w.tel += MAAND; s.w.goud = Math.max(s.w.goud, 4000); s.w.eg.maand(); } };
 if (deel === 'keuze') {

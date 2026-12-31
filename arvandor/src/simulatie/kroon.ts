@@ -48,10 +48,11 @@ export class Kroon {
 
   // ─── Smederij ───
   smidse() { for (const g of this.w.gebouwen.values()) if (g.type === 'smidse' && g.staat === 'klaar') return g; return null; }
-  magSmeden(l: Smeedlijn): string | null { const n = this.smid[l], t = SMEDERIJ[l].trappen[n]; if (!t) return 'Beter kan de smid het niet maken'; if (n > this.r.tijdperk) return 'Eerst een nieuw tijdperk'; if (this.bezig) return 'De smid is al bezig'; if (!this.smidse()) return 'Er is nog geen smidse. Wijs ambachtskavels aan'; return this.w.heeft(t.goud, t.mat); }
-  smeed(l: Smeedlijn): string | null { const f = this.magSmeden(l); if (f) return f; const t = SMEDERIJ[l].trappen[this.smid[l]]; this.w.betaal('Smederij', t.goud, t.mat); this.bezig = { lijn: l, t: 0, duur: MAAND * (1 + this.smid[l] * .5) }; this.r.versie++; return null; }
+  magSmeden(l: Smeedlijn): string | null { const n = this.smid[l], t = SMEDERIJ[l].trappen[n]; if (!t) return 'Beter kan de smid het niet maken'; if (n > this.r.tijdperk) return 'Eerst een nieuw tijdperk'; if (this.bezig) return 'De smid is al bezig'; if (!this.smidse()) return 'Er is nog geen smidse. Wijs ambachtskavels aan'; return this.w.heeft(this.smeedPrijs(l)!.goud, this.smeedPrijs(l)!.mat); }
+  smeedPrijs(l: Smeedlijn) { const t = SMEDERIJ[l].trappen[this.smid[l]], f = this.r.af.smeden(); return t && { goud: Math.round(t.goud * f), mat: Object.fromEntries(Object.entries(t.mat).map(([k, v]) => [k, Math.round(v! * f)])) as typeof t.mat }; }
+  smeed(l: Smeedlijn): string | null { const f = this.magSmeden(l); if (f) return f; const t = this.smeedPrijs(l)!; this.w.betaal('Smederij', t.goud, t.mat); this.bezig = { lijn: l, t: 0, duur: MAAND * (1 + this.smid[l] * .5) }; this.r.versie++; return null; }
   /** Wat het smeedwerk op het slagveld doet; geldt voor de snelle uitslag en voor zelf vechten. */
-  smeedwerk(huis: number): Smeedwerk | undefined { if (huis) return undefined; const s = this.smid, m = (l: Smeedlijn) => 1 + s[l] * SMEDERIJ[l].per, k = m('wapens'), t = m('tuig'); return { val: { voet: k, speer: k, ruiter: k, schut: m('pijlen'), tuig: t, schip: t }, dek: m('pantser') }; }
+  smeedwerk(huis: number): Smeedwerk | undefined { const volk = this.r.af.oefening(huis); if (huis) return { val: {}, dek: 1, volk }; const s = this.smid, m = (l: Smeedlijn) => 1 + s[l] * SMEDERIJ[l].per, k = m('wapens'), t = m('tuig'); return { val: { voet: k, speer: k, ruiter: k, schut: m('pijlen'), tuig: t, schip: t }, dek: m('pantser'), volk }; }
 
   // ─── Tijdperk ───
   ontdekt() { return this.r.ontdekt(this.r.tijdperk); }

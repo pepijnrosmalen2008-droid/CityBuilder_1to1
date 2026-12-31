@@ -226,4 +226,5 @@ M('scheepswerf', B => { // Helling met een schip op stapel (boeg landinwaarts), 
   B.in([7.4, 0, 3], -.5, () => { B.balk([0, -2, 0], [0, 7.6, 0], .5); B.balk([0, 7.2, -1.4], [0, 9.4, 5.4], .36); B.balk([0, 3.6, 0], [0, 8.2, 2.4], .24); B.balk([0, 9.3, 5.2], [0, 4.6, 5.2], .07, 'stof', { ...B.kleur('leer'), kop: false }); if (B.niv < 2) B.blok(0, 4.2, 5.2, 1.4, .4, .5, 'balk', { zonder: '' }); }); if (B.niv < 2) { krat(B, 6.4, 0, -2.6, 1.1); vat(B, 5.4, 0, -4.4); vat(B, -5.6, 0, -3); } vlag(B, -6, 0, -1.6, 6, 'blauw');
 }, { bereik: 4 });
 
+export { MAL, boog, dik, doelwit, ijzerhoed, koker, lans, neushelm, palen, pothelm, punt, schild, steel, zwaard };
 export { GRIP, HL, borstplaat, breedte, geschut, haakbus, hand, kasteeltje, kraag, latijn, mast, rahzeil, roer, romp, schouders, vlaggetje, want, wiel };

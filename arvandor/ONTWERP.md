@@ -7,9 +7,9 @@ Twee manieren om te beginnen:
 - **Regeer de hoofdstad**: een ommuurde stad met burcht, bruggen, havens en ruim 26.000 inwoners.
 - **Sticht een nieuw rijk**: een gehucht aan een rivier, met opdrachten die je stap voor stap wegwijs maken.
 
-Beide kunnen in elk tijdperk beginnen: 1254 (alleen het dorp), 1360, 1450, 1540, 1660 of 1760.
+Beide kunnen in elk tijdperk beginnen: 1254 (alleen het dorp), 1360, 1450, 1540, 1660 of 1760. Je kiest ook waar je volk vandaan komt (zie *Zes volken*).
 
-## Eenentwintig systemen, één wereld
+## Vijfentwintig systemen, één wereld
 Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). Geen systeem houdt een eigen kopie bij.
 
 | Systeem | Wat het doet | Waar |
@@ -34,6 +34,10 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 | De raad | Plannen van vorsten, gezanten met eisen, onderhandelen, leenmannen, een bond, huurlingen, tegenstand | `simulatie/raad`, `simulatie/huurlingen` |
 | Levend rijk | Voorraden, karavanen, koopvaarders, belasting, onrust, opstand, proviand | `simulatie/handel`, `simulatie/staatkunde`, `simulatie/proviand` |
 | Beleg | Muurdelen die breken, de burcht slopen, uithongeren, moed, overgave | `simulatie/beleg` |
+| Zicht | Mist over land waar niemand van ons kijkt, geruchten die ouder worden, verkenners, hinderlagen, seinvuren | `simulatie/zicht`, `render/mist` |
+| Forten | Sterke plekken in het veld die de weg versperren | `simulatie/forten` |
+| Grond | Aders die opraken, dieper graven, ertszoekers, zilver | `simulatie/grond` |
+| Volken | Zes volken met eigen voordelen, een eigen soldaat en een eigen gebouw | `core/volk`, `simulatie/afkomst` |
 | Oorlog | Opleiding, legers, vloten, blokkade, oorlogen tussen alle huizen, veldslagen | `core/eenheden`, `simulatie/oorlog`, `simulatie/slag` |
 
 **Je ziet waarom.** Tik op een huis en je ziet het huishoudboekje, de bewoners, wat hun humeur drukt en waarom het niet doorgroeit. Kaartlagen tonen bereik, grondwaarde, humeur, huur, werk en ziekte.
@@ -187,6 +191,45 @@ Alles staat in `simulatie/beleg.ts` en geldt voor iedereen: voor ons, voor onze 
 **Schade blijft.** `wereld.breuk` onthoudt wat stuk is. Het stadsbeeld, het slagveld en een zelf geleide slag lezen en schrijven dezelfde schade. Na het beleg metselen bouwlieden de muur in de maanden erna weer dicht.
 
 **Beeld** (`render/beleg.ts`, modellen in `bak/belegen.ts`): tuig dat laadt en schiet, stenen en pijlen in de lucht, schutters op de weergang, wachtposten met tenten rond een uitgehongerde stad, gevecht in de bres, rook, puin en een burcht die in rafels eindigt. Alles gaat in de tekenopdrachten van legers en muren; per stand is er een vast maximum aan mannen en stof.
+
+## Zicht: wat je niet ziet, weet je niet
+Elk huis ziet alleen wat zijn eigen mensen zien (`simulatie/zicht.ts`). Dat geldt ook voor de andere vorsten.
+- **Wie kijkt er.** Eigen en bevriende grond is altijd open. Daarbuiten kijken troepen (620 meter), lichte ruiters (1.400), schepen (1.500), wachttorens en forten (1.050 en hoger op een heuvel verder), wagens onderweg en mensen met een ambt.
+- **De rest is een bericht.** Je weet van een streek wat er het laatst van gezien is. Dat wordt elke maand vager: "garnizoen 120 tot 210, vier maanden geleden". Kansen op een overwinning krijgen dezelfde marge. Nooit gezien land bestaat uit geruchten.
+- **Vreemde legers** verdwijnen uit beeld zodra niemand ze meer ziet. Op de kaart blijft een vervaagd teken staan op de plek waar ze het laatst waren.
+- **Verkenners.** Tot dertig lichte ruiters rijden ongezien een vreemd land in, ook zonder oorlog. Met "Zelf verkennen" zoeken ze steeds de streek op waar we het minst van weten. Blijven ze lang op één plek, dan worden ze opgemerkt.
+- **Verscholen.** Een leger dat stil in het bos staat, zien alleen verkenners. Wie erlangs trekt loopt in een hinderlaag.
+- **Seinvuren.** Ziet een wachttoren of fort een vijandelijk leger komen, dan gaat het vuur van toren naar toren (hooguit 2.700 meter uit elkaar). De streek die gevaar loopt staat dan klaar en verdedigt beter.
+- **In beeld.** Land uit het zicht is grauw in de 3D-wereld en op de landkaart. De mist kan uit bij de instellingen.
+
+## Forten in het veld
+Een fort (380 goud, 110 steen, 60 hout) mag overal in eigen land staan (`simulatie/forten.ts`).
+- **Het verspert de weg** tot ongeveer 290 meter ver. Een vijandelijk leger dat erlangs wil, komt ervoor te liggen.
+- **Drie keuzes voor de aanvaller.** Bestormen (na twaalf dagen zijn de ladders klaar, eerder kost het meer mannen), wachten tot de muur stuk is of het eten op, of erlangs glippen. Glippen kost mannen, en daarna komen er geen wagens met eten meer achteraan.
+- **Verdedigen.** Er ligt vanzelf een kleine wacht. Een leger dat in de buurt staat, helpt mee. Na een aanval repareren de metselaars elke maand een stuk.
+- Wie de provincie heeft, heeft het fort. De andere vorsten bouwen ze ook, langs de weg naar hun grens.
+
+## De grond raakt op
+Elke groeve en mijn heeft een ader van een bepaalde maat (`simulatie/grond.ts`). Een gemiddelde ader gaat bij vol werk zo'n vijftien jaar mee.
+- **Tegen het einde** komt er steeds minder uit; een lege mijn geeft alleen gruis. De raadsheer waarschuwt op tijd.
+- **Dieper graven** geeft weer jaren werk, maar beneden gebeuren meer ongelukken. Hoe diep het kan hangt van het tijdperk af: zonder pomp staat alles onder water.
+- **De ertszoeker** loopt de heuvels af en zet een vlag waar hij iets vindt. Hij vindt niet altijd iets.
+- **Zilver** ligt maar op een paar plekken. Een zilvermijn levert goud in plaats van spullen, en andere vorsten leven er ook van: een reden om juist die provincie te willen hebben.
+- Waar gegraven is blijft de grond leeg. Slopen en opnieuw bouwen helpt niet.
+
+## Zes volken
+Bij het begin kies je waar je volk vandaan komt (`core/volk.ts`, `simulatie/afkomst.ts`). Elk volk heeft twee voordelen, één soldaat die niemand anders heeft en één eigen gebouw.
+
+| Volk | Voordelen | Eigen soldaat | Eigen gebouw |
+|---|---|---|---|
+| Rivierland | sneller bouwen, meer belasting | Leeuwenwacht | Rijksmunt |
+| Ridderland | sneller opleiden, sterker leger | Drakenridders | Toernooiveld |
+| Kustland | meer handel, goedkopere schepen | Zeesoldaten | Koopmanshof |
+| Woudland | hinderlagen, verder zien | Langboogschutters | Jachtslot |
+| Ordeland | meer onderzoek, sterkere muren | Ordebroeders | Ordehuis |
+| Bergland | meer winning, aders gaan langer mee | Bergbijlen | Bergsmederij |
+
+De vijf andere vorsten zijn elk van een eigen volk en trekken ook met hun eigen soldaten op. Wie de hoofdstad van een ander volk inneemt, leert hun soldaat en hun gebouw erbij.
 
 ## Open wereld
 Het hele land van de landkaart bestaat ook in 3D. Je zoomt van je eigen straat uit tot heel het rijk, zonder laadscherm.
@@ -364,7 +407,7 @@ Aan de rand van de kaart liggen negen kusten, van de Barnsteenkust (1254) tot he
 
 ## Voorvallen en de raadsheer
 - Naast de vaste hofbrieven zijn er 28 voorvallen die bij hun eeuw horen: een goudmaker, een bank die wil openen, de tulpenjaren, een luchtballon, wevers die machines breken. Ze komen twee tot zes keer per jaar, niet twee keer hetzelfde binnen dertig brieven. Sommige krijgen jaren later een vervolg.
-- **De raadsheer** leest dezelfde cijfers als de panelen en zet ze op volgorde: eerst wat haast heeft (honger, schuld, een vorst die troepen verzamelt, een woedende stand), dan wat binnenkort knelt, dan kansen. Elk advies heeft een knop die je er meteen heen brengt. Elke eeuw heeft een eigen raadsheer. In beeld staat alleen het dringendste.
+- **De raadsheer** leest dezelfde cijfers als de panelen en zet ze op volgorde: eerst wat haast heeft (honger, schuld, een vorst die troepen verzamelt, een woedende stand), dan wat binnenkort knelt, dan kansen. Elk advies heeft een knop die je er meteen heen brengt. Elke eeuw heeft een eigen raadsheer. In beeld staat alleen het dringendste. Hebben mensen te weinig water, markt of zorg, dan weet hij waar een nieuw gebouw de meeste mensen helpt en zet het daar voor je klaar. Gaat er meer goud naar de markt dan er binnenkomt, dan zegt hij aan welk goed dat ligt.
 
 ## Tempo
 - **Ontdekkingen zijn goedkoper als je ze kent.** Elk huis dat al een tijdperk verder is, haalt een deel van de prijs af, en een handelspartner of bondgenoot twee keer zoveel, samen hooguit de helft (`Rijk.prijsVan`). Achterlopen haal je zo in, vooroplopen blijft duur.
@@ -421,5 +464,6 @@ Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,57 milj
 - Een slag op Midden toont hooguit 440 figuren en blijft onder 100 opdrachten en 0,43 miljoen driehoeken, ook in je eigen stad. De slagsimulatie kost 1 tot 3 ms per tel.
 - De open wereld blijft lichter dan de hoofdstad zelf: op Midden een leger van dichtbij 127 opdrachten en 0,22 miljoen driehoeken, het hele land in beeld 108 en 0,25 miljoen. Een beleg door duizend man van dichtbij kost op Laag 67 opdrachten en 0,09 miljoen driehoeken, op Midden 71 en 0,17 miljoen en op Hoog 156 en 0,74 miljoen; een belegerend leger krijgt daarvoor twee keer zoveel figuren (`DRUK` in `src/render/legers.ts`). Een volgroeide stad van een andere vorst (125 bouwstappen, 93 gebouwen) kost van 300 tot 400 meter 60 tot 70 opdrachten en 0,08 miljoen driehoeken.
 - Een stad die groeit wordt hooguit één keer per zes beelden bijgewerkt en alleen als ze in de buurt is; ver weg rekent alleen de simulatie door (gemiddeld 0,03 tot 0,04 ms per tel voor het hele rijk).
+- De mist kost één keer een klein raster (vakken van 96 meter) per beeld en één extra texel per beeldpunt; er komen geen tekenopdrachten bij.
 - Wagens en schepen onderweg gaan in dezelfde tekenopdrachten als het straatleven. Laag bij de grond vervallen ze voorbij 600 meter, van hoog blijven ze zichtbaar en worden ze iets groter. Hun plek bijhouden kost minder dan 0,05 ms per beeld, de handel van het hele rijk ongeveer 0,1 ms per tel.
 - De simulatie van een stad met 30.000 inwoners kost ongeveer 1 ms per tel, dus 10 ms per seconde op normale snelheid.
