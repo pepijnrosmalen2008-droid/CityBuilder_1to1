@@ -131,10 +131,48 @@ Kleding en vervoer gaan per soort over (`modeVan` in `core/stijl.ts`). Het hof l
 - De modellen staan in `bak/kleding.ts` en `bak/vervoer.ts` en zitten in het pakket van hun stijl. Tot dat binnen is, draagt iedereen zijn oude kleren.
 - `scripts/test/mode.ts` bewaakt de volgorde, of elk model bestaat en hoe koetsen rijden.
 
+## Zichtbare gevolgen
+Wat er in de cijfers gebeurt, staat ook op straat. `simulatie/tafereel.ts` vraagt om de paar tellen hoe een stad ervoor staat en zet daar taferelen bij neer. Het rekent op vrije plekken, dus niemand staat in een muur.
+
+| Oorzaak | Wat je ziet |
+|---|---|
+| Schuren vol of leeg | Zakken, balen, manden en planken bij de graanschuur en het pakhuis; kramen op de markt raken leeg |
+| Honger | Lege kramen en een rij voor de bakker |
+| Hout op | Koude schoorstenen en wachtende mensen bij de houtvoorraad |
+| Geen werk | Dagloners wachten bij de poort en de werkplaatsen |
+| Armoede | Bedelaars bij de kerk; deel je hulp uit, dan hangt er een soepketel |
+| Te weinig woningen of hoge huur | Krotten buiten de poort |
+| Onvrede | Een menigte met fakkels voor de burcht, de wacht ertegenover |
+| Huwelijk, geboorte, kroning, mei, oogst | Meiboom met dansers, lange tafels en slingers |
+| Overwinning | De troepen trekken door de stad naar de burcht |
+| Dood van een vorst | Zwarte banieren en een rouwstoet naar de kerk |
+| Oorlog of beleg | Versperringen, wapenrekken en vuurkorven bij de poorten |
+| Pest | Rode kruizen naast de deuren van zieken, lege straten en een lijkkar |
+| Verbond, handel, leenman | De vlag van dat huis naast die van jou |
+
+- Een klein rond teken boven de stad wijst de plek aan. Tik erop en je leest de oorzaak, met een knop naar het venster waar je er iets aan doet.
+- Andere steden volgen dezelfde regels met hun eigen voorraad, welvaart en onrust. Daar lopen nu ook mensen op straat zolang de camera er is.
+- Kleine schommelingen verplaatsen niets: pas bij een echte verandering wordt een tafereel opnieuw gezet (`versie`). Nakijken kost hooguit een paar milliseconden.
+- Raakt het hout bijna op, dan waarschuwt het spel twee keer: onder de 50 en onder de 12.
+- `scripts/test/tafereel.ts` dwingt elke toestand af en kijkt of het tafereel er staat, uitleg heeft, niemand in een muur of in een ander staat, en weer verdwijnt.
+
+## Geluid en weer
+Elk geluid hoort bij iets dat er echt staat of loopt (`klankwereld.ts` rekent, `geluid.ts` speelt af).
+- Geroezemoes op de markt, hamers in de smidse en de groeve, zagen in de timmerwerf, hoeven en karren op straat, golven aan zee, kerkklokken om zes uur, twaalf uur en zes uur 's avonds. Dichtbij helder, verderop doffer; klokken dragen het verst.
+- Troepen op mars, beleg en strijd hoor je vanaf de plek waar ze zijn. Bij oproer hoor je de menigte.
+- Buien trekken over (`core/weer.ts`): donkere lucht, regen, natte straten, soms onweer. Regen hoort bij het seizoen en houdt ook weer op. Weer is los uit te zetten bij Instellingen.
+- `scripts/test/klank.ts` rekent na dat elk geluid een bron heeft en dat een lege wereld stil is. De opnamen zijn gecontroleerd op sterkte en klankbeeld; herkomst staat in `BRONNEN.md`.
+
 ## Interface: één ding tegelijk
 - Er staat hooguit één venster open. Een paneel sluit de bouwbalk, een gebouw sluit het paneel, een bouwgroep sluit beide. In rust bedekt de interface 11% van een laptopscherm; dat was 28%.
 - Kaartlagen en kavelvlakken horen bij het gereedschap waarmee je ze opende en verdwijnen als je het neerlegt. Een kaartlaag die je zelf kiest blijft staan tot je hem uitzet.
 - **Bioscoopstand (C)** haalt alles weg en filmt wat er nu gebeurt: de burcht, een wandeling door een straat, de haven, een leger onderweg, een beleg (`ui/bioscoop.ts`). Slepen neemt de camera over, Foto bewaart het beeld.
+
+### Leesbaar op de telefoon
+- Geen letter onder 13 punten en geen knop smaller of lager dan 40 punten, staand en liggend, vanaf een scherm van 360 breed. Wie meer wil kiest bij Instellingen de grote letters.
+- Waar de muis een naam laat zien, staat die op de telefoon er altijd bij: onder de tabbladen van een venster en onder de standen van de wegpen.
+- De vier snelheidsknoppen zijn er één: tik door 1, 3, 8 en 20 keer.
+- `scripts/test/leesbaar.mjs staand|liggend|klein|bureau [--lijst]` opent elk venster, elk tabblad en elke bouwgroep en meet letters, contrast, tikvlakken en afgekapte woorden (onderdeel van `npm test -- --scherm`).
 
 ## Wegen tekenen
 De pen staat in `core/wegpen.ts`, los van beeld en muis, en werkt zoals in Cities: Skylines.
@@ -247,6 +285,23 @@ Bij het begin kies je waar je volk vandaan komt (`core/volk.ts`, `simulatie/afko
 | Bergland | meer winning, aders gaan langer mee | Bergbijlen | Bergsmederij |
 
 De vijf andere vorsten zijn elk van een eigen volk en trekken ook met hun eigen soldaten op. Wie de hoofdstad van een ander volk inneemt, leert hun soldaat en hun gebouw erbij.
+
+### Een eigen gezicht
+Je ziet aan de huizen in welk koninkrijk je bent. De modellen staan per volk in een eigen pakket (`bak/landstreek.ts` → `public/bak/volk1…5.*`) en laden pas als je in de buurt komt; op Laag is er een lichtere versie.
+
+| Volk | Bouwkunst |
+|---|---|
+| Rivierland | Vakwerk met pannen en leien |
+| Ridderland | Lichte zandsteen en rood hout, hoge blauwe leien daken, hoektorentjes met een wimpel |
+| Kustland | Witgekalkte muren met blauwe luiken, lage daken van terracotta, een uitkijk op het dak, koepels |
+| Woudland | Donkere planken, hoge spaandaken met gekruiste koppen, staafkerken in lagen |
+| Ordeland | Rode baksteen met witte nissen, vierkante torens, spitsen van groen koper |
+| Bergland | Graniet beneden en balken boven, brede lage daken met keien erop, balkons, uivormige kerktorens |
+
+Ook kleding, hoofddeksels, schilden, helmen en wapenkleden verschillen per volk. De maten van het grondvlak zijn gelijk, zodat kavels, wegen en muren voor elk volk kloppen.
+
+`scripts/check-dicht.mjs volk1` tot en met `volk5` keurt ook deze modellen.
+
 
 ## Open wereld
 Het hele land van de landkaart bestaat ook in 3D. Je zoomt van je eigen straat uit tot heel het rijk, zonder laadscherm.
@@ -493,7 +548,7 @@ Aan de rand van de kaart liggen negen kusten, van de Barnsteenkust (1254) tot he
 | Hoog | gewone laptop, nieuwe telefoon | tot 1,5 miljoen | tot 250 |
 | Ultra | losse videokaart, nieuwe Mac of recente iPhone; alleen als je hem zelf kiest | tot 1,8 miljoen | tot 250 |
 
-Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,57 miljoen en 190 opdrachten (straatniveau in de hoofdstad). Laag en Midden gebruiken daarvoor een grover landschap en minder bomen.
+Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,57 miljoen en 190 opdrachten (straatniveau in de hoofdstad). Gemeten: hooguit 0,51 miljoen en 206 opdrachten, dat laatste alleen als het hele land in beeld is. Laag en Midden gebruiken daarvoor een grover landschap en minder bomen.
 
 `node scripts/meet.mjs "stand=midden&vast&speel"` meet dit per camerastand. Verdere maatregelen:
 - De scherpte daalt vanzelf tot 60% als beelden te lang duren en komt terug als er ruimte is. Blijft het traag, dan vervalt op Hoog eerst de hoekschaduw, dan gaat het detail omlaag en daarna de stand.
