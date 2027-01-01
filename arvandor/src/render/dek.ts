@@ -18,7 +18,7 @@ import type { Texturen } from './texturen';
 
 const VS = PREC + UNIFORMS_GLSL + /* glsl */`in vec3 position; in vec4 e; uniform mat4 viewMatrix, projectionMatrix; out vec3 vW; out vec3 vE; flat out float vL; void main() { vW = position; float d = distance(position, uOog); vW.y += min(d * .0035, 2.5); vE = e.yzw; vL = e.x; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + RUIS_GLSL + /* glsl */`
-uniform mediump sampler2D uInfo; uniform vec4 uVeld; in vec3 vW; in vec3 vE; flat in float vL; out vec4 uit;
+uniform mediump sampler2D uInfo; uniform vec4 uVeld; uniform vec3 uTop; in vec3 vW; in vec3 vE; flat in float vL; out vec4 uit;
 void main() {
   vec2 uv = (vW.xz - uVeld.xy) * uVeld.zw; vec4 i = texture(uInfo, uv), ma = macro(vW.xz), r = meng2(texture(uRuis, Rb * vW.xz / 17.), texture(uRuis, Ra * vW.xz / 29.3 + .2)), r3 = ruisA(vW.xz); vec3 n; n.xz = i.rg * 2. - 1.; n.y = sqrt(max(.04, 1. - dot(n.xz, n.xz))); float ao = i.a, soort = vL, dw = vE.y, alf, ruw = .9; vec3 k, ng = n;
   vec2 wU = vW.xz;
@@ -52,7 +52,8 @@ void main() {
 #ifdef ULTRA
   if (soort < 2.5) { ao *= mix(.6, 1.05, bol); k *= mix(.8, 1.06, bol); if (soort > 1.5) { /* platgelopen koppen glimmen, in de voegen groeit gras */ ruw = mix(.85, .42, bol * (1. - smoothstep(.5, 1., abs(dw)) * .6)); float gv = smoothstep(.5, .15, bol) * smoothstep(.35, .7, r3.b * .5 + abs(dw) * .55); k = mix(k, vec3(.05, .075, .022), gv * .75); } else if (soort > .5) { vec3 tg = leesN(texture(uNo, vec3(wU / ${TM.grind.toFixed(2)}, ${laagNr('grind')}.0))); n = normalize(vec3(n.x + tg.x * .7, n.y, n.z + tg.y * .7)); } }
 #endif
-  if (alf < .01) discard; vec3 c = belicht(k, n, ng, ao, schaduw(vW, ng) * wolkSch(vW), ruw, vW); uit = uitvoer(nevel(c, vW)); uit.a = alf;
+  /* Plassen: in de laagste plekken blijft het water staan, met kringen zolang het regent. */ float plas = 0.; if (uWeer.z > .05 && soort < 2.5 && uSeizoen.x < .3) { plas = smoothstep(.62 - uWeer.z * .12, .74 - uWeer.z * .12, r3.r * .55 + r.b * .45) * uWeer.z * smoothstep(1., .7, abs(dw)); if (plas > .01) { float dp = distance(vW, uOog); vec2 kr = dp < 70. ? kring(vW.xz * 2.1, uTijd.x) * uWeer.y * (1. - uWeer.w) * smoothstep(70., 25., dp) : vec2(0.); n = normalize(mix(n, vec3(kr.x * .5, 1., kr.y * .5), plas)); k *= mix(1., .5, plas); ruw = mix(ruw, .12, plas); } }
+  if (alf < .01) discard; vec3 c = belicht(k, n, ng, ao, schaduw(vW, ng) * wolkSch(vW), ruw, vW); if (plas > .01) { vec3 pv = normalize(vW - uOog), pr = reflect(pv, n); c = mix(c, mix(uNevel, uTop, smoothstep(.0, .6, abs(pr.y)) * (1. - uWeer.x * .8)), plas * (.06 + .7 * pow(1. - max(dot(-pv, n), 0.), 3.))); } uit = uitvoer(nevel(c, vW)); uit.a = alf;
 }`;
 
 const CEL = 384; type Deel = { p: number[]; e: number[]; i: number[] };

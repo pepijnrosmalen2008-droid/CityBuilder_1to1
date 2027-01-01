@@ -3,11 +3,14 @@ import { StadCamera } from './render/camera';
 import { Kwaliteit, Stand } from './render/kern';
 import { Gereedschap } from './gereedschap';
 import { Geluid } from './geluid';
+import { Buiten, Klankwereld, Troep } from './klankwereld';
+import { HELDER, WEERSOORTEN, Weer, weerOp } from './core/weer';
+import { eenheid, troepLijst } from './core/eenheden';
+import { GRENS } from './simulatie/staatkunde';
 import { Bewaard, Plek, haal, lijst } from './opslag';
 import { Spel } from './spel';
 import { HUISVOLK, VOLKEN, Volk } from './core/volk';
 import { volkKies } from './ui/veldpanelen';
-import { DRUKTE } from './simulatie/straat';
 import { Moeilijk, moeilijkHtml } from './ui/raadpaneel';
 import { MAANDEN } from './simulatie/wereld';
 import { getal, ic, schild, veilig, zetIconen } from './ui/basis';
@@ -29,13 +32,14 @@ import { HUIZEN } from './simulatie/rijk';
 // ARVANDOR: laden, beginscherm, hoofdlus en zelfregelende beeldkwaliteit
 // ════════════════════════════════════════════════════════════════════════════════════
 const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!, P = new URLSearchParams(location.search), doek = $<HTMLCanvasElement>('#doek'), tik = matchMedia('(pointer: coarse)').matches;
-interface Instel { kwaliteit: Stand | 'auto'; middag: boolean; geluid: boolean; auto: Stand | null; /** Hoe groot knoppen en vensters zijn. */ maat: 'klein' | 'gewoon' | 'groot' }
-const I: Instel = { kwaliteit: 'auto', middag: true, geluid: true, auto: null, maat: 'gewoon' }; try { Object.assign(I, JSON.parse(localStorage.getItem('arvandor') ?? '{}')); } catch { /* zonder opslag spelen we gewoon met de standaard */ }
+interface Instel { kwaliteit: Stand | 'auto'; middag: boolean; geluid: boolean; /** Zacht, gewoon of hard. */ sterkte: number; /** Trekken er buien over? */ weer: boolean; auto: Stand | null; /** Hoe groot knoppen en vensters zijn. */ maat: 'klein' | 'gewoon' | 'groot' }
+const I: Instel = { kwaliteit: 'auto', middag: true, geluid: true, sterkte: 1, weer: true, auto: null, maat: 'gewoon' }; try { Object.assign(I, JSON.parse(localStorage.getItem('arvandor') ?? '{}')); } catch { /* zonder opslag spelen we gewoon met de standaard */ }
 const bewaarI = () => { try { localStorage.setItem('arvandor', JSON.stringify(I)); } catch { /* idem */ } };
 /** Eerste schatting van wat dit apparaat aankan; de hoofdlus stelt daarna bij. */
 function schat(): Stand { if (I.auto) return I.auto; const c = document.createElement('canvas').getContext('webgl2'), x = c?.getExtension('WEBGL_debug_renderer_info'), g = String(c && x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''); c?.getExtension('WEBGL_lose_context')?.loseContext(); const mem = (navigator as { deviceMemory?: number }).deviceMemory ?? 4, k = navigator.hardwareConcurrency || 4; if (/SwiftShader|llvmpipe|Mali-(4|T|G5[12])|Adreno.*\b[345]\d\d\b|PowerVR/i.test(g) || mem <= 2 || k <= 3) return 'laag'; if (!tik && /NVIDIA|GeForce|RTX|Radeon (RX|Pro)|Apple M\d/i.test(g) && mem >= 8) return 'hoog'; return 'midden'; }
 const stand: Stand = (P.get('stand') as Stand | null) ?? (I.kwaliteit === 'auto' ? schat() : I.kwaliteit), Q: Kwaliteit = Beeld.kwaliteit(stand), vast = P.has('vast'); if (P.has('kaal')) Q.hdr = false; if (tik && !Q.hdr) Q.dpr = stand === 'laag' ? 1.1 : 1.6;
-const G = new Geluid(); G.aan = I.geluid;
+const G = new Geluid(); G.aan = I.geluid; G.zetSterkte(I.sterkte); const KW = new Klankwereld(G);
+/** Hoe lang er gespeeld is, voor het weer; en het weer zoals je het nu ziet, dat langzaam omslaat. */ let weerT = 0, troepT = 0, troepen: Troep[] = [], vorst = -1; const W0: Weer = { ...HELDER };
 
 let B: Beeld, cam: StadCamera, spel: Spel, tools: Gereedschap, ui: UI | null = null, foto: Plaatjes, menu = true, laatst = 0, tijd = 0, bezig = false, laatsteBewaring = 0, maandBewaren = false;
 /** Viel het spel de vorige keer weg tijdens het starten, zonder dat je de pagina sloot? Dan had het toestel te weinig geheugen en blijven de zwaarste bestanden uit. */
@@ -53,12 +57,12 @@ function regel(ms: number) {
 function zetSpel(s: Spel, c?: Bewaard['camera']) {
   bios?.stop(); bios = null; ui?.weg(); ui = null; tools?.ruimOp(); spel = s; B.begin(s.w, s.r.v); void B.metLegers(s.r.v).then(l => { if (l) l.beleg.klank = (n, v) => { if (v > .05 && !menu) G.strijd(`s-${n}`, Math.min(1, v)); }; }).catch(e => console.warn('Legers niet geladen', e)); B.altijdMiddag = I.middag; if (cam) cam.t = s.w.kaart; else cam = new StadCamera(B.k.cam, doek, s.w.kaart); cam.volg = null; tools = new Gereedschap(s, B, cam, doek); if (c) cam.zet(c.x, c.z, c.afstand, c.yaw * 57.2958, c.pitch * 57.2958); else { const b = [...s.w.gebouwen.values()].find(g => g.type === 'kasteel') ?? s.begin; if (s.showcase) cam.zet(b.x * .55 - 60, b.z * .55 + 10, 560, 60, 18); else cam.zet(s.begin.x - 40, s.begin.z - 30, 290, 62, 16.5); /* met de riviermonding en de zee in beeld */ }
 }
-function speel() { menu = false; $('#begin')?.classList.add('uit'); setTimeout(() => $('#begin')?.remove(), 500); ui = new UI(spel, tools, cam, foto, { bewaar, bioscoop: () => bios?.start(), menu: () => { void bewaar('auto').catch(() => {}).then(() => { ui?.weg(); ui = null; tools.kies({ soort: 'kies' }); toonMenu(); }); }, instelling, geluid: n => G.strijd(n), slag: s => void rijksSlag(s), stand: () => ({ kwaliteit: I.kwaliteit, middag: I.middag, geluid: I.geluid, maat: I.maat, fps: 1000 / F.ms, schaal: B.schaal, opdrachten: B.stats.opdrachten, driehoeken: B.stats.driehoeken, telMs: spel.telMs }) }, B); ui.straat = l => B.straat.beschrijf(l); ui.kamp = () => { const l = spel.r.o.legers.find(q => q.beleg && q.huis && q.prov === spel.r.thuis.id); return l ? spel.r.v.plek(l) : null; }; bios = new Bioscoop(spel, cam, B, doek, aan => { tools.stil = aan; if (ui) ui.stil = aan; if (aan) { tools.kies({ soort: 'kies' }); tools.kiesDing(null); if (tools.laag !== 'geen') tools.zetLaag('geen'); if (ui) ui.paneel = ui.groep = null; } }, n => G.strijd(n)); spel.pauze = false; cam.eenVingerPannen(); (window as unknown as Record<string, unknown>).A = { B, spel, cam, ui, tools, bios }; if (zuinig && B.q.tex === 'hoog') ui.toast('info', 'oog', 'Lichte start', 'Vorige keer viel het spel weg bij het laden. De scherpste texturen blijven nu uit; ververs de pagina om ze weer te laden.'); }
+function speel() { menu = false; $('#begin')?.classList.add('uit'); setTimeout(() => $('#begin')?.remove(), 500); ui = new UI(spel, tools, cam, foto, { bewaar, bioscoop: () => bios?.start(), menu: () => { void bewaar('auto').catch(() => {}).then(() => { ui?.weg(); ui = null; tools.kies({ soort: 'kies' }); toonMenu(); }); }, instelling, geluid: n => { G.strijd(n); if (n === 'zege' || n === 'tijdperk') KW.vier(16); }, slag: s => void rijksSlag(s), stand: () => ({ kwaliteit: I.kwaliteit, middag: I.middag, geluid: I.geluid, sterkte: I.sterkte, weer: I.weer, maat: I.maat, fps: 1000 / F.ms, schaal: B.schaal, opdrachten: B.stats.opdrachten, driehoeken: B.stats.driehoeken, telMs: spel.telMs }) }, B); ui.straat = l => B.straat.beschrijf(l); ui.kamp = () => { const l = spel.r.o.legers.find(q => q.beleg && q.huis && q.prov === spel.r.thuis.id); return l ? spel.r.v.plek(l) : null; }; bios = new Bioscoop(spel, cam, B, doek, aan => { tools.stil = aan; if (ui) ui.stil = aan; if (aan) { tools.kies({ soort: 'kies' }); tools.kiesDing(null); if (tools.laag !== 'geen') tools.zetLaag('geen'); if (ui) ui.paneel = ui.groep = null; } }, n => G.strijd(n)); spel.pauze = false; cam.eenVingerPannen(); (window as unknown as Record<string, unknown>).A = { B, spel, cam, ui, tools, bios, G, KW, W0 }; if (zuinig && B.q.tex === 'hoog') ui.toast('info', 'oog', 'Lichte start', 'Vorige keer viel het spel weg bij het laden. De scherpste texturen blijven nu uit; ververs de pagina om ze weer te laden.'); }
 async function bewaar(p: Plek) { if (bezig) return; bezig = true; try { await spel.bewaar(p, cam.stand); laatsteBewaring = performance.now(); } finally { bezig = false; } }
 /** Bioscoopstand van dit spel. */ let bios: Bioscoop | null = null; const zetMaat = () => { document.documentElement.style.setProperty('--maat', { klein: '.86', gewoon: '1', groot: '1.16' }[I.maat] ?? '1'); }; zetMaat();
 function instelling(n: string, v: string) {
   if (n === 'maat') { I.maat = v as Instel['maat']; zetMaat(); bewaarI(); return; }
-  if (n === 'middag') { I.middag = v === 'ja'; B.altijdMiddag = I.middag; } else if (n === 'geluid') { I.geluid = v === 'ja'; G.zet(I.geluid); } else if (n === 'kwaliteit' && v !== I.kwaliteit) { I.kwaliteit = v as Stand; I.auto = null; bewaarI(); void bewaar('auto').then(() => { const u = new URL(location.href); u.search = '?verder'; location.href = u.href; }, () => ui?.toast('gevaar', 'nee', 'Bewaren lukte niet, dus het beeld blijft zoals het is')); return; } bewaarI();
+  if (n === 'middag') { I.middag = v === 'ja'; B.altijdMiddag = I.middag; } else if (n === 'geluid') { I.geluid = v !== 'nee'; if (I.geluid) I.sterkte = +v || 0; G.zet(I.geluid, I.sterkte); } else if (n === 'weer') I.weer = v === 'ja'; else if (n === 'kwaliteit' && v !== I.kwaliteit) { I.kwaliteit = v as Stand; I.auto = null; bewaarI(); void bewaar('auto').then(() => { const u = new URL(location.href); u.search = '?verder'; location.href = u.href; }, () => ui?.toast('gevaar', 'nee', 'Bewaren lukte niet, dus het beeld blijft zoals het is')); return; } bewaarI();
 }
 
 // ─── Slagveld ───
@@ -107,13 +111,25 @@ async function kiesMenu(k: string, d: HTMLElement) {
   B.teken(spel.w, .016, cam.doel, cam.afstand); $('#laden').classList.add('uit'); speel();
 }
 
+// ─── Weer en klank ───
+/** Laat de buien overtrekken. In het menu en op de foto's is het altijd mooi. */
+function weersomslag(dt: number, loopt: boolean) {
+  const vast = WEERSOORTEN[P.get('weer') ?? '']; if (loopt && !menu) weerT += dt; const d = vast ?? (I.weer && !menu && !P.has('vast') ? weerOp(weerT, spel.w.seed, spel.w.jaarT) : HELDER), f = vast ? 1 : 1 - Math.exp(-dt / 2.2); for (const k of Object.keys(W0) as (keyof Weer)[]) W0[k] += (d[k] - W0[k]) * f; B.k.weer = W0; B.straat.regen = W0.regen;
+}
+/** Vertelt de klankwereld wat er rond de camera is. */
+function buiten(dt: number, vecht: boolean) {
+  const r = spel.r, w = spel.w, d = cam.doel; if (KW.flits) { KW.flits = 0; B.k.flits = 1; } if (!G.klinkt && !W0.onweer) return; troepT -= dt; if (troepT <= 0) { troepT = .5; troepen = []; if (B.legers && !vecht) for (const g of B.legers.groepen.values()) if (Math.hypot(g.x - d.x, g.z - d.z) < 900) troepen.push({ x: g.x, z: g.z, vloot: g.l.vloot, loopt: g.plek.loopt, n: g.F.length, paard: troepLijst(g.l.troep).some(([e]) => eenheid(e).klasse === 'ruiter') }); G.voorraad(); }
+  const v = r.d.vorstVan(0)?.id ?? -1; if (v !== vorst) { if (vorst >= 0 && v >= 0 && !menu) KW.treur(18); vorst = v; }
+  const pr = r.prov[r.v.C.provincie(d.x, d.z)], b: Buiten = { steden: vecht ? [] : r.v.stedenKlaar(d.x, d.z, 1500), straat: vecht ? null : B.straat, troepen, weer: W0, nacht: I.middag ? 0 : B.k.nacht, uur: I.middag ? 10 + (w.uur % 8) : w.uur, jaarT: w.jaarT, oproer: pr && !pr.zee ? pr.onrust / GRENS : 0, pauze: !menu && spel.pauze }; KW.stap(dt, { x: d.x, z: d.z, afstand: cam.afstand, yaw: cam.yaw }, b);
+}
+
 // ─── Hoofdlus ───
 function lus(nu: number) {
-  if (kapot) return; requestAnimationFrame(lus); const ms = Math.max(0, nu - laatst); laatst = nu; if (document.hidden) return; const dt = Math.min(.1, ms / 1000); tijd += dt; if (slag) { slag.stap(dt); if (!slag) return; cam.stap(dt); if (!(window as { STIL?: boolean }).STIL) B.teken(B.wereld, slag.pauze ? 0 : dt, cam.doel, cam.afstand); G.stap(dt, cam.afstand, 0, 0); regel(ms); return; }
+  if (kapot) return; requestAnimationFrame(lus); const ms = Math.max(0, nu - laatst); laatst = nu; if (document.hidden) return; const dt = Math.min(.1, ms / 1000); tijd += dt; if (slag) { slag.stap(dt); if (!slag) return; cam.stap(dt); if (!(window as { STIL?: boolean }).STIL) B.teken(B.wereld, slag.pauze ? 0 : dt, cam.doel, cam.afstand); buiten(dt, true); regel(ms); return; }
   const w = spel.w;
   if (menu) { cam.yaw += dt * .018; w.dagklok(dt * .5); } else if (ui?.dicht !== false) spel.stap(dt, stand === 'laag' ? 6 : 8);
   const loopt = menu || !spel.pauze; B.straat.beleg = spel.r.beleg; B.stad.beleg = !!spel.r.beleg; if (loopt) B.straat.stap(dt * (menu ? 1 : Math.min(2, spel.snelheid)), cam.doel, Math.min(420, Math.max(70, cam.afstand * 1.1)), 1);
-  bios?.stap(dt); cam.stap(dt); if (!menu) tools.stap(); if (!(window as { STIL?: boolean }).STIL) { B.teken(w, loopt ? dt : 0, cam.doel, cam.afstand); bios?.naBeeld(doek); } if (!menu) { foto.stap(); ui?.stap(dt, tijd); } G.stap(dt, cam.afstand, I.middag ? 1 : DRUKTE(w.uur), I.middag ? 0 : B.k.nacht);
+  bios?.stap(dt); cam.stap(dt); if (!menu) tools.stap(); weersomslag(dt, loopt); if (!(window as { STIL?: boolean }).STIL) { B.teken(w, loopt ? dt : 0, cam.doel, cam.afstand); bios?.naBeeld(doek); } if (!menu) { foto.stap(); ui?.stap(dt, tijd); } buiten(dt, false);
   for (const g of w.gebeurtenissen) { if (g.soort === 'maand') maandBewaren = true; else if (g.soort === 'bres' && !menu) B.legers?.beleg.val(g.x!, g.z!); else if (g.soort === 'storm' && !menu && Math.hypot(g.x! - cam.doel.x, g.z! - cam.doel.z) < 700) G.strijd('s-hoorn', .7); } w.gebeurtenissen.length = 0; if (maandBewaren && !menu && performance.now() - laatsteBewaring > 60000 && !cam.aantalVingers) { maandBewaren = false; void bewaar('auto').catch(() => { laatsteBewaring = performance.now(); }); } regel(ms);
 }
 

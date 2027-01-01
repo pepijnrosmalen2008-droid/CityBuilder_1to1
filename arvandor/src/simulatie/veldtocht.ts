@@ -160,6 +160,8 @@ export class Veldtocht {
     const a = l.pts[0], b = l.pts[n]; if (l.L < 950) { const f = this.fijn(a, b); return f ? maakLijn(rond(f, 1)) : l; } const p = opLijn(l, 430), q = opLijn(l, l.L - 430), A = this.fijn(a, p), B = this.fijn(q, b), mid: V2[] = []; let d = 0; for (let i = 0; i <= n; i++) { if (i) d += dist2(l.pts[i - 1], l.pts[i]); if (d > 430 && d < l.L - 430) mid.push(l.pts[i]); } return maakLijn([...(A ? rond(A, 1) : [a, p]), ...mid, ...(B ? rond(B, 1) : [q, b])]);
   }
   /** Werelden met gebouwen in de buurt: de eigen stad en gehuchten, en het stadje dat hier staat. */
+  /** Steden rond een plek die er al staan, met je eigen stad voorop; bouwt er geen bij. */
+  stedenKlaar(x: number, z: number, r: number): Wereld[] { const L = [this.r.w]; for (const q of this.C.zetels) { const s = this.stadjes.get(q.prov); if (s && Math.hypot(q.x - x, q.z - z) < q.r + r) L.push(s.w); } return L; }
   private stedenBij(x: number, z: number): Wereld[] { const L = [this.r.w]; for (const q of this.C.zetels) if (Math.hypot(q.x - x, q.z - z) < q.r + 330) { const w = this.stad(q.prov); if (w) L.push(w); } return L; }
   /** Zoekt op een raster van tien meter, om huizen, muren en water heen; wegen lopen het vlotst. */
   private fijn(a: V2, b: V2): V2[] | null {

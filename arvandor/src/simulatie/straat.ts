@@ -38,14 +38,14 @@ const GEWOON = { pas: 1, tempo: 1, rust: 0, kijk: 0, praat: 0 };
 
 export class Straat {
   /** De belegeraar staat zelf al in de wereld; dan is een nagebootst kamp overbodig. */ zonderKamp = false;
-  lopers: Loper[] = []; staanders: Staander[] = []; dieren: Dier[] = []; boten: Boot[] = []; kamp: Kamp | null = null; /** Door het rijk gezet zolang er een vijand voor de poort staat. */ beleg: { huis: number; sterkte: number } | null = null; private kampV = ''; private dicht = false; private alarm = false; private oefenV = 0; max = 170; private rng: Rng; private perType = new Map<GebouwType, Gebouw[]>(); private v = -1; private vMid = { x: 1e9, z: 0 }; private vUur = -1; private botenV = -1; private klok = 0;
+  lopers: Loper[] = []; staanders: Staander[] = []; dieren: Dier[] = []; boten: Boot[] = []; kamp: Kamp | null = null; /** Door het rijk gezet zolang er een vijand voor de poort staat. */ beleg: { huis: number; sterkte: number } | null = null; private kampV = ''; private dicht = false; private alarm = false; private oefenV = 0; max = 170; /** Bij regen blijft een deel binnen (0-1). */ regen = 0; private rng: Rng; private perType = new Map<GebouwType, Gebouw[]>(); private v = -1; private vMid = { x: 1e9, z: 0 }; private vUur = -1; private botenV = -1; private klok = 0;
   constructor(private w: Wereld) { this.rng = new Rng(w.seed ^ 0x77a1); }
   private lijst(t: GebouwType) { return this.perType.get(t) ?? []; }
 
   stap(dt: number, mid: { x: number; z: number }, straal: number, traag: number) {
     this.open = this.w.ophaal.filter(b => b.stad && (b.wil || b.open > .02)); for (const b of this.open) b.vol = false;
     const w = this.w; if (this.v !== w.versie) { this.v = w.versie; this.perType.clear(); for (const g of w.gebouwen.values()) if (g.staat === 'klaar') { let l = this.perType.get(g.type); if (!l) this.perType.set(g.type, l = []); l.push(g); } this.vMid.x = 1e9; }
-    const R = clamp(straal, 60, 420), doel = Math.round(this.max * DRUKTE(w.uur) * clamp(w.stat.bewoners / 900, .06, 1)); this.klok += dt;
+    const R = clamp(straal, 60, 420), doel = Math.round(this.max * (1 - this.regen * .45) * DRUKTE(w.uur) * clamp(w.stat.bewoners / 900, .06, 1)); this.klok += dt;
     // De stormklok luidt: wie van huis is, keert om en rent.
     if (w.alarm !== this.alarm) { this.alarm = w.alarm; this.vMid.x = 1e9; if (w.alarm) for (const l of this.lopers) { if (l.soort === 'troep' || l.figuur === 'soldaat') continue; if (l.soort === 'mens' && l.naar !== 'Op weg naar huis') { l.p = [...l.p].reverse(); /* wie samen loopt deelt één route */ l.i = Math.max(0, l.p.length - 2 - l.i); l.t = 1 - l.t; } l.v *= l.soort === 'mens' ? 2.3 : 1.5; l.rust = 0; if (l.soort === 'mens') l.pas = 1.6; l.naar = 'Rent naar huis: de stormklok luidt'; } }
     if (w.oefenV !== this.oefenV) { this.oefenV = w.oefenV; this.vMid.x = 1e9; }

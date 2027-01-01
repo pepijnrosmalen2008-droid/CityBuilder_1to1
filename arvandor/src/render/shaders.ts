@@ -11,6 +11,7 @@ uniform vec4 uMist;      // dichtheid, hoogteval, nevelsterkte zon, belichting
 uniform vec4 uSeizoen;   // sneeuw, herfst, nat, bloei
 uniform vec4 uZicht;     // waar de camera naar kijkt (xyz) en tot welke afstand bomen wijken
 uniform vec4 uTijd;      // seconden, wind, nacht (0-1), wolkenschaduw
+uniform vec4 uWeer;      // bewolkt, regen, nat, sneeuwval
 uniform highp sampler2DShadow uDiepte0; uniform highp sampler2DShadow uDiepte1;
 uniform mat4 uSch0, uSch1; uniform vec4 uSchP; // texel0, texel1, sterkte, bias
 uniform vec4 uSchM; // straal dichtbij, midden x, midden z, breedte van de verre kaart (0 = uit)
@@ -18,6 +19,8 @@ uniform vec4 uSchM; // straal dichtbij, midden x, midden z, breedte van de verre
 uniform highp sampler2D uBlok0, uBlok1; uniform vec4 uSchB; // diepte van het dichtstbijzijnde vlak; meters per diepte (2x) en per kaartbreedte (2x)
 #endif
 uniform highp sampler2D uRuis; uniform mediump sampler2D uLicht; uniform float uKaart;
+/** Kringen van vallende druppels op water en in plassen: geeft een schuine stand voor de normaal. */
+vec2 kring(vec2 p, float t) { vec2 i = floor(p), f = fract(p) - .5; float h = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5), q = fract(t * 1.25 + h), r = length(f += (vec2(h, fract(h * 17.)) - .5) * .5), w = r - q * .42; return f / max(r, .001) * sin(w * 70.) * smoothstep(.075, 0., abs(w)) * (1. - q) * step(r, .48); }
 uniform mediump sampler2D uBlik; uniform vec4 uBlikV; uniform float uBlikA; // land waar niemand van ons kijkt: zie mist.ts
 // Warm schijnsel van ramen en fakkels bij nacht, per plek op de kaart.
 float gStad = 1.; // deel van de straatverlichting dat dit punt haalt (daken krijgen weinig)
@@ -121,16 +124,18 @@ float sneeuwdek(vec4 ma, float grof, float fijn, vec3 n, float y, float bos) { f
 
 /** Rechtstreekse zon + hemel + eenvoudige glans. */
 export const SHADE_GLSL = /* glsl */`
+/** Regen maakt alles donkerder en wat plat ligt ook glad. */
+float natmaak(inout vec3 alb, inout float ruw, vec3 ng) { float v = uWeer.z * (1. - uSeizoen.x), p = v * smoothstep(.2, .85, ng.y); alb *= 1. - .15 * v - .3 * p; ruw = mix(ruw, ruw * .5, p); return p * smoothstep(.45, .2, ruw); }
 #ifdef ULTRA
 vec3 belicht(vec3 alb, vec3 n, vec3 ng, float ao, float sch, float ruw, vec3 w) {
-  vec3 v = normalize(uOog - w), h = normalize(v + uZon); float nl = max(dot(n, uZon), 0.), nv = max(dot(n, v), .04), nh = max(dot(n, h), 0.), vh = max(dot(v, h), 0.), a = max(ruw * ruw, .02), a2 = a * a, q = nh * nh * (a2 - 1.) + 1., D = a2 / (3.1416 * q * q), k = a * .5, G = 1. / ((nl * (1. - k) + k) * (nv * (1. - k) + k) * 4.), F = .04 + .96 * pow(1. - vh, 5.);
+  if (uWeer.z > .01) natmaak(alb, ruw, ng); vec3 v = normalize(uOog - w), h = normalize(v + uZon); float nl = max(dot(n, uZon), 0.), nv = max(dot(n, v), .04), nh = max(dot(n, h), 0.), vh = max(dot(v, h), 0.), a = max(ruw * ruw, .02), a2 = a * a, q = nh * nh * (a2 - 1.) + 1., D = a2 / (3.1416 * q * q), k = a * .5, G = 1. / ((nl * (1. - k) + k) * (nv * (1. - k) + k) * 4.), F = .04 + .96 * pow(1. - vh, 5.);
   vec3 zon = uZonKl * (sch * 1.22); /* occlusie laat licht door dat van het vlak zelf terugkaatst: lichte steen wordt minder donker dan hout */ vec3 A = max(vec3(ao), ((ao * (2.0404 * alb - .3324) - (4.7951 * alb - .6417)) * ao + (2.7552 * alb + .6903)) * ao);
   float fa = .04 + max(0., 1. - ruw - .04) * pow(1. - nv, 5.); vec3 r = reflect(-v, n); return alb * (zon * nl * mix(1., ao, .25) + hemel(n) * A + stadslicht(w) * ao) + zon * nl * min(D * G * F * 3.1416, 8.) * .32 + hemel(r) * fa * ao * ao * (1.2 - ruw);
 }
 #else
 vec3 belicht(vec3 alb, vec3 n, vec3 ng, float ao, float sch, float ruw, vec3 w) {
-  float nl = max(dot(n, uZon), 0.); vec3 v = normalize(uOog - w), h = normalize(v + uZon); float nh = max(dot(n, h), 0.); float e = mix(90., 6., ruw); float sp = pow(nh, e) * (e + 2.) * .04 * (1. - ruw) * .6; vec3 dir = uZonKl * nl * sch;
-  /* straat en overkant kaatsen zon terug: zo houdt metselwerk in de schaduw zijn kleur */ vec3 terug = uZonKl * uGrond * .42 * max(uZon.y * .6 + .4, 0.) * max(-n.y * .5 + .5, 0.); float a2 = ao * ao; vec3 amb = hemel(n) * mix(vec3(a2), vec3(ao), alb * .6 + .4) + terug * ao + stadslicht(w) * ao; return alb * (dir * mix(1., ao, .35) + amb) + dir * sp;
+  float np = uWeer.z > .01 ? natmaak(alb, ruw, ng) : 0.; float nl = max(dot(n, uZon), 0.); vec3 v = normalize(uOog - w), h = normalize(v + uZon); float nh = max(dot(n, h), 0.); float e = mix(90., 6., ruw); float sp = pow(nh, e) * (e + 2.) * .04 * (1. - ruw) * .6; vec3 dir = uZonKl * nl * sch;
+  /* straat en overkant kaatsen zon terug: zo houdt metselwerk in de schaduw zijn kleur */ vec3 terug = uZonKl * uGrond * .42 * max(uZon.y * .6 + .4, 0.) * max(-n.y * .5 + .5, 0.); float a2 = ao * ao; vec3 amb = hemel(n) * mix(vec3(a2), vec3(ao), alb * .6 + .4) + terug * ao + stadslicht(w) * ao; vec3 uk = alb * (dir * mix(1., ao, .35) + amb) + dir * sp; return np > .01 ? uk + uNevel * np * ao * (.03 + .42 * pow(1. - max(dot(n, v), 0.), 4.)) : uk;
 }
 #endif
 `;

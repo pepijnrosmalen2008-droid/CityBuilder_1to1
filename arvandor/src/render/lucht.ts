@@ -7,10 +7,15 @@ import type { Texturen } from './texturen';
 export const HEMEL_GLSL = /* glsl */`
 uniform vec3 uTop; uniform mediump sampler2D uWolk; uniform float uAzi;
 float gWolk = 1.; /* 0: een lucht zonder wolken */
-vec3 lucht(vec3 d, float schijf) {
+vec3 open_(vec3 d, float schijf) {
   float h = max(d.y, 0.); vec3 k = mix(uNevel, uTop, pow(smoothstep(0., .62, h), .62)); float z = max(dot(d, uZon), 0.); k += uGloed * (pow(z, 6.) * .22 + pow(z, 40.) * .35) * (1. - .6 * h); k += uZonKl * smoothstep(.99965, .9999, z) * 14. * schijf;
   if (gWolk < .01) return k; float el = asin(clamp(d.y, 0., 1.)) / 1.5708, az = atan(d.x, d.z) / 6.2832 + uAzi + uTijd.x * .00005; vec2 wu = vec2(az, 1. - max(el - .012, 0.)); vec4 w = schijf > .5 ? texture(uWolk, wu) : textureLod(uWolk, wu, 3.5); float a = smoothstep(.04, .75, w.a) * smoothstep(.012, .06, el);
   vec3 licht = uZonKl * .3 * (1. + pow(z, 4.) * 1.2) + uHemel * .55, donker = uHemel * .62 + uNevel * .22; vec3 wk = mix(donker, licht, smoothstep(.18, .95, w.r)); wk = mix(uNevel, wk, smoothstep(0., .16, el)); return mix(k, wk, a * .92 * gWolk);
+}
+/** Bij slecht weer trekt er een grijs dek voor: het sluit eerst aan de horizon. */
+vec3 lucht(vec3 d, float schijf) {
+  float b = uWeer.x; if (b < .01) return open_(d, schijf); vec3 k = b < .99 ? open_(d, schijf) : vec3(0.); float h = max(d.y, 0.); vec2 p = d.xz / (h + .22); float r = gWolk < .01 ? .5 : texture(uRuis, p * .11 + uTijd.x * .0011).r * .6 + texture(uRuis, p * .31 + uTijd.x * .0019).g * .4;
+  vec3 g = uNevel * mix(1., mix(.6, 1.16, smoothstep(.3, .72, r)), smoothstep(.0, .22, h)); return mix(k, g, clamp(b * 1.35 - smoothstep(.0, .8, h) * .35 * (1. - b), 0., 1.));
 }
 `;
 export class Lucht {
