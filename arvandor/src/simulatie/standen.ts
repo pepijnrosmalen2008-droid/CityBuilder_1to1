@@ -19,8 +19,8 @@ export interface StandInfo { naam: string; icoon: string; kleur: string; tekst: 
 export const STANDINFO: Record<Stand, StandInfo> = {
   adel: { naam: 'Adel', icoon: 'e-ridder', kleur: '#9c3b34', tekst: 'Land, paarden en een lang geheugen.', helpt: 'Leger en opleiden', vraag: { naam: 'Roep de leenmannen op', icoon: 'trom', tekst: 'Acht maanden lang: leger +10%, opleiden twee keer zo snel' } },
   kerk: { naam: 'Kerk', icoon: 'geloof', kleur: '#7a5ea6', tekst: 'Bidt voor iedereen, en houdt bij wie er niet was.', helpt: 'Tevredenheid en rust in de provincies', vraag: { naam: 'Vraag een bijdrage', icoon: 'goud', tekst: 'De kerk geeft goud uit haar eigen kist' } },
-  burgers: { naam: 'Burgers', icoon: 'economie', kleur: '#c08a2e', tekst: 'Kooplui en meesters. Ze rekenen alles na.', helpt: 'Handel en ambacht', vraag: { naam: 'Vraag een lening', icoon: 'bank', tekst: 'Nu goud, in twee jaar terug met rente' } },
-  boeren: { naam: 'Boeren', icoon: 'graan', kleur: '#5f8a45', tekst: 'Met velen, en ze staan vroeg op.', helpt: 'Oogst en bouwen', vraag: { naam: 'Vraag herendiensten', icoon: 'bouw', tekst: 'Een halfjaar lang: bouwen +50%, winning +20%, oogst −8%' } },
+  burgers: { naam: 'Burgers', icoon: 'economie', kleur: '#94661b', tekst: 'Kooplui en meesters. Ze rekenen alles na.', helpt: 'Handel en ambacht', vraag: { naam: 'Vraag een lening', icoon: 'bank', tekst: 'Nu goud, in twee jaar terug met rente' } },
+  boeren: { naam: 'Boeren', icoon: 'graan', kleur: '#4d7a2c', tekst: 'Met velen, en ze staan vroeg op.', helpt: 'Oogst en bouwen', vraag: { naam: 'Vraag herendiensten', icoon: 'bouw', tekst: 'Een halfjaar lang: bouwen +50%, winning +20%, oogst −8%' } },
 };
 export const STANDLIJST = Object.keys(STANDINFO) as Stand[];
 export const KROONKLEUR = '#2f5596';
