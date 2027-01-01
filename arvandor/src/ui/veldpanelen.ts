@@ -1,5 +1,6 @@
 import { eenheid, troepTel } from '../core/eenheden';
 import { Gebouw, info } from '../core/gebouwen';
+import { GOEDEREN } from '../core/goederen';
 import { VOLKEN, VOLKLIJST, Volk } from '../core/volk';
 import { Erts, ERTSNAAM, soortVan } from '../simulatie/grond';
 import { LADDERS, Post } from '../simulatie/forten';
@@ -55,6 +56,11 @@ export function aderHtml(w: Wereld, g: Gebouw): string {
   const G = w.gr, a = G.ader(g), s = soortVan(g.type); if (!a || !s || g.staat !== 'klaar') return ''; const f = a.over / a.vol, m = G.maanden(g), k = G.dieperKost(g), nee = G.magDieper(g), diep = g.diep ?? 0;
   return `${g.type === 'zilvermijn' ? rij('goud', 'Levert per maand', `${getal(G.zilver(g))} goud`) : ''}<h4>De ader${diep ? ` <small>${diep === 1 ? 'een keer' : `${diep} keer`} dieper gegraven</small>` : ''}</h4><div class="rij">${ic(SOORTICOON[s])}<span>Nog in de grond</span>${balk(Math.min(1, f * 1.4))}<b>${pct(Math.min(1, f))}</b></div>${rij('klok', a.over > 0 ? 'Leeg over ongeveer' : 'Leeg', a.over > 0 ? m > 60 ? `${Math.round(m / 12)} jaar` : `${m} maanden` : 'alleen nog gruis')}
   ${G.graaft(g) ? `<div class="bouwt"><span>De mannen graven dieper</span><small>Nog ${duur((g.graaft! - w.tel) / 10)}. Zolang komt er de helft uit.</small></div>` : f <= .6 || nee?.startsWith('Dieper') ? `<div class="uitbreiden"><b>${ic('zilvermijn')} Dieper graven</b><small>Weer jaren werk, maar beneden gebeuren meer ongelukken.</small>${prijs(k.goud, k.mat)}${knop(`dieper:${g.id}`, 'Graaf dieper', 'goud', nee)}${nee ? `<small>${nee}.</small>` : ''}</div>` : ''}${f < .5 ? ertszoeker(w, [s]) : ''}`;
+}
+/** Het land van een boer: hoeveel akkers of weiden erbij horen, hoe groot ze zijn en wat er gemiddeld van komt. */
+export function landHtml(w: Wereld, g: Gebouw): string {
+  const T = info(g.type); if (!T.akkers || !g.akkers) return ''; const n = g.akkers.length, wei = g.type === 'schaapskooi', een = wei ? 'weide' : 'akker', veel = wei ? 'weiden' : 'akkers', d = w.landDeel(g), K = ['graan', 'kool en bonen', 'braak', 'gerst'], L = wei ? '' : [...new Set(g.akkers.map(q => K[q.gewas]))].join(', ');
+  return `<h4>Het land</h4>${n ? `<div class="rij">${ic('graan')}<span>${n} ${n === 1 ? een : veel}, samen ${w.hectare(g).toFixed(2).replace('.', ',')} ha</span>${balk(Math.min(1, d))}<b>${pct(d)}</b></div>${rij('klok', 'Met alle handen aan het werk', `${w.oogst(g).map(([k, m]) => `${getal(m)} ${GOEDEREN[k].naam.toLowerCase()}`).join(' en ')} /mnd`)}${L ? `<small class="uitleg">Nu op het land: ${L}.</small>` : ''}` : `<div class="let-op">${ic('graan')} Zonder ${veel} levert deze plek niets op.</div>`}${d < .85 ? `<div class="uitbreiden"><b>${ic('graan')} Te weinig land</b><small>Er is iets op gebouwd, of er was geen plaats. Is er nu meer ruimte, zet dan nieuwe ${veel} uit.</small>${knop(`verkavel:${g.id}`, `Nieuwe ${veel} uitzetten`, 'goud')}</div>` : ''}`;
 }
 /** De ertszoeker: wat hij kost, hoe vaak het lukt, en of hij al op pad is. */
 export function ertszoeker(w: Wereld, L: Erts[] = ['steen', 'erts', 'zilver']): string {

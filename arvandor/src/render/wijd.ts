@@ -33,15 +33,15 @@ int spiegel(int t, int n) { int p = 2 * (n - 1); t = ((t % p) + p) % p; return t
 float lees(ivec2 t) { return texelFetch(uHoogte, ivec2(spiegel(t.x, ${C.nx}), spiegel(t.y, ${C.nz})), 0).r; }
 void main() { vec2 xz = iT.xy + position.xz * iT.z; vec2 q = (xz - vec2(${V(C.x0)}, ${V(C.z0)})) / ${V(CSTAP)}, f = fract(q); ivec2 t = ivec2(floor(q)); float h = lees(t); if (f.x + f.y > .001) h = mix(mix(h, lees(t + ivec2(1, 0)), f.x), mix(lees(t + ivec2(0, 1)), lees(t + ivec2(1, 1)), f.x), f.y); h -= position.y * iT.z * .04; vW = vec3(xz.x, h, xz.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const FS = (C: Continent) => PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + GROND_GLSL + /* glsl */`
-in vec3 vW; out vec4 uit; uniform vec3 uKroonW; float akkerBij(vec2 xz) { return textureLod(uMasker, ${uvG(C).replace('vW.xz', 'xz')}, 0.).b; }
+in vec3 vW; out vec4 uit; uniform vec3 uKroonW;
 #ifdef LAP
 uniform mediump sampler2D uLapI, uLapM; uniform vec2 uLapP;
 #endif
-void main() { vec2 uv = ${uvG(C)}; vec4 i = texture(uInfo, uv), m = texture(uMasker, uv); vec2 vast = vec2(0.);
+void main() { vec2 uv = ${uvG(C)}; vec4 i = texture(uInfo, uv), m = texture(uMasker, uv); gAkker = m.b; vec2 vast = vec2(0.);
 #ifdef LAP
   { vec2 lu = (vW.xz - uLapP) / ${V(LN * STAP)} + ${V(.5 / LN)}; vec4 li = texture(uLapI, lu), lm = texture(uLapM, lu); float f = 1. - smoothstep(700., 1300., distance(vW, uOog)); i = mix(i, li, f); m.rg = mix(m.rg, lm.rg, f); vast = lm.ba * f; }
 #endif
-  vec3 n; n.xz = i.rg * 2. - 1.; n.y = sqrt(max(.04, 1. - dot(n.xz, n.xz))); gAkker = m.b; gKroon = smoothstep(uKroonW.z * .72, uKroonW.z, distance(vW.xz, uKroonW.xy) + 1.); Grond g = grond(vW, n, vec4(m.rg, vast), i.a); vec3 k = belicht(g.k, g.n, n, g.ao, schaduw(vW, n) * wolkSch(vW), g.ruw, vW); uit = uitvoer(nevel(rijkKleur(k, vW.xz), vW)); }`;
+  vec3 n; n.xz = i.rg * 2. - 1.; n.y = sqrt(max(.04, 1. - dot(n.xz, n.xz))); gKroon = smoothstep(uKroonW.z * .72, uKroonW.z, distance(vW.xz, uKroonW.xy) + 1.); Grond g = grond(vW, n, vec4(m.rg, vast), i.a); vec3 k = belicht(g.k, g.n, n, g.ao, schaduw(vW, n) * wolkSch(vW), g.ruw, vW); uit = uitvoer(nevel(rijkKleur(k, vW.xz), vW)); }`;
 
 /** Een lap fijne grond: zelfde grond, maar met een hoogtepunt per 3 m. */
 const LVS = PREC + UNIFORMS_GLSL + /* glsl */`
@@ -78,7 +78,7 @@ export class Wijd {
     const f = (d: Float32Array | Uint8Array, fl: boolean) => { const x = new THREE.DataTexture(d as never, LN, LN, fl ? THREE.RedFormat : THREE.RGBAFormat, fl ? THREE.FloatType : THREE.UnsignedByteType); x.minFilter = fl ? THREE.NearestFilter : THREE.LinearMipmapLinearFilter; x.magFilter = fl ? THREE.NearestFilter : THREE.LinearFilter; x.generateMipmaps = !fl; x.unpackAlignment = 1; return x; }, I = new Uint8Array(LN * LN * 4), M = new Uint8Array(LN * LN * 4), h = f(L.h, true), i = f(I, false), m = f(M, false);
     const mat = this.k.mat({ vs: LVS, fs: FS(this.C), u: { ...this.u, uLapH: { value: h }, uLapI: { value: i }, uLapM: { value: m }, uLapP: { value: new THREE.Vector2(L.x0, L.z0) } }, def: { WIJD: 1, LAP: 1 } as never, kant: THREE.DoubleSide }), geo = rooster(this.terrein.raster), inst = new THREE.InstancedBufferAttribute(new Float32Array(64 * 3), 3); inst.setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iT', inst); geo.instanceCount = 0; const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.visible = false; this.k.scene.add(mesh); return { L, I, M, ao: new Float32Array(LN * LN), h, i, m, mesh, geo, inst, n: 0 };
   }
-  /** Schildert het gewijzigde stuk van een lap opnieuw: bos en akkers van het rijk, met de erven en wegen van de stad erin. */
+  /** Schildert het gewijzigde stuk van een lap opnieuw: het bos van het rijk, met de erven en wegen van de stad erin. */
   private schilderLap(b: LapBeeld, r: Rand) {
     const { L, I, M, ao } = b, C = this.C, h = L.h, c = (v: number, op: boolean) => clamp(op ? Math.ceil(v / STAP) + 2 : Math.floor(v / STAP) - 2, 0, LN - 1), i0 = c(r.x0 - L.x0, false), i1 = c(r.x1 - L.x0, true), j0 = c(r.z0 - L.z0, false), j1 = c(r.z1 - L.z0, true), F = CSTAP / STAP, a0 = (L.x0 - C.x0) / CSTAP, c0 = (L.z0 - C.z0) / CSTAP;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const u = (i % F) / F, v = (j % F) / F, g = (c0 + Math.floor(j / F)) * C.nx + a0 + Math.floor(i / F), l = (A: Uint8Array) => (A[g] * (1 - u) + (A[g + 1] ?? 0) * u) * (1 - v) + ((A[g + C.nx] ?? 0) * (1 - u) + (A[g + C.nx + 1] ?? 0) * u) * v, k = j * LN + i, q = k * 4, bos = l(C.bos); M[q] = l(C.aarde); M[q + 1] = bos; M[q + 2] = M[q + 3] = 0; ao[k] = 1 - .3 * bos / 255; }
@@ -103,7 +103,7 @@ export class Wijd {
   /** Van wereldplek naar textuur: beginpunt en schaal. */
   uvVeld() { const C = this.C; return new THREE.Vector4(C.x0 - CSTAP / 2, C.z0 - CSTAP / 2, 1 / (C.nx * CSTAP), 1 / (C.nz * CSTAP)); }
   static readonly VELD = new THREE.Vector4(-HALF - STAP / 2, -HALF - STAP / 2, 1 / (N * STAP), 1 / (N * STAP));
-  private reken(i0 = 0, j0 = 0, i1 = this.C.nx - 1, j1 = this.C.nz - 1) { const { h, nx, nz, bos, akker, aarde } = this.C, I = this.I, M = this.M; for (let j = j0; j <= j1; j++) { const c = j ? -nx : 0, d = j + 1 < nz ? nx : 0, sz = 1 / ((d - c) / nx * CSTAP); for (let i = i0; i <= i1; i++) { const k = j * nx + i, y = h[k], a = i ? -1 : 0, b = i + 1 < nx ? 1 : 0, dx = (h[k + b] - h[k + a]) / ((b - a) * CSTAP), dz = (h[k + d] - h[k + c]) * sz, l = .5 / Math.sqrt(1 + dx * dx + dz * dz), q = k * 4; I[q] = (.5 - dx * l) * 255; I[q + 1] = (.5 - dz * l) * 255; I[q + 2] = y > 8 ? 0 : y < -8 ? 255 : (.5 - y / 16) * 255; I[q + 3] = 255 - bos[k] * .3; M[q] = aarde[k]; M[q + 1] = bos[k]; M[q + 2] = akker[k]; } } }
+  private reken(i0 = 0, j0 = 0, i1 = this.C.nx - 1, j1 = this.C.nz - 1) { const { h, nx, nz, bos, erf, aarde } = this.C, I = this.I, M = this.M; for (let j = j0; j <= j1; j++) { const c = j ? -nx : 0, d = j + 1 < nz ? nx : 0, sz = 1 / ((d - c) / nx * CSTAP); for (let i = i0; i <= i1; i++) { const k = j * nx + i, y = h[k], a = i ? -1 : 0, b = i + 1 < nx ? 1 : 0, dx = (h[k + b] - h[k + a]) / ((b - a) * CSTAP), dz = (h[k + d] - h[k + c]) * sz, l = .5 / Math.sqrt(1 + dx * dx + dz * dz), q = k * 4; I[q] = (.5 - dx * l) * 255; I[q + 1] = (.5 - dz * l) * 255; I[q + 2] = y > 8 ? 0 : y < -8 ? 255 : (.5 - y / 16) * 255; const o = erf[k] ? 0 : bos[k]; I[q + 3] = 255 - o * .3; M[q] = aarde[k]; M[q + 1] = o; M[q + 2] = erf[k] > 200 ? erf[k] : 0; } } }
 
   // ─── Steden en wegen ───
   private blokjes(w: Wereld, volk = 0): THREE.Mesh {
@@ -165,7 +165,7 @@ export class Wijd {
   /** De stad is verbouwd: verre blokjes opnieuw. */
   stadAnders() { this.k.scene.remove(this.stadHuizen); this.stadHuizen.geometry.dispose(); this.stadHuizen = this.blokjes(this.w, this.v.rijk.af.nr(0)); }
   /** Hoe kaal de grond is, voor gras en bloemen. */
-  kaal(x: number, z: number) { const l = this.C.kaart.lappen?.bij(x, z), b = l && this.lappen[l.nr]; if (b) { const k = (Math.round((z - l.z0) / STAP) * LN + Math.round((x - l.x0) / STAP)) * 4; return Math.max(b.M[k], b.M[k + 2], b.M[k + 3]) / 255; } const C = this.C, i = Math.round((x - C.x0) / CSTAP), j = Math.round((z - C.z0) / CSTAP); if (i < 0 || j < 0 || i >= C.nx || j >= C.nz) return 1; const k = j * C.nx + i; return Math.max(C.aarde[k], C.akker[k]) / 255; }
+  kaal(x: number, z: number) { const l = this.C.kaart.lappen?.bij(x, z), b = l && this.lappen[l.nr]; if (b) { const k = (Math.round((z - l.z0) / STAP) * LN + Math.round((x - l.x0) / STAP)) * 4; return Math.max(b.M[k], b.M[k + 2], b.M[k + 3]) / 255; } const C = this.C, i = Math.round((x - C.x0) / CSTAP), j = Math.round((z - C.z0) / CSTAP); if (i < 0 || j < 0 || i >= C.nx || j >= C.nz) return 1; const k = j * C.nx + i; return Math.max(C.aarde[k], C.erf[k] > 200 ? 255 : 0) / 255; }
 }
 /** De tegels van een rand rond de kaart; stukken die op de kaart zelf vallen, worden kleiner gemaakt of overgeslagen. */
 function* rand(x: number, z: number, s: number, x0: number, z0: number, x1: number, z1: number): Generator<[number, number, number]> { if (x + s <= x0 || x >= x1 || z + s <= z0 || z >= z1) { yield [x, z, s]; return; } if (x >= x0 && x + s <= x1 && z >= z0 && z + s <= z1) return; if (s <= TEGEL) return; const h = s / 2; yield* rand(x, z, h, x0, z0, x1, z1); yield* rand(x + h, z, h, x0, z0, x1, z1); yield* rand(x, z + h, h, x0, z0, x1, z1); yield* rand(x + h, z + h, h, x0, z0, x1, z1); }

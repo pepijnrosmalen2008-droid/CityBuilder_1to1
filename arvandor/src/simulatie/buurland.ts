@@ -32,9 +32,11 @@ export class Buurland {
   /** Ligt hier iets van een stadje, een rijksweg of een kamp? */
   raakt(q: Blok, straat = true): string | null {
     const r = Math.hypot(q.b, q.d) / 2; for (const w of this.steden(q.x, q.z, r)) { const g = w.botst(q); if (g) return `${info(g.type).naam} van ${w.naam} staat in de weg`; if (w.muurRaakt(q, 1.8)) return `Raakt de muur van ${w.naam}`; if (straat && (!w.kavels.wegVrij(q) || w.akkerRaakt(q))) return `Ligt op grond van ${w.naam}`; if (w !== this.r.w && w.buurland?.vrij?.(q)) return `${w.naam} houdt deze grond vrij voor de stad`; }
-    if (!straat) return null; if (Math.max(Math.abs(q.x), Math.abs(q.z)) + r > HALF - 2) for (const [a, b] of this.bij(q.x, q.z, r + 30)) for (let t = 0; t <= 4; t++) { const [x, z] = lokaal(q, a.x + (b.x - a.x) * t / 4, a.z + (b.z - a.z) * t / 4); if (Math.abs(x) < q.b / 2 + BREED && Math.abs(z) < q.d / 2 + BREED) return 'Ligt op een rijksweg'; }
+    if (!straat) return null; if (this.opRijksweg(q)) return 'Ligt op een rijksweg';
     for (const l of this.r.o.legers) { const p = this.r.v?.plek(l); if (p && !p.loopt && Math.hypot(p.x - q.x, p.z - q.z) < r + 34) return 'Hier kampeert een leger'; } return null;
   }
+  /** Loopt er een rijksweg over dit stuk grond? */
+  opRijksweg(q: Blok): boolean { const r = Math.hypot(q.b, q.d) / 2; if (Math.max(Math.abs(q.x), Math.abs(q.z)) + r > HALF - 2) for (const [a, b] of this.bij(q.x, q.z, r + 30)) for (let t = 0; t <= 4; t++) { const [x, z] = lokaal(q, a.x + (b.x - a.x) * t / 4, a.z + (b.z - a.z) * t / 4); if (Math.abs(x) < q.b / 2 + BREED && Math.abs(z) < q.d / 2 + BREED) return true; } return false; }
   /** Dichtstbijzijnde punt op een rijksweg of op een straat van een stadje. */
   weg(p: V2, r: number): (V2 & { d: number; /** Richting waarin die weg loopt. */ ri: V2 }) | null {
     let u: (V2 & { d: number; ri: V2 }) | null = null; const ri = (dx: number, dz: number) => { const l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; }; if (Math.max(Math.abs(p.x), Math.abs(p.z)) + r > HALF) for (const [a, b] of this.bij(p.x, p.z, r + 12)) { const dx = b.x - a.x, dz = b.z - a.z, t = clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1), x = a.x + dx * t, z = a.z + dz * t, d = Math.hypot(x - p.x, z - p.z); if (d < r && (!u || d < u.d)) u = { x, z, d, ri: ri(dx, dz) }; }

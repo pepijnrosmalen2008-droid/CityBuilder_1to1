@@ -40,7 +40,7 @@ export class Veldtocht {
   readonly buurland: Buurland;
   /** Alles wat er aan de grond buiten het speelveld veranderd is, om te bewaren. */
   naarGrond() { this.werkAf(); const L = this.C.kaart.lappen!, B = this.C.bosAnders, k = new Uint32Array(B.size), b = new Uint8Array(B.size); let i = 0; for (const [q, v] of B) { k[i] = q; b[i++] = v; } return { lappen: L.naarJson(), k, b }; }
-  vanGrond(g: ReturnType<Veldtocht['naarGrond']> | undefined) { if (!g) return; const C = this.C; C.kaart.lappen!.vanJson(g.lappen); for (let i = 0; i < g.k.length; i++) { const k = g.k[i]; if (k >= C.bos.length) continue; C.bos[k] = g.b[i]; if (!g.b[i]) C.akker[k] = 0; C.bosAnders.set(k, g.b[i]); } }
+  vanGrond(g: ReturnType<Veldtocht['naarGrond']> | undefined) { if (!g) return; const C = this.C; C.kaart.lappen!.vanJson(g.lappen); for (let i = 0; i < g.k.length; i++) { const k = g.k[i]; if (k >= C.bos.length) continue; C.bos[k] = g.b[i]; C.bosAnders.set(k, g.b[i]); } /* waar al gebouwd is staan geen bomen, ook niet in spellen van toen het land er nog anders uitzag */ const w = this.r.w; for (const g of w.gebouwen.values()) { if (Math.max(Math.abs(g.x), Math.abs(g.z)) < HALF - 20) continue; for (const q of [w.blok(g), ...g.akkers ?? []]) C.kaart.zetBos(q.x, q.z, Math.max(q.b, q.d) / 2 + 4, () => 0); } }
   get rijk() { return this.r; }
   get zetels() { return this.C.zetels; }
   zetel(p: number) { return this.zt.get(p) ?? null; }
@@ -50,7 +50,7 @@ export class Veldtocht {
   stad(p: number): Wereld | null { if (p === this.C.thuis) return this.r.w; const q = this.zt.get(p); if (!q) return null; return this.stadjes.get(p)?.w ?? this.bouw(q).w; }
   /** Zet het stadje neer zoals het er nu bij staat, of loopt achter wat er sindsdien gebouwd is. */
   private bouw(q: Zetel): Stadje {
-    this.straks.delete(q.prov); const P = this.r.prov[q.prov], { rij, op } = volgorde(P), deel = this.delen(P, op); let s = this.stadjes.get(q.prov); if (!s || !rij.startsWith(s.gedaan)) { s = new Stadje(this.C, q, this.r.b.groot.has(q.prov), P.goed, b => this.vreemd(b), P.plat as Vorm | undefined, P.plat ? this.oer.get(q.prov) : undefined); s.w.naam = P.naam; this.stadjes.set(q.prov, s); this.versie++; }
+    this.straks.delete(q.prov); const P = this.r.prov[q.prov], { rij, op } = volgorde(P), deel = this.delen(P, op); let s = this.stadjes.get(q.prov); if (!s || !rij.startsWith(s.gedaan)) { s = new Stadje(this.C, q, this.r.b.groot.has(q.prov), P.goed, (b, straat) => this.vreemd(b) ?? (straat && this.buurland?.opRijksweg(b) ? 'Ligt op een rijksweg' : null), P.plat as Vorm | undefined, P.plat ? this.oer.get(q.prov) : undefined); s.w.naam = P.naam; this.stadjes.set(q.prov, s); this.versie++; }
     s.w.stijl = 0; /* elk huis volgt de stijl van het stadje, dus zelf legt het er geen vast */ for (let i = s.gedaan.length; i < rij.length; i++) s.stap(rij[i], deel.get(i) ?? 1); s.werk(deel); this.r.bl?.toepas(P); s.w.stijl = this.stijl(P); return s;
   }
   /** Hoe ver elk lopend werk is, op plaats in het rijtje stappen. */ private delen(P: Provincie, op: number[]) { return new Map(op.map((i, j) => [i, clamp(P.werken![j].t / P.werken![j].duur, .01, .99)])); }

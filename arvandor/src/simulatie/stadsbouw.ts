@@ -3,7 +3,7 @@ import { Rng } from '../core/rng';
 import { info } from '../core/gebouwen';
 import { GOEDEREN } from '../core/goederen';
 import { VOLKEN, VOLKLIJST } from '../core/volk';
-import { AANPAK, Aanpak, OPBOUW, Toestand, Werk, kiesAanpak, kiesRollen, onderhoudVan, stapKost, tel, volgorde, wensen } from './bouwplan';
+import { AANPAK, Aanpak, OPBOUW, Toestand, Werk, kiesAanpak, boerNodig, kiesRollen, onderhoudVan, stapKost, tel, volgorde, wensen } from './bouwplan';
 import { STAPGEBOUW, UTREIN, boerenkant, huizenIn, huizenMax, plaatsIn, stapNaam } from './nederzetting';
 import type { Huis, Provincie, Rijk } from './rijk';
 import { VORMEN, Vorm, kiesVorm, stadsplan } from './stadsvormen';
@@ -45,11 +45,15 @@ export class Stadsbouw {
   /** Zoveel mensen kunnen er wonen in de huizen die er staan. */ plaats(p: Provincie) { return plaatsIn(p.bouw ?? '', this.groot.has(p.id)); }
   /** Huizen per stand. */ huizen(p: Provincie) { return huizenIn(p.bouw ?? '', this.groot.has(p.id)); }
   /** Hoe het er met een stad voor staat. */
-  private toestand(p: Provincie, rij: string, extra: Partial<Toestand> = {}): Toestand { const r = this.r, e = Math.max(0, p.eigenaar), h = r.huizen[e], hoofd = this.groot.has(p.id), t = this.eeuw(p.eigenaar); return { rij, tijd: t, oorlog: false, dreiging: 0, hoofd, aanpak: h.aanpak ?? 'groei', rol: p.rol ?? 'markt', aard: h.aard, vest: e ? t || p.id === h.hoofd ? 3 : 2 : 0, eigen: e && !h.opstand && p.id === h.hoofd ? r.af.stap(h.id) : undefined, straten: this.straten(p), ruimte: huizenMax(p.plat, hoofd), vol: 1, eten: 1, ...extra }; }
+  private toestand(p: Provincie, rij: string, extra: Partial<Toestand> = {}): Toestand { const r = this.r, e = Math.max(0, p.eigenaar), h = r.huizen[e], hoofd = this.groot.has(p.id), t = this.eeuw(p.eigenaar); return { rij, tijd: t, oorlog: false, dreiging: 0, hoofd, aanpak: h.aanpak ?? 'groei', rol: p.rol ?? 'markt', aard: h.aard, vest: e ? t || p.id === h.hoofd ? 3 : 2 : 0, eigen: e && !h.opstand && p.id === h.hoofd ? r.af.stap(h.id) : undefined, straten: this.straten(p), ruimte: huizenMax(p.plat, hoofd), vol: 1, eten: 1, boeren: this.boerWens(p, rij), ...extra }; }
+  /** Zoveel boerderijen horen er bij de mensen die in deze huizen wonen. Een vorst die zijn schuren vol wil, zet er een extra neer. */
+  private boerWens(p: Provincie, rij: string) { const s = Math.pow(Math.max(1, plaatsIn(rij, this.groot.has(p.id)) * .9) / 700, .6); return Math.round(boerNodig(s, p.goed === 'graan')) + (p.eigenaar > 0 && this.r.huizen[p.eigenaar].aanpak === 'boeren' ? 1 : 0); }
+  /** Het boerenland hoort bij de stad zoals die er al staat. */
+  private metBoeren(p: Provincie, rij: string) { const n = this.boerWens(p, rij); while (tel(rij, 'b') + 1 < n) rij += 'b'; return rij; }
   /** Een bouwgeschiedenis van n stappen, met de vesting die er al ligt. */
-  private rij(p: Provincie, fort: number, n: number, tijd: number) { let rij = 'hhhhhhhhhhM'; const hoofd = this.groot.has(p.id), S = this.straten(p); for (let i = 0; i < n; i++) rij += wensen(this.toestand(p, rij, { tijd, vest: fort }), this.rng, .8)[0]?.s ?? ''; /* de wijken die er al eeuwen staan */ for (let k = (hoofd ? 36 : 18) + Math.floor(this.rng.next() * 8); tel(rij, 'h') < k;) rij += tel(rij, 'h') > 12 + tel(rij, 's') * 7 && tel(rij, 's') < S ? 's' : 'h'; while (tel(rij, 'f') < fort) rij += 'f'; if (hoofd && tijd > 0 && p.eigenaar > 0 && !rij.includes(this.r.af.stap(p.eigenaar))) rij += this.r.af.stap(p.eigenaar); return rij; }
+  private rij(p: Provincie, fort: number, n: number, tijd: number) { let rij = 'hhhhhhhhhhM'; const hoofd = this.groot.has(p.id), S = this.straten(p); for (let i = 0; i < n; i++) rij += wensen(this.toestand(p, rij, { tijd, vest: fort }), this.rng, .8)[0]?.s ?? ''; /* de wijken die er al eeuwen staan */ for (let k = (hoofd ? 36 : 18) + Math.floor(this.rng.next() * 8); tel(rij, 'h') < k;) rij += tel(rij, 'h') > 12 + tel(rij, 's') * 7 && tel(rij, 's') < S ? 's' : 'h'; while (tel(rij, 'f') < fort) rij += 'f'; if (hoofd && tijd > 0 && p.eigenaar > 0 && !rij.includes(this.r.af.stap(p.eigenaar))) rij += this.r.af.stap(p.eigenaar); return this.metBoeren(p, rij); }
   /** Spellen van voor deze verandering: leid af wat er staat. */
-  aanvullen(oud: boolean) { this.verdeel(); for (const p of this.r.prov) if (!p.zee && p.bouw === undefined) p.bouw = this.rij(p, p.fort, this.groot.has(p.id) ? 44 : 26, this.r.tijdperk); if (oud) for (const h of this.r.huizen) if (h.id) { h.goud ??= 250; h.eeuw ??= this.r.tijdperk; } }
+  aanvullen(oud: boolean) { this.verdeel(); if (oud && !this.boerenland) for (const p of this.r.prov) if (!p.zee && p.bouw && p.id !== this.r.thuis.id) p.bouw = this.metBoeren(p, p.bouw); this.boerenland = true; for (const p of this.r.prov) if (!p.zee && p.bouw === undefined) p.bouw = this.rij(p, p.fort, this.groot.has(p.id) ? 44 : 26, this.r.tijdperk); if (oud) for (const h of this.r.huizen) if (h.id) { h.goud ??= 250; h.eeuw ??= this.r.tijdperk; } }
   /** Tijdperk van een huis; dat van ons kiest de speler. */
   eeuw(h: number) { return h <= 0 ? this.r.tijdperk : this.r.huizen[h].eeuw ?? this.r.tijdperk; }
   /** Een volle schatkist gaat naar het leger: dan lopen de regimenten sneller vol. */
@@ -124,6 +128,7 @@ export class Stadsbouw {
   }
   /** Na een verovering branden er huizen; wie wint, bouwt verder waar de ander ophield. */
   veroverd(p: Provincie, brand = .3) { if (brand) this.r.v.steekAan(p.id, brand); }
-  naarJson() { return { opbouw: this.opbouw, denk: Array.from(this.denk, n => n ?? 0), karren: this.karren }; }
-  vanJson(j?: ReturnType<Stadsbouw['naarJson']>) { this.denk = j?.denk ?? []; this.karren = j?.karren ?? 0; /* in een ouder spel volgt de bouwkunst uit hoe fel de vorsten waren */ this.opbouw = j?.opbouw ?? this.r.raad.tegenstand; }
+  naarJson() { return { land: 1, opbouw: this.opbouw, denk: Array.from(this.denk, n => n ?? 0), karren: this.karren }; }
+  /** In spellen van voor het boerenland stonden er te weinig boerderijen om een stad te voeden. */ private boerenland = true;
+  vanJson(j?: ReturnType<Stadsbouw['naarJson']>) { this.boerenland = !!j?.land; this.denk = j?.denk ?? []; this.karren = j?.karren ?? 0; /* in een ouder spel volgt de bouwkunst uit hoe fel de vorsten waren */ this.opbouw = j?.opbouw ?? this.r.raad.tegenstand; }
 }

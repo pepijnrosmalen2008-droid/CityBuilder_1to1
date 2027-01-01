@@ -119,7 +119,7 @@ export class Huishouden {
   /** Een plek bij een ander gezin, of anders de poort uit. */
   /** Iedereen eruit omdat het huis moet wijken: naar een leeg bed elders in de stad, of de poort uit. */
   maakLeeg(g: Gebouw) { for (const i of [...(this.w.burgers.leden.get(g.id) ?? [])]) this.onderdak(i); }
-  private onderdak(i: number) { const w = this.w, B = w.burgers, L = w.lijstGebouwen; for (let k = 0; k < 30; k++) { const o = L[Math.floor(w.rng.next() * L.length)]; if (o.type === 'huis' && o.staat === 'klaar' && (o.knoop || o.langs) && o.stand < 3 && o.id !== B.huis[i] && (B.leden.get(o.id)?.length ?? 0) < STANDEN[o.stand].bewoners) { B.verhuis(i, o.id); B.humeur[i] = Math.max(0, B.humeur[i] - 14); return; } } B.weg(i); w.stat.vertrokken++; }
+  private onderdak(i: number) { const w = this.w, B = w.burgers, L = w.lijstGebouwen.length ? w.lijstGebouwen : [...w.gebouwen.values()]; /* vóór de eerste stap is de lijst nog leeg */ for (let k = 0; k < 30; k++) { const o = L[Math.floor(w.rng.next() * L.length)]; if (o.type === 'huis' && o.staat === 'klaar' && (o.knoop || o.langs) && o.stand < 3 && o.id !== B.huis[i] && (B.leden.get(o.id)?.length ?? 0) < STANDEN[o.stand].bewoners) { B.verhuis(i, o.id); B.humeur[i] = Math.max(0, B.humeur[i] - 14); return; } } B.weg(i); w.stat.vertrokken++; }
 
   // ─── Werk zoeken ───
   /** Kiest uit een handvol vrije plekken: goed loon trekt, een lange weg stoot af. Wie al werk heeft stapt alleen over als het echt beter is. */
