@@ -543,7 +543,7 @@ Aan de rand van de kaart liggen negen kusten, van de Barnsteenkust (1254) tot he
 
 ## Beeld
 - Gescande foto's van echte materialen in gecomprimeerde textuurreeksen (KTX2), in twee maten. Alle lagen van één reeks hebben dezelfde kanalen; een iPhone geeft texturen met en zonder doorzichtigheid een ander formaat en kan een gemengde reeks niet laden. `scripts/check-textuur.mjs` keurt dat bij elke test.
-- Vangnet: ontbreekt een extra van Ultra, dan start het spel zonder. Mislukt het laden, of stopt de videokaart, dan staat er wat er misging, is je spel bewaard en kun je opnieuw proberen of een stand lager starten.
+- Vangnet: ontbreekt een extra van Ultra, dan start het spel zonder. Wat er gebeurt als het beeld of de pagina tijdens het spelen wegvalt, staat bij Geheugen en storingen.
 - Eigen modellen met ingebakken schaduw en drie detailniveaus, getekend als instanties: alle huizen van één soort zijn één tekenopdracht.
 - Gebouwen zijn massief. Elk model is rondom dicht: de videokaart tekent geen achterkanten, dus één open vlak is een gat waar je doorheen kijkt. `scripts/check-dicht.mjs` bekijkt elk model op elk detailniveau van 36 kanten en keurt af boven 2% zichtbare achterkant (onderdeel van `npm test`). `--waar` noemt de vlakken die het gat maken.
 - Een gebouw lost nooit op voor de camera en is nooit een holle schil. In aanbouw zakt alles boven de bouwhoogte naar die hoogte (`deksel` in `src/render/bieb.ts`): je ziet een plankenvloer op de muren, met een schaduw die meegroeit.
@@ -562,6 +562,28 @@ Aan de rand van de kaart liggen negen kusten, van de Barnsteenkust (1254) tot he
 - Achter de huizen staan op Ultra moestuinen, waslijnen, kippenhokken en haardhout (`bak/modellen3.ts`, geplaatst in `src/render/stad.ts`).
 - De scherpe texturen (1024 pixels) en de fijne huizen laadt `verfijn()` in `src/render/beeld.ts` na, als het spel al loopt; op Hoog alleen de texturen.
 - Lage gouden zon, blauwe nevel, wolkenschaduw, zachte schaduwen, seizoenen en nacht met verlichte ramen.
+
+## Geheugen en storingen
+Een telefoon sluit een pagina die te veel geheugen gebruikt zonder waarschuwing en laadt haar opnieuw. Daarom telt geheugen net zo zwaar als snelheid. `node scripts/geheugen.mjs "stand=ultra&speel"` telt alle buffers, texturen en beeldlagen op de videokaart en alles in het werkgeheugen, bij het laden en na een reis langs acht steden van andere volken; `HERLAAD=4` opent steeds een spel opnieuw en laat zien of er iets blijft hangen.
+
+| Ultra, zelfde telefoonbeeld | Eerst | Nu |
+|---|---|---|
+| geladen | 870 MB | 377 MB |
+| na een reis langs acht steden van alle volken | 1014 MB | 559 MB |
+
+- **Modellen staan één keer in het geheugen.** Na het uploaden laat `src/render/bieb.ts` de kopie in het werkgeheugen los; alleen een grove versie blijft voor de camera. Alle instanties van een pakket delen dezelfde buffers.
+- **Alleen wat je ziet.** Bouwkunst van een ander volk laadt pas binnen 2100 meter. Fijne huizen laden per pakket als je dichtbij komt; er blijven er hooguit vier in het geheugen (drie op een telefoon) en het pakket dat het langst uit beeld is, gaat als eerste weg.
+- **Zuinige schaduwen.** Schaduwkaarten gebruiken 16 bits diepte en op een telefoon een kleinere maat. Op foto's voor en na is geen verschil te zien.
+- **Inwoners groeien mee.** De lijsten van `src/core/burgers.ts` beginnen klein en groeien met de stad.
+
+Valt er toch iets weg, dan speel je verder (`src/vangnet.ts`):
+- Het spel bewaart elke maand en anders elke 45 seconden, nooit terwijl je vinger op het scherm staat.
+- Stopt de videokaart of herstart de telefoon de pagina, dan opent het spel vanzelf weer op dezelfde plek, een stap zuiniger. Gebeurt het binnen twintig minuten vaker dan twee keer, dan gaat de stand één omlaag.
+- Elk deel van de spellus is apart beschermd. Gaat er iets mis in de interface of in het beeld, dan lopen de andere delen door en bouwt het spel dat ene deel opnieuw op. De laatste storing staat onderaan bij de instellingen.
+
+Tikken: er is één telling van de vingers op het scherm, in `src/render/camera.ts`. Breekt het toestel een aanraking af (een melding, een veeg vanaf de rand, een tweede hand), dan wist het spel die telling. Knoppen reageren via `src/ui/tik.ts`, ook als hun venster tijdens de tik ververst.
+
+`scripts/test/tikken.mjs`, `tikslag.mjs` en `herstel.mjs` bewaken dit in een echte browser (`npm test -- --scherm`).
 
 ## Prestatiebudget
 | Stand | Bedoeld voor | Driehoeken in beeld | Tekenopdrachten |

@@ -13,7 +13,7 @@ interface Lus { bron: AudioBufferSourceNode | null; g: GainNode; f: BiquadFilter
 export class Geluid implements Klanken {
   private c: AudioContext | null = null; private uit!: GainNode; aan = true; private sterkte = 1; private map: Record<string, number> | null = null; private buf = new Map<string, AudioBuffer | Promise<void> | null>(); private lussen = new Map<string, Lus>(); private stemmen = 0; private vorig: Record<string, number> = {};
   /** Voor de toetsen: wat er het laatst klonk. */ readonly log: string[] = [];
-  constructor() { const w = () => { if (!this.aan) return; this.start(); void this.c?.resume(); }; addEventListener('pointerdown', w); addEventListener('keydown', w); document.addEventListener('visibilitychange', () => { if (document.hidden) void this.c?.suspend(); else if (this.aan) void this.c?.resume(); }); }
+  constructor() { const w = () => { if (!this.aan) return; this.start(); void this.c?.resume(); }; for (const s of ['pointerdown', 'pointerup', 'keydown']) addEventListener(s, w); document.addEventListener('visibilitychange', () => { if (document.hidden) void this.c?.suspend(); else if (this.aan) void this.c?.resume(); }); }
   zet(aan: boolean, sterkte = this.sterkte) { this.aan = aan; this.sterkte = sterkte; if (this.c) this.uit.gain.setTargetAtTime(STERKTE[sterkte], this.c.currentTime, .05); if (!aan) void this.c?.suspend(); else { this.start(); void this.c?.resume(); } }
   /** Nog voor het geluid begint: hoe hard de schuif staat. */ zetSterkte(n: number) { this.sterkte = STERKTE[n] ? n : 1; }
   get klinkt() { return this.aan && !!this.c && this.c.state === 'running'; }

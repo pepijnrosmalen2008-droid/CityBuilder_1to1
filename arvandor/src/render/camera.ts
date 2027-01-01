@@ -30,18 +30,20 @@ export class StadCamera {
   get stand() { return { x: this.doel.x, z: this.doel.z, afstand: this.afstand, yaw: this.yaw, pitch: this.pitch }; }
   /** Aantal vingers op het scherm (voor het gereedschap). */
   get aantalVingers() { return this.vingers.size; }
+  private laatLos() { this.vingers.clear(); this.gebaar = null; this.sleep = null; }
 
   constructor(private cam: THREE.PerspectiveCamera, dom: HTMLElement, public t: Kaart) {
     addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (!(e.target instanceof HTMLInputElement) && !e.ctrlKey && !e.metaKey && !this.negeer(k)) this.toetsen.add(k); });
     addEventListener('keyup', e => this.toetsen.delete(e.key.toLowerCase()));
     addEventListener('blur', () => this.toetsen.clear());
     dom.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'touch') { this.vingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); dom.setPointerCapture(e.pointerId); return; }
+      if (e.pointerType === 'touch') { /* De eerste vinger: wat er nog stond, is ooit ongemerkt verdwenen. */ if (e.isPrimary) this.laatLos(); this.vingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { dom.setPointerCapture(e.pointerId); } catch { /* alweer weg */ } return; }
       if (e.button === 0 && !e.shiftKey && this.eenVingerPannen()) { this.sleep = { knop: 0, x: e.clientX, y: e.clientY }; return; } if (this.rechtsVrij && e.button === 2 && !e.altKey) return; if (e.button === 1 || e.button === 2) { this.sleep = { knop: e.altKey ? 2 : e.button, x: e.clientX, y: e.clientY }; dom.setPointerCapture(e.pointerId); }
     });
     const los = (e: PointerEvent) => { if (e.pointerType === 'touch') { this.vingers.delete(e.pointerId); if (this.vingers.size < 2) this.gebaar = null; return; } if (this.sleep && (e.button === this.sleep.knop || this.rechtsVrij)) this.sleep = null; };
     dom.addEventListener('pointerup', los);
     dom.addEventListener('pointercancel', los);
+    /* Meldingen, een ander tabblad of een veeg vanaf de rand: het toestel zegt dan niet altijd dat de vinger weg is. */ const weg = () => this.laatLos(), over = (e: TouchEvent) => { if (!e.touches.length) this.laatLos(); }; addEventListener('blur', weg); document.addEventListener('visibilitychange', weg); dom.addEventListener('touchend', over); dom.addEventListener('touchcancel', over);
     dom.addEventListener('pointermove', e => {
       if (e.pointerType === 'touch') { this.aanraak(e); return; }
       if (!this.sleep) return;

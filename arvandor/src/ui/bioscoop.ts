@@ -6,6 +6,7 @@ import type { StadCamera } from '../render/camera';
 import { MAANDEN } from '../simulatie/wereld';
 import type { Spel } from '../spel';
 import { getal, veilig, zet } from './basis';
+import { tikbaar } from './tik';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // BIOSCOOPSTAND: de bediening gaat weg en de camera maakt een rustige rondleiding langs wat er nu
@@ -23,7 +24,7 @@ export class Bioscoop {
   start() {
     if (this.aan) return; this.aan = true; this.vrij = false; const c = this.cam.stand; this.oud = { snel: this.s.snelheid, pauze: this.s.pauze, x: c.x, z: c.z, a: c.afstand, yaw: c.yaw, pitch: c.pitch }; this.s.pauze = false; this.s.snelheid = 1; this.stil(true); document.body.classList.add('bios');
     const e = this.el = document.createElement('div'); e.id = 'bios'; e.innerHTML = `<i class="balk-b"></i><i class="balk-o"></i><i class="doekje"></i><div class="titel-b"></div><nav><button data-b="volgende">Volgende plek</button><button data-b="vrij">Zelf filmen</button><button data-b="foto">Foto</button><button data-b="stop">Terug naar het spel</button></nav>`; document.body.append(e); this.uit = new AbortController(); const o = { signal: this.uit.signal };
-    e.addEventListener('click', q => { const b = (q.target as Element).closest<HTMLElement>('[data-b]')?.dataset.b; if (!b) return; this.geluid('klik'); this.wakker(); if (b === 'stop') this.stop(); else if (b === 'foto') this.wilFoto = true; else if (b === 'volgende') this.volgende(); else if (this.vrij) this.volgende(); else this.neem(); }, o);
+    tikbaar(e, '[data-b]', q => { const b = q.dataset.b!; this.geluid('klik'); this.wakker(); if (b === 'stop') this.stop(); else if (b === 'foto') this.wilFoto = true; else if (b === 'volgende') this.volgende(); else if (this.vrij) this.volgende(); else this.neem(); }, this.uit.signal);
     addEventListener('pointermove', () => this.wakker(), o); addEventListener('pointerdown', () => this.wakker(), o); addEventListener('keydown', q => { if (q.key === 'Escape' || q.key === 'c') { q.stopImmediatePropagation(); q.preventDefault(); this.stop(); } else if (q.key === 'ArrowRight' || q.key === 'n') { q.stopImmediatePropagation(); this.volgende(); } else if (q.key === ' ') { q.stopImmediatePropagation(); q.preventDefault(); this.s.pauze = !this.s.pauze; } else if (/^[wasdqerf]$/.test(q.key) || q.key.startsWith('Arrow')) this.neem(); else if (!q.ctrlKey && !q.metaKey) q.stopImmediatePropagation(); }, { ...o, capture: true });
     let neer: V2 | null = null; this.doek.addEventListener('pointerdown', q => { neer = { x: q.clientX, z: q.clientY }; }, o); this.doek.addEventListener('pointermove', q => { if (neer && q.buttons && Math.hypot(q.clientX - neer.x, q.clientY - neer.z) > 12) this.neem(); }, o); this.doek.addEventListener('wheel', () => this.neem(), o); this.rij = []; this.volgende(); this.wakker();
   }
