@@ -17,7 +17,7 @@
 /** Fase per meter bij een volle pas van een volwassene; deel door tempo en maat. */
 export const PASMAAT = 5.05;
 /** Waarden voor iB.w. */
-export const DOET = { stil: 0, werkt: -1, praat: -2, rent: 1.6 } as const;
+export const DOET = { stil: 0, werkt: -1, praat: -2, juicht: -4, rent: 1.6 } as const;
 
 export const MENS_VS = /* glsl */`
 #if STRIJD == 1
@@ -74,7 +74,7 @@ vec4 rustArm(int m, bool re, float t, float s) {
   int a = int(fract((k + s) * .7549) * 8.), b = int(fract((k + 1. + s) * .7549) * 8.); return mix(houding(kalm ? KALM[a] : POSE[a], re), houding(kalm ? KALM[b] : POSE[b], re), f);
 }
 void mensBeweeg(inout vec3 q, inout vec3 nn, float deel, float w, float s, float merk) {
-  float t = uTijd.x, f = iB.z, tem = clamp(iB.w, 0., 1.), stil = 1. - tem, ren = smoothstep(1.15, 1.5, iB.w); bool wk = werkt(), pr = iB.w < -1.55; float pm = clamp(-iB.w - 1.6, 0., 1.); int m = int(merk + .5);
+  float t = uTijd.x, f = iB.z, tem = clamp(iB.w, 0., 1.), stil = 1. - tem, ren = smoothstep(1.15, 1.5, iB.w); bool wk = werkt(), pr = iB.w < -1.55, jui = iB.w < -3.5; float pm = clamp(-iB.w - 1.6, 0., 1.); int m = int(merk + .5);
   float cf = cos(f), sf = sin(f), adem = sin(t * 1.55 + s * 7.);
   // ── Benen ──
   float kant = wk ? 0. : smoothstep(-.35, .35, sin(t * .11 + s * 5.)); // op welk been hij rust
@@ -92,6 +92,7 @@ void mensBeweeg(inout vec3 q, inout vec3 nn, float deel, float w, float s, float
     else {
       vec4 gaan = vec4(.02 + .33 * zw + .3 * zw * ren, .05 + .03 * ren, .22 + .3 * ren, .26 + .2 * max(zw, 0.) + 1.15 * ren);
       vec4 staan = pr ? mix(rustArm(m, re, t, s), mix(vec4(-.02, .07, .12, 1.21), vec4(.23, .1, .3, 1.53), .5 + .5 * sin(t * (re ? 2.3 : 1.7) + s * 9.)), pm * smoothstep(-.1, .5, sin(t * .55 + s * 6.)) * (re ? 1. : .8 * smoothstep(-.2, .4, sin(t * .31 + s * 4.)))) : stil > .01 ? rustArm(m, re, t, s) : gaan;
+      if (jui) { float ta = t * (4.2 + 1.6 * fract(s * 7.)) + s * 31., op = .5 + .5 * sin(ta + (re ? 0. : 1.1)), wil = smoothstep(-.55, .1, sin(t * .43 + s * 17.)) * (re || fract(s * 13.) > .45 ? 1. : .12); staan = mix(staan, mix(vec4(2.1, .28, .1, 1.25), vec4(2.72, .22, .05, .28), op), wil); }
       a = mix(staan, gaan, tem);
       if (d2 > 2) { bool heeft = ding || ((m >> (d2 - 3)) & 1) == 1 || (d2 == 3 && (m & 128) != 0); float wip = .03 * sin(f * 2. + 1.) * tem + .012 * adem; if (heeft) { if (d2 == 3 && re) a = (ding ? w < .95 : (m & 128) != 0) ? vec4(.02 + .1 * zw * tem, .09, .1, .12) : vec4(.05 + .13 * cos(f * .5) * tem, .04, -.04, 1.01 + wip); else if ((d2 == 4 || d2 == 5) && !re) a = vec4(-.05 + .07 * zw * tem, .18, -.05, 1.28 + wip); else if (d2 == 6 && re) a = vec4(.81 + wip, .13, .5, 2.17); else if (d2 == 7) a = vec4(-.26 + wip, .19, .62, 2.21); } }
     }

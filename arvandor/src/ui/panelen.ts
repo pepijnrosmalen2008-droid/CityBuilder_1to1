@@ -1,3 +1,4 @@
+import type { Tafereel } from '../simulatie/tafereel';
 import { AMBACHTEN, DEKKINGEN, Gebouw, STANDEN, heeftDek, info, GebouwType } from '../core/gebouwen';
 import { GOEDEREN, GOED_LIJST, Goed, isVerre } from '../core/goederen';
 import { STIJLEN, STIJLTEKST, inSteigers, stijlVan, wisselt } from '../core/stijl';
@@ -95,4 +96,6 @@ export function gebouwPaneel(w: Wereld, r: Rijk, g: Gebouw, P: Plaatjes) {
 export function loperPaneel(w: Wereld, l: Loper, d: { naam: string; regel: string }, volgt: boolean) {
   if (l.burger && w.burgers.huis[l.burger]) return persoonHtml(w, l.burger, l.naar, volgt, true); return `<header><div class="geenfoto">${ic(l.soort === 'kar' || l.soort === 'koets' ? 'drukte' : l.soort === 'ruiter' ? 'ruiters' : 'persoon', 'groot')}</div><div><h3>${d.naam}</h3><small>${d.regel}</small></div><button class="sluit" data-do="sluitkeus" aria-label="Sluiten">${ic('nee')}</button></header><div class="knoppen">${knop('volg', `${ic('oog')} ${volgt ? 'Laat los' : 'Volgen'}`, 'goud')}</div>`;
 }
+/** Wat je op straat ziet, en waar het vandaan komt. */
+export const tafereelKaart = (t: Tafereel) => `<header><div class="geenfoto">${ic(t.icoon, 'groot')}</div><div><h3>${t.kop}</h3><small>Op straat</small></div><button class="sluit" data-do="sluitkeus" aria-label="Sluiten">${ic('nee')}</button></header><p class="uitleg">${t.tekst}</p>${t.doe ? `<div class="knoppen">${knop(t.doe, t.knop ?? 'Bekijk', 'goud')}</div>` : ''}`;
 export { heeftDek, MAANDEN };

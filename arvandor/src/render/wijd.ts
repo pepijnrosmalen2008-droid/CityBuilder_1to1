@@ -14,6 +14,7 @@ import { Bieb, Emmers, Verzameling } from './bieb';
 import { Deklaag, lijnStrook } from './dek';
 import { Kern, naarGpu } from './kern';
 import { LAGEN_GLSL, LICHT_GLSL, PREC, SHADE_GLSL, UNIFORMS_GLSL } from './shaders';
+import { Taferelen, toestandVan } from '../simulatie/tafereel';
 import { Stad, modelNaam } from './stad';
 import { GROND_GLSL, Terrein } from './terrein';
 import type { Texturen } from './texturen';
@@ -114,9 +115,12 @@ export class Wijd {
   private stadVan(w: Wereld) { for (const p of this.plaatsen.values()) if (p.w === w) return p.stad; return null; }
   breek(w: Wereld, sleutel: string) { const s = this.stadVan(w); if (s) { s.breek(sleutel); s.werkBij(); this.versie++; } }
   belegerd(w: Wereld, aan: boolean) { const s = this.stadVan(w); if (s) { s.beleg = aan; if (!aan) s.herstel(); s.werkBij(); this.versie++; } }
-  private plaats(prov: number, w: Wereld) { const oud = this.plaatsen.get(prov); if (oud?.w === w) return; if (oud) { this.k.scene.remove(oud.huizen); oud.huizen.geometry.dispose(); oud.dek.weg(); } const stad = new Stad(this.k, this.bieb, w, null), q = this.v.zetel(prov)!; stad.vanHuis(this.heer(prov)); stad.volk = this.v.rijk.af.streek(prov); stad.werkBij(); const dek = new Deklaag(this.k, this.t, this.u.uInfo, w, this.uvVeld(), this.wegMat.mat); dek.werkBij(); this.plaatsen.set(prov, { prov, w, stad, dek, huizen: this.blokjes(w, stad.volk), v: this.stand(w, prov), x: q.x, z: q.z, r: 330 }); this.versie++; }
+  private plaats(prov: number, w: Wereld) { const oud = this.plaatsen.get(prov); if (oud?.w === w) return; if (oud) { this.k.scene.remove(oud.huizen); oud.huizen.geometry.dispose(); oud.dek.weg(); } const stad = new Stad(this.k, this.bieb, w, null), q = this.v.zetel(prov)!; stad.vanHuis(this.heer(prov)); stad.volk = this.v.rijk.af.streek(prov); stad.taf = new Taferelen(w, () => toestandVan(this.v.rijk, this.v.rijk.prov[prov]), prov + 1); stad.werkBij(); const dek = new Deklaag(this.k, this.t, this.u.uInfo, w, this.uvVeld(), this.wegMat.mat); dek.werkBij(); this.plaatsen.set(prov, { prov, w, stad, dek, huizen: this.blokjes(w, stad.volk), v: this.stand(w, prov), x: q.x, z: q.z, r: 330 }); this.versie++; }
   private heer(prov: number) { return Math.max(0, this.v.rijk.prov[prov].eigenaar); }
   private stand(w: Wereld, prov: number) { return `${this.heer(prov)}|${w.versie}|${w.muurVersie}|${w.net.versie}|${this.bieb.versie}`; }
+  /** In de stadjes waar je bij bent, zie je hoe het ermee gaat. */
+  private taferelen(x: number, z: number) { for (const p of this.plaatsen.values()) if (Math.hypot(p.x - x, p.z - z) < p.r + 700 && p.stad.taf!.stap() && p.stad.werkBij()) this.versie++; }
+  /** Het stadje op deze plek. */ bij(x: number, z: number, ruim = 0): Plaats | null { for (const p of this.plaatsen.values()) if (Math.hypot(p.x - x, p.z - z) < p.r + ruim) return p; return null; }
   /** Stadjes groeien door: wat er veranderde wordt bijgewerkt, het dichtstbijzijnde eerst en nooit alles tegelijk. */
   private groei(x: number, z: number) {
     let b: Plaats | null = null, bs = 1e9; for (const p of this.plaatsen.values()) { const nieuw = p.v !== this.stand(p.w, p.prov) || p.stad.kapot, d = Math.hypot(p.x - x, p.z - z), s = d + (nieuw ? 0 : 1e5) + (p.beurt ?? 0); if (!nieuw && (d > 1500 || !p.stad.bouwers.length)) continue; if (s < bs) { bs = s; b = p; } } if (!b) return; for (const p of this.plaatsen.values()) p.beurt = p === b ? 6000 : (p.beurt ?? 0) * .7;
@@ -131,7 +135,7 @@ export class Wijd {
   /** Zet gewijzigde grond opnieuw naar de videokaart (na nieuwe wegen). */
   private herteken() { this.reken(); this.C.vuil = null; this.T.hoogte.needsUpdate = this.T.info.needsUpdate = this.T.mask.needsUpdate = true; }
   /** Bouwt per keer hooguit één stadje, het dichtstbijzijnde eerst. */
-  werkBij(x: number, z: number, haast = false): boolean { const v0 = this.versie; for (let n = 0; n < (haast ? 24 : 1); n++) { if (!haast && this.bouwT++ % 6) break; if (!this.v.bouwVerder(x, z)) break; } for (const { prov, w } of this.v.gebouwd()) this.plaats(prov, w); if (this.bouwT % 6 === 3) this.groei(x, z); this.legWegen(); this.grond(); this.eerst = false; this.rijkskaart(); return this.versie !== v0; }
+  werkBij(x: number, z: number, haast = false): boolean { const v0 = this.versie; for (let n = 0; n < (haast ? 24 : 1); n++) { if (!haast && this.bouwT++ % 6) break; if (!this.v.bouwVerder(x, z)) break; } for (const { prov, w } of this.v.gebouwd()) this.plaats(prov, w); if (this.bouwT % 6 === 3) this.groei(x, z); if (this.bouwT % 50 === 7) this.taferelen(x, z); this.legWegen(); this.grond(); this.eerst = false; this.rijkskaart(); return this.versie !== v0; }
 
   /** Kaart van de vorstendommen: kleur van het huis en de afstand tot de dichtstbijzijnde grens. Alleen opnieuw als er land van eigenaar wisselt. */
   private rijkskaart() {

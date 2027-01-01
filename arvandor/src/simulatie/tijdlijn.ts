@@ -42,7 +42,7 @@ export const TIJDLIJN: Mijlpaal[] = [
     { tekst: 'Schrijf ze allebei een nette brief', gevolg: '+3 aanzien', doe: w => { w.aanzien += 3; } }]),
   M(1408, 'winter', 'winter', 'De lange winter', 'De rivier ligt dicht tot aan zee. Kinderen vinden het prachtig. De bakkers niet.', 'De rivier vroor dicht en bleef maanden dicht.', [
     { tekst: 'Open de houtschuren', gevolg: '−180 hout, bewoners blij', kan: goud(0, { hout: 180 }), doe: w => { w.stop('hout', -180); humeur(w, 6); } },
-    { tekst: 'Houd een markt op het ijs', gevolg: '−150 goud, 1 jaar handel +10%, gezondheid −4%', kan: goud(150), doe: (w, r) => { w.betaal('Feesten', 150); F('winter', 'Markt op het ijs', 'winter', 1, { handel: .1, gezondheid: -.04 })(r); } },
+    { tekst: 'Houd een markt op het ijs', gevolg: '−150 goud, 1 jaar handel +10%, gezondheid −4%', kan: goud(150), doe: (w, r) => { w.betaal('Feesten', 150); r.vier('feest', 'de markt op het ijs', undefined, 2); F('winter', 'Markt op het ijs', 'winter', 1, { handel: .1, gezondheid: -.04 })(r); } },
     { tekst: 'Het gaat vanzelf over', gevolg: '2 jaar voedsel −10%, gezondheid −5%', doe: (_, r) => F('winter', 'Strenge winters', 'winter', 2, { voedsel: -.1, gezondheid: -.05 }, false)(r) }]),
   M(1455, 'pers', 'boek', 'Een boek uit een machine', 'Een goudsmid laat een blad zien dat hij niet heeft geschreven maar gedrukt. Hij heeft er nog honderdtachtig, precies dezelfde. De kopiisten staan bleek in de deuropening.', 'Boeken kwamen voortaan uit een pers.', [
     { tekst: 'Laat iedereen drukken', gevolg: '15 jaar onderzoek +18%, tevredenheid −1%', doe: (_, r) => F('pers', 'Vrije drukpers', 'boek', 15, { kennis: .18, tevreden: -.01 })(r) },

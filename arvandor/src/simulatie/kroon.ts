@@ -70,7 +70,7 @@ export class Kroon {
   /** Wat je ervoor moet doen, zoals het in dit spel geldt. */
   uitleg(z: Zege) { return z === 'wonder' && this.r.w.gebouwen.has(this.r.w.oudWonder) ? 'De oude kathedraal telt niet mee. Bouw er zelf een en houd haar drie jaar overeind.' : ZEGES[z].uitleg; }
   /** Het einde van de tijdlijn. */ sluitTijd(eerste: boolean) { if (eerste) this.win('tijd'); else this.feest = { soort: 'einde' }; }
-  private win(z: Zege) { if (this.gewonnen.includes(z)) return; this.gewonnen.push(z); this.w.aanzien += 100; this.w.meld('goed', ZEGES[z].icoon, `Overwinning: ${ZEGES[z].naam}`, ZEGES[z].slot); this.feest = { soort: 'zege', welke: z }; this.r.versie++; }
+  private win(z: Zege) { if (this.gewonnen.includes(z)) return; this.gewonnen.push(z); this.w.aanzien += 100; this.w.meld('goed', ZEGES[z].icoon, `Overwinning: ${ZEGES[z].naam}`, ZEGES[z].slot); this.feest = { soort: 'zege', welke: z }; this.r.vier('zege', ZEGES[z].naam.toLowerCase(), undefined, 8); this.r.versie++; }
 
   stap() {
     const w = this.w, b = this.bezig; if (b && ++b.t >= b.duur) { const l = SMEDERIJ[b.lijn], t = l.trappen[this.smid[b.lijn]]; this.smid[b.lijn]++; this.bezig = null; const g = this.smidse(); w.meld('goed', 'smidse', `Gesmeed: ${t.naam}`, `${l.tekst}.`, g ? { x: g.x, z: g.z } : undefined); this.r.versie++; }
