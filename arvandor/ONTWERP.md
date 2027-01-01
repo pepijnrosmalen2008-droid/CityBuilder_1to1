@@ -183,6 +183,27 @@ De pen staat in `core/wegpen.ts`, los van beeld en muis, en werkt zoals in Citie
 
 **Bouwen op veroverd land.** Na een verovering liggen er kavels klaar langs de straten van de stad die er al stond, en langs de rijksweg. Losse gebouwen krijgen vanzelf een pad naar de dichtstbijzijnde weg. `scripts/test/veroverd.ts` bewaakt dat.
 
+## Wegen op hellingen
+Een weg ligt niet meer op het ruwe land, het land voegt zich naar de weg (`core/grond.ts`).
+- De kaart bewaart twee lagen: het ruwe land en het land zoals je het ziet. Wegen en gebouwen zijn *vormers*: ze vragen grond op een bepaalde hoogte. Bij elke verandering wordt het stuk eromheen opnieuw opgebouwd uit het ruwe land en alle vormers samen. De volgorde van bouwen maakt dus niet uit, en na slopen ligt het land er weer zoals het was.
+- Elke straat krijgt een rustig lengteprofiel: hooguit zijn maximale helling, afgeronde overgangen, en kruispunten die vlak liggen. Dwars op de weg ligt hij waterpas van rand tot rand. Ernaast loopt een talud naar het oude land.
+- Huizen hebben hun drempel aan de straat. Verandert de hoogte van de straat, dan gaat het huis mee.
+- Landwegen tussen de provincies worden gestreken: geen knikken meer, behalve waar een weg aftakt, in de bergen of bij een brug. Waar twee landwegen één baan delen liggen ze precies even hoog, zodat er in de aftakking geen trede zit.
+
+`scripts/test/landschap.ts` meet knikken, scheefstand en de volgorde van bouwen (`weg`, `volgorde`, `stad`, `opslag`, `boeren`).
+
+## Landschapsgereedschap
+De knop Landschap vormt het land, zoals in Cities: Skylines (`simulatie/grondwerk.ts`, los van beeld en muis).
+- **Zeven standen:** ophogen, afgraven, vlak maken, gladstrijken, helling (van punt naar punt), bos planten en rooien.
+- **Kwast** van 12, 24, 42 of 70 meter en drie krachten. `[` en `]` maken hem kleiner en groter. Shift of de rechterknop doet het omgekeerde; bij vlak maken kiest de rechterknop de hoogte. Op een telefoon veeg je met één vinger en beweeg je de camera met twee.
+- **Hoogtelijnen** verschijnen zolang je graaft: dun per twee meter, dik per tien.
+- **Het kost iets.** Graven kost weinig goud en levert aarde op. Wie ophoogt gebruikt eerst die aarde en betaalt daarna voor elke kar van buiten.
+- **Grenzen:** niet in andermans land, niet in de rivier of op de oever, niet tegen de stadsmuur. Taluds worden nooit steiler dan de grond kan dragen. Wegen en huizen in het stuk schuiven mee.
+- **Terug en opnieuw** (Ctrl+Z, Ctrl+Y) tot 24 stappen, met land, bos en goud precies zoals het was.
+- Is het ergens te steil voor een weg of gebouw, dan verwijst de melding naar dit gereedschap.
+
+`scripts/test/landschap.ts schep` toetst de regels, `scripts/test/schep.mjs` de bediening met muis en vinger.
+
 ## Opbouw van de code
 ```
 src/core        bouwstenen: kaart, wegen, kavels, gebouwen, inwoners, toeval met zaad
@@ -527,6 +548,7 @@ Aan de rand van de kaart liggen negen kusten, van de Barnsteenkust (1254) tot he
 - Een gebouw lost nooit op voor de camera en is nooit een holle schil. In aanbouw zakt alles boven de bouwhoogte naar die hoogte (`deksel` in `src/render/bieb.ts`): je ziet een plankenvloer op de muren, met een schaduw die meegroeit.
 - De camera gaat om gebouwen heen (`ontwijk` in `src/render/camera.ts`). Hij gebruikt een hoogtekaart per model met een steile helling eromheen. Dreigt hij in een huis te komen, dan kantelt hij tot je weer vrij zicht hebt; bij een kasteel draait hij om het dak. Wie je volgt blijft in beeld.
 - Een poort is een poortgebouw: anderhalve meter dikke wangen, een gewelfde doorgang van bijna zeven meter, een boog van hardsteen, een valhek van losse staven en twee eiken deuren van twintig centimeter dik. Muren en torens staan op een schuine voet met steunberen.
+- Het land herhaalt zich niet. Elk dorp heeft een eigen verkaveling met eigen richting, maat en gewassen; een akker ligt er helemaal of helemaal niet. Elke boerderij verdeelt zijn land op een eigen manier: lange stroken, een groot blok met twee kleinere, of stroken langs de weg. Komt er iets op een akker te staan, dan schikt de akker in. Bossen zijn echte bossen met een rand, open plekken en vakken van één soort en leeftijd.
 - Bomen dichtbij als model, verder weg als opname uit 64 richtingen; veraf staan er minder en bredere bomen, zodat het bos even dicht oogt.
 - Mensen zijn echte figuren met gezicht, handen, plooien en gewrichten: man, vrouw, kind, monnik, soldaat, edelman en edelvrouw (`bak/mensen.ts`). Hoofddeksel, haar, baard, kleding, huidskleur en wat iemand draagt volgen uit het zaad; één model geeft zo honderden verschillende mensen in dezelfde tekenopdracht.
 - **Lopen** (`src/render/mens.ts`): de hiel landt, de voet rolt af en de knie veert mee; heupen en schouders draaien tegen elkaar in, de armen zwaaien uit de elleboog en een rok of mantel volgt later. De pas hoort bij de meters die iemand echt aflegt, dus voeten glijden niet. Wie stilstaat verplaatst zijn gewicht, ademt en kijkt rond.
@@ -549,6 +571,8 @@ Aan de rand van de kaart liggen negen kusten, van de Barnsteenkust (1254) tot he
 | Ultra | losse videokaart, nieuwe Mac of recente iPhone; alleen als je hem zelf kiest | tot 1,8 miljoen | tot 250 |
 
 Een beeld waarin ook een schaduwkaart ververst, mag op Midden kort tot 0,57 miljoen en 190 opdrachten (straatniveau in de hoofdstad). Gemeten: hooguit 0,51 miljoen en 206 opdrachten, dat laatste alleen als het hele land in beeld is. Laag en Midden gebruiken daarvoor een grover landschap en minder bomen.
+
+Gemeten op zes plekken op straat, gemiddeld: Laag 0,22 miljoen en 102 opdrachten, Midden 0,35 en 110, Hoog 1,04 en 185, Ultra 1,64 en 220. Landschap vormen kost op Midden 2 tot 4 ms per beeld extra.
 
 `node scripts/meet.mjs "stand=midden&vast&speel"` meet dit per camerastand. Verdere maatregelen:
 - De scherpte daalt vanzelf tot 60% als beelden te lang duren en komt terug als er ruimte is. Blijft het traag, dan vervalt op Hoog eerst de hoekschaduw, dan gaat het detail omlaag en daarna de stand.

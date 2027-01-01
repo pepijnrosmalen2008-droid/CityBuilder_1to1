@@ -33,7 +33,7 @@ int spiegel(int t, int n) { int p = 2 * (n - 1); t = ((t % p) + p) % p; return t
 float lees(ivec2 t) { return texelFetch(uHoogte, ivec2(spiegel(t.x, ${C.nx}), spiegel(t.y, ${C.nz})), 0).r; }
 void main() { vec2 xz = iT.xy + position.xz * iT.z; vec2 q = (xz - vec2(${V(C.x0)}, ${V(C.z0)})) / ${V(CSTAP)}, f = fract(q); ivec2 t = ivec2(floor(q)); float h = lees(t); if (f.x + f.y > .001) h = mix(mix(h, lees(t + ivec2(1, 0)), f.x), mix(lees(t + ivec2(0, 1)), lees(t + ivec2(1, 1)), f.x), f.y); h -= position.y * iT.z * .04; vW = vec3(xz.x, h, xz.y); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const FS = (C: Continent) => PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + GROND_GLSL + /* glsl */`
-in vec3 vW; out vec4 uit; uniform vec3 uKroonW;
+in vec3 vW; out vec4 uit; uniform vec3 uKroonW; float akkerBij(vec2 xz) { return textureLod(uMasker, ${uvG(C).replace('vW.xz', 'xz')}, 0.).b; }
 #ifdef LAP
 uniform mediump sampler2D uLapI, uLapM; uniform vec2 uLapP;
 #endif

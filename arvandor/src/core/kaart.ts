@@ -1,8 +1,10 @@
 import { fbm, perlin } from './noise';
-import { clamp, lerp, smoothstep, V2 } from './math';
+import { clamp, lerp, smoothstep } from './math';
 import { hash01 } from './rng';
 import type { Continent } from './continent';
-import type { Lappen } from './lappen';
+import type { Lap, Lappen } from './lappen';
+import { rekenGrond } from './grond';
+import type { Vormers } from './grond';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // KAART: hoogteveld, rivier, bos en rots
@@ -24,12 +26,19 @@ export type VeldSoort = 'vlakte' | 'woud' | 'gebergte' | 'kust' | 'zee' | 'beleg
 /** Laat het land naar zee aflopen: strand of rotskust, en daarna de zeebodem. sd: afstand tot de kust, zee negatief. */
 export function kustVorm(h: number, sd: number, x: number, z: number, s: number): number { if (sd >= 330) return h; if (sd <= 0) return Math.max(-15, -.2 + sd * .085); const kaap = smoothstep(.1, .34, perlin(x / 520, z / 520, 0, s + 91)); return Math.min(h, .02 + sd * lerp(.042, .3, kaap) + smoothstep(26, 330, sd) * 110); }
 
+/** Een rechthoek uit het land: punt (i, j) ligt op (i, j) x STAP, R is de hoogte. */
+export interface Raster { i: number; j: number; n: number; m: number; R: Float32Array }
+/** Een stuk raster: het speelveld of een lap erbuiten; i en j zijn de plek van het eerste punt op het raster van het hele rijk. */
+export interface Rasterdeel { h: Float32Array; ruw: Float32Array; n: number; i: number; j: number; lap: Lap | null }
+
 export class Kaart {
   /** Het hele rijk rond het speelveld; null op een los slagveld. */ wijd: Continent | null = null;
   /** Fijne grond buiten het speelveld, waar gebouwd is. */ lappen: Lappen | null = null;
   /** Mag hier buiten het speelveld gebouwd worden? Geeft de reden als het niet mag. Zonder deze regel stopt het land bij het speelveld. */ grens: ((x: number, z: number) => string | null) | null = null;
-  /** Staat hier al iets? Dan blijft de grond liggen als er vlakbij een talud komt. */ bezet: ((x: number, z: number) => boolean) | null = null;
-  readonly h = new Float32Array(N * N);
+  /** De wegen en gebouwen die hun plek in de grond maken; null in een stadje van een ander, dat op de grond staat zoals die is. */ vormers: Vormers | null = null;
+  /** Staat of loopt hier buiten het speelveld iets van een ander? Dan blijft de grond daar liggen zoals hij is. */ vreemd: ((x: number, z: number) => boolean) | null = null;
+  /** De grond zoals je hem ziet, met wegen en gebouwen erin. */ readonly h = new Float32Array(N * N);
+  /** Het land zelf: natuur, plus wat de speler ophoogde of afgroef. */ readonly ruw: Float32Array;
   /** Dichtheid van het bos (0-255) per vak van 12 m, na kap en aanplant. */
   readonly bos = new Uint8Array(BN * BN);
   /** Steenrijkdom en erts (0-255) per vak. */
@@ -53,7 +62,7 @@ export class Kaart {
     const cub = (t: number) => { const a = t * t, b = a * t; return [-.5 * t + a - .5 * b, 1 - 2.5 * a + 1.5 * b, .5 * t + 2 * a - 1.5 * b, -.5 * a + .5 * b]; }, rijG = new Float32Array(W), rijR = new Float32Array(W);
     for (let j = 0; j < N; j++) { const fz = j * STAP / G + 1, jz = Math.min(W - 3, Math.floor(fz)), wz = cub(fz - jz); for (let i = 0; i < W; i++) { let a = 0, b = 0; for (let q = 0; q < 4; q++) { a += gl[(jz - 1 + q) * W + i] * wz[q]; b += rg[(jz - 1 + q) * W + i] * wz[q]; } rijG[i] = a; rijR[i] = b; }
       for (let i = 0; i < N; i++) { const fx = i * STAP / G + 1, ix = Math.min(W - 3, Math.floor(fx)), wx = cub(fx - ix); let a = 0, b = 0; for (let q = 0; q < 4; q++) { a += rijG[ix - 1 + q] * wx[q]; b += rijR[ix - 1 + q] * wx[q]; } this.h[j * N + i] = this.vorm(i * STAP - HALF, j * STAP - HALF, a, b); } }
-    if (!veld) this.randVlak(); this.begin = this.h.slice();
+    if (!veld) this.randVlak(); this.begin = this.h.slice(); this.ruw = this.h.slice();
     for (let j = 0; j < BN; j++) for (let i = 0; i < BN; i++) {
       const x = (i + .5) * BSTAP - HALF, z = (j + .5) * BSTAP - HALF, y = this.hoogte(x, z), k = j * BN + i, hel = this.helling(x, z);
       this.bos[k] = Math.round(255 * this.bosKans(x, z, y));
@@ -120,6 +129,7 @@ export class Kaart {
     const s = this.seed, d = this.rivierD(x, z), b = this.burcht, stad = Math.hypot(x - b.x, z - b.z); if (this.veld) { const r = Math.hypot(x, z), dicht = this.veld === 'woud' ? .5 : this.veld === 'gebergte' ? .57 : .62; let k = smoothstep(dicht, dicht + .1, fbm(x / 150, z / 150, 1, 4, s + 51, .55, false) + .1 * smoothstep(300, 700, r)); if (this.veld === 'beleg') k *= smoothstep(250, 380, stad); k *= smoothstep(12, 60, Math.abs(x) * .35 + Math.abs(z - (this.veld === 'beleg' ? 200 : 0)) * .3); const open = (zz: number) => { const m = this.veld === 'woud' ? .72 : 1; k *= smoothstep(.72, 1.12, Math.hypot(x / (135 * m), (z - zz) / (66 * m))); }; /* op de verzamelplaatsen is gekapt */ if (this.veld === 'beleg') open(176); else if (this.veld === 'kust') open(-105); else { open(148); open(-148); } if (y < 2.2) k = 0; return clamp(k * (1 - smoothstep(150, 320, y)), 0, 1); }
     let k = smoothstep(.47, .6, fbm(x / 420, z / 420, 1, 4, s + 51, .55, false) + .14 * smoothstep(500, 1500, d) + .06 * smoothstep(20, 60, y));
     k *= smoothstep(330, 620, stad); k = Math.max(k, .5 * smoothstep(.6, .7, fbm(x / 90, z / 90, 1, 2, s + 52, .5, false)) * smoothstep(260, 520, stad));
+    /* open plekken: weitjes en oude kapvlakken midden in het bos */ if (k > 0) k *= 1 - .96 * smoothstep(.27, .4, perlin(x / 115, z / 115, 0, s + 55));
     if (y < 1.6) k = 0; return clamp(k * (1 - smoothstep(170, 330, y)), 0, 1);
   }
 
@@ -144,25 +154,25 @@ export class Kaart {
   // ─── Wijzigen ───
   private meld(x0: number, z0: number, x1: number, z1: number) { this.vuil.push({ x0, z0, x1, z1 }); }
   haalVuil(): Rand | null { if (!this.vuil.length) return null; const r = { x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 }; for (const v of this.vuil) { r.x0 = Math.min(r.x0, v.x0); r.z0 = Math.min(r.z0, v.z0); r.x1 = Math.max(r.x1, v.x1); r.z1 = Math.max(r.z1, v.z1); } this.vuil.length = 0; return r; }
-  /** Hoogte per rasterpunt aanpassen binnen een rechthoek. */
-  bewerk(x0: number, z0: number, x1: number, z1: number, f: (x: number, z: number, h: number) => number) {
-    const i0 = clamp(Math.ceil((x0 + HALF) / STAP), 0, N - 1), i1 = clamp(Math.floor((x1 + HALF) / STAP), 0, N - 1), j0 = clamp(Math.ceil((z0 + HALF) / STAP), 0, N - 1), j1 = clamp(Math.floor((z1 + HALF) / STAP), 0, N - 1); let anders = false;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * N + i, o = this.h[k], n = f(i * STAP - HALF, j * STAP - HALF, o); if (Math.abs(n - o) > 1e-3) { this.h[k] = n; anders = true; } }
-    if (anders) this.meld(x0 - STAP, z0 - STAP, x1 + STAP, z1 + STAP); const wijd = this.wijd; if (!wijd) return; const r = { x0, z0, x1, z1 };
-    if (this.lappen && (x0 < -HALF || z0 < -HALF || x1 > HALF || z1 > HALF)) anders = this.lappen.bewerk(r, f) || anders; if (anders) wijd.neem(r);
+  /** De stukken raster (speelveld en lappen erbuiten) die in deze rechthoek vallen, met hun plek op het raster van het hele rijk. */
+  private vakken(r: Rand): Rasterdeel[] { const uit: Rasterdeel[] = []; if (r.x0 <= HALF && r.x1 >= -HALF && r.z0 <= HALF && r.z1 >= -HALF) uit.push({ h: this.h, ruw: this.ruw, n: N, i: -HALF / STAP, j: -HALF / STAP, lap: null }); if (this.wijd && this.lappen && (r.x0 < -HALF || r.z0 < -HALF || r.x1 > HALF || r.z1 > HALF)) uit.push(...this.lappen.vakken(r)); return uit; }
+  /** Rekent de grond in een rechthoek opnieuw uit: het land zelf, met daarin de wegen en gebouwen van nu. */
+  hervorm(r: Rand) {
+    const V = this.vormers; if (!V) return; const i0 = Math.floor(r.x0 / STAP), j0 = Math.floor(r.z0 / STAP), n = Math.ceil(r.x1 / STAP) - i0 + 1, m = Math.ceil(r.z1 / STAP) - j0 + 1, D = this.vakken(r); if (!D.length) return; const R = new Float32Array(n * m).fill(NaN), q: Rand = { x0: i0 * STAP, z0: j0 * STAP, x1: (i0 + n - 1) * STAP, z1: (j0 + m - 1) * STAP };
+    const elk = (d: Rasterdeel, f: (k: number, o: number, i: number, j: number) => void) => { const a = Math.max(0, d.i - i0), b = Math.min(n - 1, d.i + d.n - 1 - i0), c = Math.max(0, d.j - j0), e = Math.min(m - 1, d.j + d.n - 1 - j0); for (let j = c; j <= e; j++) for (let i = a; i <= b; i++) f((j + j0 - d.j) * d.n + i + i0 - d.i, j * n + i, i, j); };
+    for (const d of D) elk(d, (k, o) => { R[o] = d.ruw[k]; }); const T = rekenGrond(q.x0, q.z0, STAP, n, m, R, V.banen(q), V.voeten(q)), vr = this.vreemd; if (vr) for (const d of D) if (d.lap) elk(d, (k, o, i, j) => { if (Math.abs(T[o] - R[o]) > .02 && vr(q.x0 + i * STAP, q.z0 + j * STAP)) T[o] = R[o]; }); let a = 1e9, b = -1e9, c = 1e9, e = -1e9;
+    for (const d of D) { let hier = false; elk(d, (k, o, i, j) => { const v = Math.abs(T[o] - d.h[k]); if (v === 0) return; d.h[k] = T[o]; if (v < 1e-3) return; hier = true; if (i < a) a = i; if (i > b) b = i; if (j < c) c = j; if (j > e) e = j; }); if (hier && d.lap) this.lappen!.raak(d.lap, q); }
+    if (b < a) return; const g: Rand = { x0: q.x0 + (a - 1) * STAP, z0: q.z0 + (c - 1) * STAP, x1: q.x0 + (b + 1) * STAP, z1: q.z0 + (e + 1) * STAP }; this.meld(g.x0, g.z0, g.x1, g.z1); this.wijd?.neem(g); this.bosOpnieuw(g);
   }
-  /** Bouwplaats egaliseren: vlak binnen halve maten b x d (gedraaid), met een zachte overgang. */
-  egaliseer(x: number, z: number, rot: number, b: number, d: number, y: number, uitloop = 6) {
-    const ver = Math.max(uitloop, 20), R = Math.hypot(b, d) + ver, c = Math.cos(rot), s = Math.sin(rot), vast = this.bezet;
-    this.bewerk(x - R, z - R, x + R, z + R, (px, pz, h) => { if (h < WATER - .4) return h; const dx = px - x, dz = pz - z, lx = Math.abs(dx * c - dz * s), lz = Math.abs(dx * s + dz * c), q = Math.hypot(Math.max(0, lx - b), Math.max(0, lz - d)); if (q >= ver) return h; const u = clamp(Math.abs(y - h) * 1.7, uitloop, ver); return q >= u || (q > uitloop && vast?.(px, pz)) ? h : lerp(y, h, smoothstep(0, u, q)); });
-  }
-  /** Ondergrond langs een lijnstuk gladstrijken (weg), met een berm die langer wordt naarmate het verschil groter is. Laat water met rust. */
-  strijk(a: V2, b: V2, ya: number, yb: number, br: number) {
-    const ver = 5 + clamp(Math.max(Math.abs(ya - this.hoogte(a.x, a.z)), Math.abs(yb - this.hoogte(b.x, b.z)), Math.abs((ya + yb) / 2 - this.hoogte((a.x + b.x) / 2, (a.z + b.z) / 2))) * 2, 3, 23), R = br + ver, vast = this.bezet; this.bewerk(Math.min(a.x, b.x) - R, Math.min(a.z, b.z) - R, Math.max(a.x, b.x) + R, Math.max(a.z, b.z) + R, (x, z, h) => {
-      const dx = b.x - a.x, dz = b.z - a.z, l2 = dx * dx + dz * dz || 1, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / l2, 0, 1), d = Math.hypot(x - a.x - dx * t, z - a.z - dz * t); if (d > R || h < .3) return h; const y = lerp(ya, yb, t), u = clamp(Math.abs(y - h) * 1.8, 5, ver); return d >= br + u || (d > br + 1.5 && vast?.(x, z)) ? h : lerp(y, h, smoothstep(br, br + u, d)); });
-  }
-  zetBos(x: number, z: number, r: number, f: (oud: number) => number) {
-    let n = 0; for (let j = Math.floor((z - r + HALF) / BSTAP); j <= (z + r + HALF) / BSTAP; j++) for (let i = Math.floor((x - r + HALF) / BSTAP); i <= (x + r + HALF) / BSTAP; i++) { if (i < 0 || j < 0 || i >= BN || j >= BN) { if (this.wijd && this.wijd.zetBos(i * BSTAP - HALF, j * BSTAP - HALF, x, z, r, f)) n++; continue; } const cx = (i + .5) * BSTAP - HALF, cz = (j + .5) * BSTAP - HALF; if (Math.hypot(cx - x, cz - z) > r + BSTAP * .5) continue; const k = j * BN + i, v = Math.round(clamp(f(this.bos[k]), 0, 255)); if (v !== this.bos[k] && (v < this.bos[k] || this.hoogte(cx, cz) > 1.4)) { this.bos[k] = v; n++; } }
+  /** Het land zelf in een rechthoek, zonder wegen en gebouwen: één raster over het speelveld en de lappen heen. NaN waar geen fijne grond is. */
+  raster(r: Rand): Raster { const i = Math.floor(r.x0 / STAP), j = Math.floor(r.z0 / STAP), n = Math.ceil(r.x1 / STAP) - i + 1, m = Math.ceil(r.z1 / STAP) - j + 1, g: Raster = { i, j, n, m, R: new Float32Array(n * m).fill(NaN) }; this.elkVak(g, r, (d, k, o) => { g.R[o] = d.ruw[k]; }); return g; }
+  /** Schrijft zo'n raster terug in het land; daarna hoort `hervorm` over hetzelfde gebied. */
+  zetRaster(g: Raster) { this.elkVak(g, { x0: g.i * STAP, z0: g.j * STAP, x1: (g.i + g.n - 1) * STAP, z1: (g.j + g.m - 1) * STAP }, (d, k, o) => { const v = g.R[o]; if (v === v) d.ruw[k] = v; }); }
+  private elkVak(g: Raster, r: Rand, f: (d: Rasterdeel, k: number, o: number) => void) { for (const d of this.vakken(r)) { const a = Math.max(0, d.i - g.i), b = Math.min(g.n - 1, d.i + d.n - 1 - g.i), c = Math.max(0, d.j - g.j), e = Math.min(g.m - 1, d.j + d.n - 1 - g.j); for (let j = c; j <= e; j++) for (let i = a; i <= b; i++) f(d, (j + g.j - d.j) * d.n + i + g.i - d.i, j * g.n + i); } }
+  /** De bomen in dit gebied staan op grond die veranderd is: opnieuw neerzetten. */
+  bosOpnieuw(r: Rand) { if (r.x0 <= r.x1) this.bosVuil.push({ ...r }); }
+  zetBos(x: number, z: number, r: number, f: (oud: number, x?: number, z?: number) => number) {
+    let n = 0; for (let j = Math.floor((z - r + HALF) / BSTAP); j <= (z + r + HALF) / BSTAP; j++) for (let i = Math.floor((x - r + HALF) / BSTAP); i <= (x + r + HALF) / BSTAP; i++) { if (i < 0 || j < 0 || i >= BN || j >= BN) { if (this.wijd && this.wijd.zetBos(i * BSTAP - HALF, j * BSTAP - HALF, x, z, r, f)) n++; continue; } const cx = (i + .5) * BSTAP - HALF, cz = (j + .5) * BSTAP - HALF; if (Math.hypot(cx - x, cz - z) > r + BSTAP * .5) continue; const k = j * BN + i, v = Math.round(clamp(f(this.bos[k], cx, cz), 0, 255)); if (v !== this.bos[k] && (v < this.bos[k] || this.hoogte(cx, cz) > 1.4)) { this.bos[k] = v; n++; } }
     if (n) { this.bosVersie++; this.bosVuil.push({ x0: x - r - BSTAP, z0: z - r - BSTAP, x1: x + r + BSTAP, z1: z + r + BSTAP }); } return n;
   }
   bosVuil: Rand[] = [];

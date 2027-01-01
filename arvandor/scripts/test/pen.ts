@@ -10,7 +10,7 @@ const knik = (L: V2[]) => { let m = 0; for (let i = 1; i + 1 < L.length; i++) m 
 
 // ─── Los van de wereld: één weg van oost naar west op een leeg veld ───
 {
-  const net = new Wegennet({ hoogte: () => 6, buiten: () => null, strijk: () => {} } as unknown as ConstructorParameters<typeof Wegennet>[0]); net.bouw([P(0, 0), P(72, 0)], 'weg', 'Proefweg'); const pen = new Wegpen(() => net); pen.r = 6;
+  const net = new Wegennet({ hoogte: () => 6, buiten: () => null, hervorm: () => {}, vormers: null } as unknown as ConstructorParameters<typeof Wegennet>[0]); net.bouw([P(0, 0), P(72, 0)], 'weg', 'Proefweg'); const pen = new Wegpen(() => net); pen.r = 6;
   ok('klikt vast op een kruispunt of eind', pen.vang(P(3, 4)).soort === 'knoop' && dist2(pen.vang(P(3, 4)).p, P(0, 0)) < .01); const m = pen.vang(P(30, 4)); ok('klikt vast op de weg zelf', m.soort === 'weg' && bijna(m.p.z, 0) && bijna(m.p.x, 30));
   const v = pen.vang(P(110, 3)); ok('klikt vast op het verlengde van een weg', v.soort === 'lijn' && bijna(v.p.z, 0) && v.lijnen[0].soort === 'verlengde', v.soort); const h = pen.vang(P(74, 60)); ok('klikt vast haaks op het eind', h.soort !== 'vrij' && bijna(h.p.x, 72) && h.lijnen.some(l => l.soort === 'haaks'), h.soort);
   const na = WEGEN.weg.b + 2 * (DIEP + 1), n = pen.vang(P(40, na + 3)); ok('klikt vast op een evenwijdige straat met plaats voor twee rijen kavels', bijna(n.p.z, na) && n.lijnen.some(l => l.soort === 'naast'), n.p.z.toFixed(1)); const k = pen.vang(P(74, na + 2)); ok('kruising van twee hulplijnen gaat voor', k.soort === 'kruis' && k.lijnen.length === 2 && bijna(k.p.x, 72) && bijna(k.p.z, na));

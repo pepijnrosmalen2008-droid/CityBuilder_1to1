@@ -36,7 +36,7 @@ const om = (p: Plek, x: number, z: number, rot = p.rot): Plek => ({ x: p.x + Mat
 
 export class Veldtocht {
   private paden = new Map<string, Lijn>(); private stadjes = new Map<number, Stadje>(); private zt = new Map<number, Zetel>(); private oer = new Map<number, Oer>(); private veld: { v: number; aan: Plek; eigen: Plek; mid: V2; R: number } | null = null; private kustP = new Map<number, Plek | null>(); private randV = '?'; versie = 0;
-  constructor(private r: Rijk, readonly C: Continent) { for (const q of C.zetels) { this.zt.set(q.prov, q); this.oer.set(q.prov, oergrond(C, q.x, q.z)); } this.uitvalswegen(); this.verbind(); this.thuisveld(); /* nu alvast, onder het laadscherm */ const K = C.kaart; K.lappen = new Lappen(C); this.buurland = new Buurland(r, C, p => this.stad(p)); K.grens = this.buurland.grens; K.bezet = this.buurland.bezet; r.w.buurland = this.buurland; this.langsRivier(); }
+  constructor(private r: Rijk, readonly C: Continent) { for (const q of C.zetels) { this.zt.set(q.prov, q); this.oer.set(q.prov, oergrond(C, q.x, q.z)); } this.uitvalswegen(); this.verbind(); this.thuisveld(); /* nu alvast, onder het laadscherm */ const K = C.kaart; K.lappen = new Lappen(C); this.buurland = new Buurland(r, C, p => this.stad(p)); K.grens = this.buurland.grens; K.vreemd = this.buurland.vreemd; r.w.buurland = this.buurland; this.langsRivier(); }
   readonly buurland: Buurland;
   /** Alles wat er aan de grond buiten het speelveld veranderd is, om te bewaren. */
   naarGrond() { this.werkAf(); const L = this.C.kaart.lappen!, B = this.C.bosAnders, k = new Uint32Array(B.size), b = new Uint8Array(B.size); let i = 0; for (const [q, v] of B) { k[i] = q; b[i++] = v; } return { lappen: L.naarJson(), k, b }; }

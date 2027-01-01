@@ -47,8 +47,8 @@ export class Buurland {
     for (const s of [...this.bij(x, z, r)]) leg(s, s[0], s[1], BREED * 2); for (const q of this.C.zetels) { if (this.r.prov[q.prov].eigenaar !== 0 || Math.hypot(q.x - x, q.z - z) > q.r + 330 + r) continue; const w = this.stad(q.prov); if (!w || w === this.r.w) continue; for (const g of w.net.wegen.values()) if (!g.brug) leg(g, w.net.knopen.get(g.a)!, w.net.knopen.get(g.b)!, WEGEN[g.type].b); } return n;
   }
   sluitKavels() { this.gehad.clear(); this.r.w.kavels.ruimOpen(); }
-  /** Staat hier iets? Dan blijft de grond liggen als er vlakbij gebouwd wordt. */
-  bezet = (x: number, z: number): boolean => { const w = this.r.w, p = { x, z }; if (this.dicht(w, p)) return true; if (Math.max(Math.abs(x), Math.abs(z)) < HALF) return false; for (const s of this.steden(x, z, 0)) if (this.dicht(s, p)) return true; return !!this.weg(p, BREED + 2); };
+  /** Staat hier een huis van een stadje, of loopt er een rijksweg? Dan blijft de grond liggen als er vlakbij gebouwd wordt; alleen een eigen weg mag er overheen. */
+  vreemd = (x: number, z: number): boolean => { const p = { x, z }; let er = false; for (const s of this.steden(x, z, 0)) if (this.dicht(s, p)) { er = true; break; } if (!er && !this.weg(p, BREED + 2)) return false; const n = this.r.w.net.wegBij(p, 7); return !n || Math.hypot(n.p.x - x, n.p.z - z) > WEGEN[n.weg.type].b / 2 + 2; };
   private dicht(w: Wereld, p: V2) { if (w.gebouwenBij(p.x, p.z, 72).some(g => { const [x, z] = lokaal(w.blok(g), p.x, p.z), m = w.maten(g.type, g.model); return Math.abs(x) < m.b / 2 + 2.5 && Math.abs(z) < m.d / 2 + 2.5; })) return true; const n = w.net.wegBij(p, 6); return !!n && Math.hypot(n.p.x - p.x, n.p.z - p.z) < 4.5; }
   /** Gebouwen en kavels in land dat van eigenaar wisselde: bezet, of weer van ons. */
   eigendom() {
