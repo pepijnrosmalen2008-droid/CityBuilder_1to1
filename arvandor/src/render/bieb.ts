@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DEEL, LAGEN, MAAT, ModelInfo, Bibliotheek, STOF, ZADEL, laagNr } from './lagen';
 import { MENS_VS } from './mens';
-import { STRIJD_FS, STRIJD_KL, STRIJD_VS } from './strijd';
+import { STRIJD_FS, STRIJD_KL, STRIJD_VS, WAPEN_FS } from './strijd';
 import { Kern } from './kern';
 import { HEMEL_GLSL } from './lucht';
 import { LAGEN_GLSL, LICHT_GLSL, PREC, SHADE_GLSL, UNIFORMS_GLSL } from './shaders';
@@ -37,6 +37,13 @@ export class Bieb {
   /** Ruimt een geometrie op zonder de gedeelde buffers van de bibliotheek te wissen. */
   los(g: THREE.BufferGeometry) { for (const { at, ix } of this.bron) { for (const k in at) if (g.getAttribute(k) === at[k]) g.deleteAttribute(k); if (g.index === ix) g.setIndex(null); } g.dispose(); }
   geo(m: number, niv: number): THREE.InstancedBufferGeometry { const g = new THREE.InstancedBufferGeometry(), I = this.info[m].niv[Math.min(niv, this.info[m].niv.length - 1)], B = this.uit(m); for (const k in B.at) g.setAttribute(k, B.at[k]); g.setIndex(B.ix); g.setDrawRange(I.is, I.ic); return g; }
+  /** Gooit het fijnste niveau weg. Op een zwak toestel scheelt dat voor de steden van andere volken twee derde van het geheugen. */
+  licht(): this {
+    const { at, ix } = this.bron[0], oud = ix.array as Uint32Array, her = new Int32Array(at.p.count).fill(-1), P: number[] = [], I: number[] = []; this.info = this.info.map(q => { if (q.niv.length < 2) return { ...q, niv: q.niv.map(r => neem(r)) }; const [, a, b] = q.niv, m = neem(a); return { ...q, niv: b ? [m, m, neem(b)] : [m, m] }; });
+    function neem(r: { is: number; ic: number }) { const is = I.length; for (let i = r.is; i < r.is + r.ic; i++) { let v = her[oud[i]]; if (v < 0) { v = her[oud[i]] = P.length; P.push(oud[i]); } I.push(v); } return { is, ic: r.ic }; }
+    const over = <T extends Int16Array | Int8Array | Uint16Array | Uint8Array>(b: T, n: number) => { const d = new (b.constructor as new (n: number) => T)(P.length * n); for (let i = 0; i < P.length; i++) for (let k = 0; k < n; k++) d[i * n + k] = b[P[i] * n + k]; return d; };
+    this.bron[0] = { van: 0, ix: new THREE.BufferAttribute(new Uint32Array(I), 1), at: { p: new THREE.BufferAttribute(over(at.p.array as Int16Array, 4), 4, true), n: new THREE.BufferAttribute(over(at.n.array as Int8Array, 4), 4, true), u: new THREE.Float16BufferAttribute(over(at.u.array as Uint16Array, 2), 2), e: new THREE.BufferAttribute(over(at.e.array as Uint8Array, 4), 4, false) } }; return this;
+  }
   static async laad(basis: string, naam = 'modellen'): Promise<Bieb> { const [j, b] = await Promise.all([fetch(`${basis}bak/${naam}.json`).then(r => r.json()), fetch(`${basis}bak/${naam}.bin`).then(r => r.arrayBuffer())]); return new Bieb(j, b); }
 }
 
@@ -125,26 +132,53 @@ void beweeg(inout vec3 q, inout vec3 nn, float deel, float w) {
     float kn = -(ach ? .8 : 1.1) * kr * sin(3.1416 * op) * smoothstep(w * .5 + .06, w * .5 - .06, q.y), a = .45 * kr * (u < st ? 1. - 2. * u / st : 2. * smoothstep(0., 1., op) - 1.); mat2 K = mat2(cos(kn), sin(kn), -sin(kn), cos(kn)), H = mat2(cos(a), sin(a), -sin(a), cos(a)); vec2 yz = vec2(q.y - w * .5, q.z) * K; yz = vec2(yz.x - w * .5, yz.y) * H; q.y = yz.x + w; q.z = yz.y + z0; nn.yz = (nn.yz * K) * H;
   } else if (deel < 8.5) { float graas = iB.w > .01 && iB.w < .3 ? smoothstep(-.1, .5, sin(t * .11 + s * 3.)) : 0.; if (deel > 6.5) { float a = -(1.7 * graas + (.05 + .03 * draf) * kr * sin(iB.z * 2. + .8) + .05 * sin(t * .6 + s * 8.) * (1. - kr)) * smoothstep(.3, .72, q.z + (q.y - 1.35) * .4); mat2 H = mat2(cos(a), sin(a), -sin(a), cos(a)); vec2 yz = vec2(q.y - w, q.z - .45) * H; q.y = yz.x + w; q.z = yz.y + .45; nn.yz = nn.yz * H; } q.y += mix(.014, .038, draf) * kr * cos(iB.z * 2.); }
 #else
-  if (deel > .5 && deel < 1.5) { float a = t * (.35 + .25 * iB.y) + s; mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a)); q.xy = R * q.xy; nn.xy = R * nn.xy; }
+  if (deel > .5 && deel < 1.5) { float a = t * (.35 + .25 * fract(iB.y)) + s; mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a)); q.xy = R * q.xy; nn.xy = R * nn.xy; }
 #endif
   if (deel > 1.5 && deel < 2.5) { float f = sin(t * 2.6 + q.x * 1.7 + q.y * 1.1 + s) + .5 * sin(t * 4.3 + q.x * 3.1 + s * 2.); q.z += f * w * .16; q.x += f * w * .03; nn.x += f * w * .12; }
 }
 #endif
 `;
+/** Per laag de soort: 0 dak, 1 riet, 2 ruwe steen, 3 gehouwen steen, 4 baksteen, 5 pleister (en de vakken van vakwerk), 6 balk, 7 plank. */
+const STREEKSOORT = LAGEN.slice(0, 25).map(l => ({ leien: 0, pannen: 0, rood: 0, lei: 0, riet: 1, breuk: 2, veld: 2, blok: 3, baksteen: 4, pleister: 5, vakwerk: 5, balk: 6, plank: 7, plankgrijs: 7 } as Record<string, number>)[l] ?? -1);
+/** De kleuren van ridder, kust, woud, orde en berg, in die volgorde van soorten. Het vierde getal is hoe sterk. */
+const STREEKKLEUR: number[][][] = [
+  [[.082, .094, .122, .92], [.24, .19, .11, .5], [.42, .38, .3, .85], [.5, .45, .355, .9], [.45, .38, .28, .85], [.62, .57, .47, .85], [.108, .05, .037, .85], [.19, .125, .085, .6]],
+  [[.285, .118, .064, .92], [.3, .21, .115, .7], [.46, .4, .3, .85], [.56, .46, .32, .85], [.55, .43, .31, .85], [.73, .7, .63, .95], [.15, .115, .085, .7], [.24, .19, .14, .6]],
+  [[.082, .078, .055, .9], [.165, .138, .08, .8], [.155, .16, .125, .85], [.185, .19, .15, .8], [.17, .12, .085, .8], [.36, .33, .22, .85], [.05, .035, .025, .85], [.092, .06, .041, .9]],
+  [[.108, .116, .128, .9], [.24, .19, .11, .5], [.24, .11, .075, .5], [.55, .5, .41, .8], [.25, .105, .07, .9], [.62, .59, .52, .8], [.07, .055, .043, .7], [.165, .132, .1, .6]],
+  [[.142, .139, .133, .9], [.14, .15, .075, .8], [.215, .22, .226, .85], [.265, .27, .275, .85], [.26, .24, .215, .8], [.52, .39, .23, .8], [.125, .073, .042, .85], [.205, .122, .068, .85]],
+];
+/** Waar de verver per streek goed in is: Ridderland meekrap en goud, Kustland wit, zeegroen en saffraan, Woudland mos en schors, Ordeland grijs, wit en nachtblauw, Bergland loden, oker en bruin. */
+const VOLKSVERF: number[][][] = [
+  [[.33, .05, .04], [.07, .1, .22], [.4, .28, .1], [.24, .045, .07], [.17, .11, .07], [.46, .4, .3], [.16, .05, .11], [.3, .09, .05], [.11, .13, .2]],
+  [[.5, .47, .4], [.09, .22, .22], [.44, .28, .08], [.42, .17, .09], [.56, .53, .46], [.12, .2, .28], [.48, .36, .22], [.07, .15, .17], [.52, .44, .34]],
+  [[.1, .125, .055], [.14, .095, .055], [.075, .1, .05], [.19, .14, .07], [.2, .085, .035], [.12, .11, .07], [.065, .075, .045], [.25, .2, .12], [.09, .06, .04]],
+  [[.14, .14, .145], [.045, .06, .11], [.5, .48, .44], [.07, .07, .075], [.12, .06, .12], [.24, .235, .23], [.4, .385, .35], [.05, .045, .05], [.18, .165, .15]],
+  [[.12, .135, .1], [.3, .19, .06], [.17, .11, .065], [.25, .055, .04], [.2, .19, .175], [.085, .1, .08], [.34, .27, .17], [.11, .07, .045], [.27, .13, .05]],
+];
 const BOUW_VS = PREC + UNIFORMS_GLSL + INST_VS + /* glsl */`
 const float MAAT_L[14] = float[14](${LAGEN.slice(0, 14).map(l => num(MAAT[l])).join(', ')});
 out vec3 vW; out vec3 vN; out vec2 vU; out vec3 vL; flat out vec4 vE; flat out vec4 vI; out float vAo;
 #if MENS == 0 && STRIJD == 0
-out float vRu;
+out float vRu; flat out vec4 vV; // kleur die deze streek aan dit materiaal geeft, en hoe sterk
+const int SOORT[25] = int[25](${STREEKSOORT.join(', ')}); const vec4 STREEK[40] = vec4[40](${STREEKKLEUR.flat().map(k => `vec4(${k.map(q => q.toFixed(3)).join(', ')})`).join(', ')});
 #endif
 #if MENS == 1
 flat out vec4 vK; // kleur en soort: 0 stof, 1 huid, 2 metaal, 3 haar, 4 dier
 #if STRIJD == 1
 float kans(float a) { return fract(fract(iB.y) * a); }
+out vec3 vR; flat out vec4 vZ;
 #else
-float kans(float a) { return fract(iB.y * a); }
+float kans(float a) { return fract(fract(iB.y) * a); }
 #endif
-vec3 verf(float s) { float k = floor(s * 9.); return k < 1. ? vec3(.27, .062, .045) : k < 2. ? vec3(.07, .1, .175) : k < 3. ? vec3(.33, .245, .13) : k < 4. ? vec3(.105, .135, .062) : k < 5. ? vec3(.17, .11, .07) : k < 6. ? vec3(.42, .37, .29) : k < 7. ? vec3(.19, .085, .12) : k < 8. ? vec3(.075, .135, .14) : vec3(.28, .145, .065); }
+#if STRIJD == 0
+const vec3 VERF[45] = vec3[45](${VOLKSVERF.flat().map(k => `vec3(${k.join(', ')})`).join(', ')});
+#endif
+vec3 verf(float s) { float k = floor(s * 9.);
+#if STRIJD == 0
+  if (iB.y >= 1.) return VERF[(int(iB.y) - 1) * 9 + int(k)];
+#endif
+  return k < 1. ? vec3(.27, .062, .045) : k < 2. ? vec3(.07, .1, .175) : k < 3. ? vec3(.33, .245, .13) : k < 4. ? vec3(.105, .135, .062) : k < 5. ? vec3(.17, .11, .07) : k < 6. ? vec3(.42, .37, .29) : k < 7. ? vec3(.19, .085, .12) : k < 8. ? vec3(.075, .135, .14) : vec3(.28, .145, .065); }
 /** Verfstof, haar en huid uit het zaad; codes gelijk aan C in bak/mensen.ts. */
 vec4 kleurMens(float c, float deel) {
   float licht = .82 + .36 * kans(311.7);
@@ -168,7 +202,11 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
   vH = e.z > 230. ? huisKleur(0) : e.z > 140. ? huisKleur(1) : vec3(1.);
 #endif
 #if MENS == 1
-  vK = kleurMens(e.z, e.y); if ((STRIJD == 1 || e.y < 11.5 || e.y > 15.5) && !draagt(e.w)) q = vec3(0., .9, 0.); else
+  vK = kleurMens(e.z, e.y);
+#if STRIJD == 1
+  vR = q; if (e.y > 28.5) vR += vec3(0., -${ZADEL.toFixed(3)}, .08); vZ = vec4(huisKleur(1), e.z > 245. && e.z < 252. && (e.y < 11.5 || e.y > 15.5) ? float(volkVan()) : -1.);
+#endif
+  if ((STRIJD == 1 || e.y < 11.5 || e.y > 15.5) && !draagt(e.w)) q = vec3(0., .9, 0.); else
 #endif
   beweeg(q, nn, e.y, p.w * 4.);
   vU = u;
@@ -180,11 +218,14 @@ void main() { vec3 q = p.xyz * SCHAAL, nn = n.xyz;
 #if MENS == 0
   if (e.y > 3.5 && e.y < 4.5) { float a = (STRIJD == 1 ? iB.w : iB.w - 999.) / max(p.w * 4., .2) * sign(n.x), ca = cos(a), sa = sin(a); vU = vec2(.625, .875) + mat2(ca, sa, -sa, ca) * (u - vec2(.625, .875)); } // wielen rollen in de textuur
 #endif
+#if MENS == 0 && STRIJD == 0
+  { int v = int(iB.y), k = v > 0 && e.x < 24.5 ? SOORT[int(e.x + .5)] : -1; vV = k < 0 ? vec4(0.) : STREEK[(v - 1) * 8 + k]; if (v == 2 && k == 5) { float z = fract(iB.y * 6.1); vV.rgb = z < .62 ? vV.rgb : z < .8 ? vec3(.6, .47, .29) : z < .92 ? vec3(.58, .41, .32) : vec3(.46, .53, .54); } if (v == 4 && e.x < .5) vV = vec4(.17, .29, .24, .92); /* koper */ if (v == 5 && k == 5 && fract(iB.y * 6.1) > .6) vV.rgb = vec3(.6, .575, .52); }
+#endif
   vE = vec4(e.x, e.y, e.z / 255., e.w / 255.); vI = iB; vAo = n.w * .5 + .5; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 const BOUW_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + LAGEN_GLSL + SHADE_GLSL + /* glsl */`
 in vec3 vW; in vec3 vN; in vec2 vU; in vec3 vL; flat in vec4 vE; flat in vec4 vI; in float vAo;
 #if MENS == 0 && STRIJD == 0
-in float vRu;
+in float vRu; flat in vec4 vV;
 #endif
  out vec4 uit;
 #ifdef ULTRA
@@ -204,6 +245,9 @@ vec3 palet(float s) { return s < .2 ? vec3(1.04, .99, .9) : s < .4 ? vec3(1.02, 
 /** Elke straat heeft panden van andere steen: rood, oranje, paarsbruin, bruin, zalm, zwart geteerd en ossenbloed. */ vec3 steenkleur(float s) { return s < .24 ? vec3(1.02, .96, .94) : s < .42 ? vec3(1.3, 1.02, .78) : s < .58 ? vec3(.62, .5, .54) : s < .72 ? vec3(.82, .82, .76) : s < .86 ? vec3(1.12, .84, .76) : s < .92 ? vec3(.6, .64, .66) : vec3(.92, .6, .52); }
 #if MENS == 1
 flat in vec4 vK;
+#if STRIJD == 1
+in vec3 vR; flat in vec4 vZ;
+#endif
 #endif
 #if STRIJD == 1 && MENS == 0
 flat in vec3 vH;
@@ -243,7 +287,11 @@ void main() {
    vec3 T = abs(ng.y) > .97 ? vec3(1., 0., 0.) : normalize(vec3(ng.z, 0., -ng.x)); nn = normalize(T * tn.x * 1.25 + cross(ng, T) * tn.y * 1.25 + ng * tn.z);
 #endif
 #if MENS == 1
-  alb *= vK.rgb; vec3 kijk = normalize(uOog - vW); float rand = 1. - max(dot(kijk, ng), 0.); ruw = .95;
+  alb *= vK.rgb;
+#if STRIJD == 1
+  ${WAPEN_FS}
+#endif
+  vec3 kijk = normalize(uOog - vW); float rand = 1. - max(dot(kijk, ng), 0.); ruw = .95;
   if (vK.w < .5) { // Stof: brede vouwen die langs het lijf naar beneden trekken, geweven draad van dichtbij, en straatvuil langs de zoom.
     float hk = atan(vL.x, vL.z), va = distance(vW, uOog); vec2 pu = vec2(hk * .32 + vI.y * 7. + vL.y * .11 * sin(hk * 2. + vI.y * 40.), vL.y * .23 + vI.y); float pl = texture(uRuis, pu).g, ps = texture(uRuis, pu + vec2(.03, .0)).g - pl, pv = texture(uRuis, pu + vec2(0., .035)).g - pl;
     nn = normalize(nn + vec3(ng.z, 0., -ng.x) * ps * 1.9 - vec3(0., 1., 0.) * pv * 1.1); alb *= mix(.9, 1.06, pl) * mix(.93, 1.05, texture(uRuis, pu * 5.3).r); float dr = smoothstep(9., 2.5, va); if (dr > 0.) { vec2 wu = vec2(hk * 46., vL.y * 210.); alb *= 1. + .045 * dr * sin(wu.x * 6.2832 / 2.) * sin(wu.y * 3.1416); }
@@ -257,10 +305,13 @@ void main() {
 #if STRIJD == 1
   float s = fract(vI.y), vlek = texture(uRuis, vL.xz / 9. + vL.y / 7.).g; alb *= mix(.84, 1.12, vlek);
 #else
-  if (vloer) { ao = .9; alb *= vI.w < 0. ? .62 : 1.15; } float s = vI.y, vlek = texture(uRuis, vW.xz / 37. + vW.y / 23.).g; alb *= mix(vec3(1.), palet(fract(s * 5.3)) * (.84 + .3 * fract(s * 17.7)), eigen) * mix(.84, 1.12, vlek);
+  if (vloer) { ao = .9; alb *= vI.w < 0. ? .62 : 1.15; } float s = fract(vI.y), vlek = texture(uRuis, vW.xz / 37. + vW.y / 23.).g; alb *= mix(vec3(1.), palet(fract(s * 5.3)) * (.84 + .3 * fract(s * 17.7)), eigen) * mix(.84, 1.12, vlek);
   if (vE.w > .15 && vE.w < .35) { vec3 gem = pow(textureLod(uKl, vec3(.5, .5, lg), 8.).rgb, vec3(2.)); alb = gestuukt(fract(s * 7.1)) * mix(1., dot(alb, vec3(.33)) / max(dot(gem, vec3(.33)), .01), .45) * (.94 + .12 * fract(s * 17.7)); nn = normalize(mix(nn, ng, .7)); } // glad gestuukte gevel van latere eeuwen
   else if (vE.w > .07 && vE.w < .13) alb *= .42; // lijnolieverf
   else if (vE.w > .36 && vE.w < .48) { vec3 st = steenkleur(fract(s * 11.3)); if (lg == ${L('ver')}) { vec2 q = fract(U * 2.); q.y = 1. - q.y; float raam = step(abs(fract(q.x * 3.) - .5), .235) * step(min(abs(q.y - .24), abs(q.y - .72)), .108); st = mix(st, vec3(2.3, 2.4, 2.6), raam * smoothstep(.27, .16, t.r - t.b) * smoothstep(-.12, .04, t.r - t.b)); } alb *= st; } // elk pand zijn eigen steen; van ver blijven de geschilderde kozijnen wit
+  if (vV.w > 0. && !vloer) { // De streek: elk volk zijn eigen dakpan, steen en hout. De foto geeft de tekening, de streek de kleur.
+    vec3 gem = textureLod(uKl, vec3(.5, .5, lg), 8.).rgb; gem *= gem; float lu = dot(alb, vec3(.3, .55, .15)), gl = max(dot(gem, vec3(.3, .55, .15)), .004); vec3 doel = vV.rgb; if (lg == ${L('vakwerk')}) { float stijl_ = smoothstep(gl * .62, gl * .3, lu); gl = mix(gl * 1.25, gl * .22, stijl_); doel = mix(doel, vI.y < 2. ? vec3(.105, .046, .033) : vec3(.055, .038, .026), stijl_); }
+    alb = mix(alb, doel * mix(vec3(lu / gl), alb / gem * .9, .22) * (.88 + .24 * fract(s * 23.7)), vV.w); }
   // Opspattend vuil onderaan, mos en strepen naar beneden.
   float muur = 1. - abs(ng.y); alb *= mix(vec3(1.), vec3(.66, .61, .53), muur * (1. - smoothstep(.0, 1.5, vL.y)) * .75); float regen = texture(uRuis, vec2(dot(vW.xz, vec2(.71, .7)) / 5., vW.y / 60.)).a; alb *= mix(1., .8, muur * smoothstep(.5, .85, regen)); if (ng.y > .3) alb = mix(alb, alb * vec3(.72, .86, .5), smoothstep(.6, .85, vlek) * .55);
 #ifdef ULTRA

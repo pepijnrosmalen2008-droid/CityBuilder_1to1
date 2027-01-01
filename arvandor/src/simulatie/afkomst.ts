@@ -14,6 +14,9 @@ export class Afkomst {
   /** Volk per huis. */ volk: Volk[] = [...HUISVOLK]; /** Wat wij van anderen geleerd hebben. */ geleerd: Volk[] = [];
   constructor(private r: Rijk) {}
   van(h: number): Volk | null { return this.r.huizen[h]?.opstand ? null : this.volk[h] ?? null; }
+  /** Plek van dat volk in VOLKLIJST, voor het beeld; opstandelingen bouwen als Rivierlanders. */ nr(h: number) { const v = this.van(h); return v ? VOLKLIJST.indexOf(v) : 0; }
+  /** Wie er bij het begin in een provincie woonde. Een stad houdt haar eigen bouwkunst, ook als er een andere vlag op komt. */ eerst: number[] = [];
+  streek(prov: number) { return this.nr(Math.max(0, this.eerst[prov] ?? 0)); }
   is(h: number, v: Volk) { return this.van(h) === v; }
   /** De speler kiest zijn volk, voor het spel begint. */
   kies(v: Volk) { const G = this.r.o.garnizoen, oud = VOLKEN[this.volk[0]].eenheid, e = VOLKEN[v].eenheid; let n = G[oud] ?? 0; delete G[oud]; if (!n && (G.zwaard ?? 0) >= 40) { G.zwaard! -= 30; n = 30; } if (n) G[e] = n; this.volk[0] = v; this.r.herreken(); for (const g of this.r.w.gebouwen.values()) g.ader = undefined; this.r.w.versie++; this.r.versie++; }

@@ -25,8 +25,9 @@ export const STRIJD_VS = (zadel: number) => /* glsl */`
 #ifndef KANTEN
 #define KANTEN 2
 #endif
-uniform vec3 uHuis[KANTEN * 2];
-vec3 huisKleur(int i) { return uHuis[int(mod(iB.y, float(KANTEN))) * 2 + i]; }
+uniform vec3 uHuis[KANTEN * 3]; // per kant: kleur, tweede kleur, en het nummer van het volk
+vec3 huisKleur(int i) { return uHuis[int(mod(iB.y, float(KANTEN))) * 3 + i]; }
+int volkVan() { return int(huisKleur(2).x + .5); }
 void wapper(inout vec3 q, inout vec3 nn, float w, float s) { float t = uTijd.x, f = sin(t * 2.6 + q.x * 1.7 + q.y * 1.1 + s) + .5 * sin(t * 4.3 + q.x * 3.1 + s * 2.); q.z += f * w * .16; q.x += f * w * .03; nn.x += f * w * .12; }
 #if MENS == 1
 // Stand van een arm: schouder naar voren, elleboog, en de helling van wat hij vasthoudt (nul = vlak vooruit).
@@ -99,7 +100,10 @@ void beweeg(inout vec3 q, inout vec3 nn, float deel, float w) {
 /** Kledingkleuren van strijders: huiskleur, tweede kleur, wambuis en vacht. */
 export const STRIJD_KL = /* glsl */`
 #if STRIJD == 1
-  if (c > 245.) return vec4(huisKleur(0) * licht, 0.);
+  int vk = volkVan(); if (c > 245.) return vec4(huisKleur(0) * (vk == 3 && c < 252. ? vec3(.62, .66, .5) : vec3(1.)) * licht, 0.);
+  if (vk > 0) { if (c > 83. && c < 115.) return vec4(vk == 1 ? vec3(1.12, 1.15, 1.2) : vk == 2 ? vec3(1.2, 1., .68) : vk == 3 ? vec3(.5, .44, .34) : vk == 4 ? vec3(.86, .9, 1.) : vec3(.5, .47, .46), 2.); // glanzend, verguld, met leer bedekt, koel, zwart gesmeed
+    if (c > 190. && c < 230.) return vec4((vk == 1 ? vec3(.4, .36, .28) : vk == 2 ? vec3(.5, .45, .34) : vk == 3 ? vec3(.12, .12, .065) : vk == 4 ? vec3(.3, .29, .28) : vec3(.2, .15, .1)) * licht, 0.);
+    if (c > 115. && c < 140.) return vec4((vk == 1 ? vec3(.2, .16, .12) : vk == 2 ? vec3(.34, .29, .2) : vk == 3 ? vec3(.1, .08, .045) : vk == 4 ? vec3(.09, .085, .085) : vec3(.12, .085, .055)) * licht, 0.); }
   if (c > 230.) { float k = kans(97.3); return vec4(k < .34 ? vec3(.62, .42, .27) : k < .55 ? vec3(.34, .22, .15) : k < .72 ? vec3(.17, .14, .13) : k < .88 ? vec3(1.5, 1.38, 1.22) : vec3(.85, .6, .38), 4.); }
   if (c > 190.) { float h = kans(251.9); return vec4((h < .4 ? vec3(.33, .27, .18) : h < .7 ? vec3(.24, .18, .11) : vec3(.4, .36, .28)) * licht, 0.); }
   if (c > 165.) return vec4(huisKleur(1) * licht, 0.);
@@ -109,3 +113,18 @@ export const STRIJD_KL = /* glsl */`
 `;
 /** Roet, brandgaten en rottend hout bij schade. */
 export const STRIJD_FS = /* glsl */`if (vE.y > 3.5 && vE.y < 4.5 && length(vU - vec2(.625, .875)) > .117) discard; float schade = clamp(vI.x, 0., 1.), gat = texture(uRuis, vL.xy / 5.3 + vL.z / 9.).g; if (vE.y > 1.5 && vE.y < 2.5 && gat < schade * .62 - .02) discard; float roet = mix(1., .3, smoothstep(1.02 - schade * .85, 1.2 - schade * .85, gat)) * mix(1., .8, schade);`;
+
+/** Het wapenkleed: waar stof een wapen draagt, schildert de streek er haar eigen patroon op. `vR` = plek in rust, `vZ` = tweede kleur en volk. */
+export const WAPEN_FS = /* glsl */`
+  if (vZ.w > -.5 && vK.w < .5) {
+    float d = vE.y > 28.5 ? vE.y - 20. : vE.y; bool sch = d > 18.5, paard = d < 8.5; vec2 s = sch ? vec2((vR.x - .33) * .853 - (vR.z - .17) * .523, vR.y - .93) : paard ? vec2(vR.z + .1, vR.y - 1.05) : vec2(vR.x, vR.y - 1.18);
+    vec2 w = max(fwidth(s), vec2(1e-4)) * .7; float m = 0.; int v = int(vZ.w + .5);
+    #define RAND(x, q) smoothstep(-(q), (q), (x))
+    if (v == 0) m = sch ? RAND(.055 - abs(s.y), w.y) : paard ? 0. : RAND(.72 - vR.y, w.y) * RAND(vR.y - .63, w.y); // Rivierland: een baan, als water
+    else if (v == 1) { float a = RAND(s.x, w.x), b = RAND(s.y + (sch ? 0. : .02), w.y); m = sch || paard ? a * (1. - b) + b * (1. - a) : a; } // Ridderland: gedeeld en gevierendeeld
+    else if (v == 2) { float g = sch ? s.y / .15 : paard ? s.x / .34 : s.x / .115, q = fwidth(g); m = mix(RAND(.25 - abs(fract(g) - .5), q), .5, smoothstep(.35, .9, q)); } // Kustland: gestreept als een zeil
+    else if (v == 3) { float h = s.y + abs(s.x) * 1.1; m = sch ? RAND(.05 - abs(h), w.y + w.x) : paard ? 0. : .8 * RAND(.03 - abs(vR.y - .66), w.y); } // Woudland: effen en donker, met een keper
+    else if (v == 4) { float b = sch ? .05 : paard ? .075 : .036; m = 1. - max(RAND(b - abs(s.x), w.x) * (paard ? 1. : RAND(s.y + .42, w.y)), RAND(b - abs(s.y - (sch ? .03 : .08)), w.y) * (sch ? 1. : RAND((paard ? .42 : .15) - abs(s.x), w.x))); } // Ordeland: wit met een kruis
+    else { vec2 g = s / (sch ? .15 : paard ? .3 : .1), q = fwidth(g); vec2 r = abs(fract(g * .5) - .5) * 2. - .5; float k = RAND(r.x, q.x), l = RAND(r.y, q.y); k = k * (1. - l) + l * (1. - k); m = mix(k, .5, smoothstep(.35, .9, max(q.x, q.y))) * (sch || paard ? 1. : RAND(.74 - vR.y, w.y)); } // Bergland: geruit
+    alb *= mix(vec3(1.), vZ.rgb / max(vK.rgb, vec3(.004)), m); /* geverfde wol, geen lak */ alb = mix(vec3(dot(alb, vec3(.3, .59, .11))), alb, .8) * .86;
+  }`;

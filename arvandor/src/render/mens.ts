@@ -20,13 +20,21 @@ export const PASMAAT = 5.05;
 export const DOET = { stil: 0, werkt: -1, praat: -2, rent: 1.6 } as const;
 
 export const MENS_VS = /* glsl */`
+#if STRIJD == 1
+int volkVan();
+#else
+const int VOLKSHOED[10] = int[10](3, 4, 6, 7, 1, 5, 0, 3, 4, 5);
+#endif
 const float GREEP[4] = float[4](1013.7, 757.3, 1291.1, 457.9);
-int plek(int g) { return int(fract(iB.y * GREEP[g]) * 8.); }
+int plek(int g) { return int(fract(fract(iB.y) * GREEP[g]) * 8.); }
 bool werkt() { return iB.w < -.5 && iB.w > -1.5; }
 /** Draagt deze persoon dit onderdeel? Code = groep (2 bits), eerste plek (3), aantal plekken min één (3). */
 bool draagt(float code) {
   int c = int(code + .5); if (c == 0) return true; int g = c >> 6, lo = (c >> 3) & 7, k = plek(g);
-#if STRIJD == 0
+#if STRIJD == 1
+  if (g == 0) k = volkVan(); // bij strijders zegt plek 0 bij welk volk iets hoort
+#else
+  if (g == 0 && iB.y >= 1.) { float z = fract(fract(iB.y) * 613.3); int v = int(iB.y); if (z < .6) k = VOLKSHOED[(v - 1) * 2 + (z < .3 ? 0 : 1)]; } // in elke streek draagt men andere hoofddeksels
   if (g == 2) { if (werkt()) k = k < 4 ? 1 : 2; else if (k < 3) k = 0; }
 #endif
   return k >= lo && k <= lo + (c & 7);

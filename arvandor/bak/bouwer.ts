@@ -29,6 +29,7 @@ export class Bouwer {
   detail(f: () => void) { if (!this.fijn) return; const z = this.z; this.z = (++this.dn * 48271 + 11) % 2147483647; this.rnd(); this.rnd(); f(); this.z = z; }
   /** Dakvlak en dakdetail, gezet door fijn.ts (anders verwijzen de bestanden in een kring). */
   static dak: { vlak(B: Bouwer, D: Dak, k: number): void; detail(B: Bouwer, D: Dak): void } | null = null;
+  /** Landstreek (1 tot 5, zie landstreek.ts); 0 is Rivierland. */ volk = 0; /** Bouwstoffen die hier door andere vervangen worden. */ wissel: Partial<Record<Laag, Laag>> | null = null;
   constructor(readonly niv: number, seed = 1) { this.z = seed * 7919 + 13; }
   rnd() { this.z = (this.z * 16807) % 2147483647; return this.z / 2147483647; }
   tussen(a: number, b: number) { return a + (b - a) * this.rnd(); }
@@ -53,6 +54,7 @@ export class Bouwer {
   }
   /** Vierhoek a-b-c-d, linksom gezien van buiten. UV in meters langs a→b en a→d, tenzij opgegeven. */
   vier(a: V, b: V, c: V, d: V, laag: Laag, o: O = {}) {
+    laag = this.wissel?.[laag] ?? laag;
     const L = laagNr(laag), m = MAAT[laag], n0 = nrm(kruis(min(b, a), min(d, a))); const N = len(kruis(min(b, a), min(d, a))) < 1e-9 ? nrm(kruis(min(c, b), min(d, b))) : n0;
     const lu = len(min(b, a)), lu2 = len(min(c, d)), lv = len(min(d, a));
     const uv = o.uv ?? [[0, 0], [lu / m, 0], [(lu + lu2) / 2 / m, lv / m], [((lu - lu2) / 2) / m, lv / m]].map(([x, y]) => [x + (o.uo ?? 0), y + (o.vo ?? 0)] as [number, number]);
@@ -67,6 +69,7 @@ export class Bouwer {
     for (let j = 0; j < sv; j++) for (let i = 0; i < su; i++) { const q = o0 + j * (su + 1) + i; this.idx.push(q, q + 1, q + su + 2, q, q + su + 2, q + su + 1); }
   }
   drie(a: V, b: V, c: V, laag: Laag, o: O = {}) {
+    laag = this.wissel?.[laag] ?? laag;
     const L = laagNr(laag), m = MAAT[laag], N = nrm(kruis(min(b, a), min(c, a))); const u = nrm(min(b, a)), v = kruis(N, u);
     const f = (p: V): [number, number] => [inp(min(p, a), u) / m + (o.uo ?? 0), inp(min(p, a), v) / m + (o.vo ?? 0)];
     const uv = o.uv ?? [f(a), f(b), f(c)], q = this.p.length / 3; [a, b, c].forEach((p, i) => this.punt(p, o.n?.[i] ?? N, uv[i][0], uv[i][1], L, o, i)); this.idx.push(q, q + 1, q + 2);
@@ -93,7 +96,7 @@ export class Bouwer {
   }
   /** Omwentelingsvorm: ringen van [straal, hoogte]; glad belicht. */
   draaibank(cx: number, cz: number, prof: [number, number][], n: number, laag: Laag, o: O & { vlak?: boolean; van?: number; tot?: number; ex?: number; uvak?: number } = {}) {
-    const m = MAAT[laag], van = o.van ?? 0, tot = o.tot ?? Math.PI * 2, L = laagNr(laag), ex = o.ex ?? 1; let v = prof[0][1] / m;
+    laag = this.wissel?.[laag] ?? laag; const m = MAAT[laag], van = o.van ?? 0, tot = o.tot ?? Math.PI * 2, L = laagNr(laag), ex = o.ex ?? 1; let v = prof[0][1] / m;
     const rmax = Math.max(...prof.map(q => q[0])), rond = Math.max(1, Math.round((tot - van) * rmax / m));
     for (let j = 0; j + 1 < prof.length; j++) {
       const [r0, y0] = prof[j], [r1, y1] = prof[j + 1], h = Math.hypot(r1 - r0, y1 - y0); if (h < 1e-6) continue;
@@ -112,7 +115,7 @@ export class Bouwer {
     if (o.dop !== false) this.schijf(cx, y + h, cz, o.r1 ?? r, n, o.dop ?? laag, o);
   }
   schijf(cx: number, y: number, cz: number, r: number, n: number, laag: Laag, o: O = {}) {
-    const m = MAAT[laag], L = laagNr(laag), c = this.punt([cx, y, cz], [0, 1, 0], o.uv?.[0][0] ?? 0, o.uv?.[0][1] ?? 0, L, o); const o0 = this.p.length / 3;
+    laag = this.wissel?.[laag] ?? laag; const m = MAAT[laag], L = laagNr(laag), c = this.punt([cx, y, cz], [0, 1, 0], o.uv?.[0][0] ?? 0, o.uv?.[0][1] ?? 0, L, o); const o0 = this.p.length / 3;
     for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, x = Math.sin(a) * r, z = Math.cos(a) * r; this.punt([cx + x, y, cz + z], [0, 1, 0], o.uv?.[0][0] ?? x / m, o.uv?.[0][1] ?? z / m, L, o); }
     for (let i = 0; i < n; i++) this.idx.push(c, o0 + i, o0 + i + 1);
   }

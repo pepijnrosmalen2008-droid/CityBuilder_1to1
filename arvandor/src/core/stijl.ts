@@ -21,6 +21,10 @@ for (const t of ['smidse', 'bakkerij', 'weverij', 'brouwerij', 'timmerwerf', 'he
 /** Gaat dit gebouw met zijn tijd mee? Molens, mijnen en wat pas later is uitgevonden houden hun gezicht. */
 export const wisselt = (g: Gebouw) => g.model in BASIS;
 export const modelIn = (model: string, stijl: number) => stijl > 0 && BASIS[model] ? `${BASIS[model]}:${stijl}` : model;
+/** Wat elk volk in de middeleeuwen op zijn eigen manier bouwt (bak/landstreek.ts). `volk` is de plek in VOLKLIJST; 0 is Rivierland. */
+const STREEK = new Set([...Object.keys(BASIS), 'houthakker', 'visserij']); STREEK.delete('muurtoren3');
+export const volkModel = (model: string, volk: number) => volk > 0 && STREEK.has(model) ? `${model}@${volk}` : model;
+/** Nummer waaronder het pakket met de gebouwen van een volk wordt opgevraagd. */ export const VOLKPAK = 10;
 
 /** Werkplaatsen gaan ambacht voor ambacht over: zo staan er nooit twee soorten smidses, wat ook tekenwerk scheelt. */
 const AMBACHT: Record<string, number> = { herberg: .14, pakhuis: .22, hospitaal: .3, school: .38, brouwerij: .46, weverij: .54, bakkerij: .62, smidse: .7, stal: .76, timmerwerf: .84, graanschuur: .9, boerderij: .95,

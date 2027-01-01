@@ -11,12 +11,16 @@ export const M = (naam: string, f: Maker, o: { bereik?: number; grond?: boolean;
 // ─── Huizen ─────────────────────────────────────────────────────────────────────────────────
 export interface Huis {
   b: number; d: number; hl: number[]; nok: 'x' | 'z'; dak: Laag; dakh: number; wand: Laag[]; kraag?: number; kapellen?: number; schoorsteen?: [number, number] | null;
-  ramen?: number; raam?: 'ruitjes' | 'kruis' | 'luikenOpen' | 'luikenDicht'; deur?: number; winkel?: number; bord?: boolean; wolf?: number; gevel?: Laag; schuur?: [number, number, number, number]; trap?: boolean; ver?: number; over?: number; tint?: number; /** Alleen op het fijnste niveau: luiken (0 groen, 1 hout, -1 geen), bloembakken, klimop op wand 0-3, lantaarn links of rechts. */ luik?: number; bloem?: boolean; klim?: number; lamp?: number;
+  ramen?: number; raam?: 'ruitjes' | 'kruis' | 'luikenOpen' | 'luikenDicht'; deur?: number; winkel?: number; bord?: boolean; wolf?: number; /** Overstek aan de kopgevels. */ kopover?: number; gevel?: Laag; schuur?: [number, number, number, number]; trap?: boolean; ver?: number; over?: number; tint?: number; /** Alleen op het fijnste niveau: luiken (0 groen, 1 hout, -1 geen), bloembakken, klimop op wand 0-3, lantaarn links of rechts. */ luik?: number; bloem?: boolean; klim?: number; lamp?: number;
   /** Alleen in latere stijlen (zie stijlen.ts): de vorm van de voorgevel en wat eraan hangt. */ vorm?: Vorm; muur?: Laag; kleur?: string; rijk?: number; /** Gevel in het midden boven de kroonlijst. */ top?: Vorm; /** Pilasters over de verdiepingen, guirlandes onder de ramen, een balkon, en op welke plek een erker zit. */ pilaar?: boolean; slinger?: boolean; balkon?: boolean; erker?: number; /** Laat de voordeur weg ('deur') of alles beneden behalve de voordeur ('rij'): daar komt een eigen poort. */ poort?: 'deur' | 'rij';
 }
 export type Vorm = 'trap' | 'tuit' | 'klok' | 'hals' | 'fronton' | 'schild' | 'mansarde' | 'lang';
 /** Tekent hetzelfde gebouw in de stijl van een latere eeuw; gezet door stijlen.ts. */
 export const LATER: { pand: ((B: Bouwer, o: Huis) => void) | null } = { pand: null };
+/** Bouwkunst van de andere volken; gezet door landstreek.ts. Elke maker krijgt een bouwer waarvan `volk` zolang uit staat. */
+export const STREEK: { huis?: (B: Bouwer, v: number, o: Huis) => void; toren?: (B: Bouwer, v: number, x: number, z: number, b: number, h: number, steen: Laag, spits: number, klok: boolean) => void; vierkant?: (B: Bouwer, v: number, x: number, z: number, b: number, h: number, steen: Laag, dak: boolean) => void; schip?: (B: Bouwer, v: number, b: number, L: number, h: number, dakh: number, steen: Laag, beren: boolean, rh: number) => void; rond?: (B: Bouwer, v: number, x: number, z: number, r: number, h: number, o: { dak?: number; steen?: Laag; van?: number; ramen?: number }) => void; muur?: (B: Bouwer, v: number, L: number, h: number, dik: number) => void } = {};
+/** Laat de streek het tekenen. Geeft false als de gewone vorm geldt. */
+export const streek = (B: Bouwer, f: ((v: number) => void) | null) => { const v = B.volk; if (!v || B.stijl || !f) return false; B.volk = 0; f(v); B.volk = v; return true; };
 const BAAN = 1.5;
 /** Wand van één verdieping; vakwerk krijgt hele vakken, andere lagen meters. */
 function wand(B: Bouwer, a: V, b: V, h: number, laag: Laag, verd: number, off: number) {
@@ -27,7 +31,7 @@ function wand(B: Bouwer, a: V, b: V, h: number, laag: Laag, verd: number, off: n
 export function rechthoek(b: number, d: number, y: number): [V, V][] { const x = b / 2, z = d / 2; return [[[-x, y, z], [x, y, z]], [[x, y, z], [x, y, -z]], [[x, y, -z], [-x, y, -z]], [[-x, y, -z], [-x, y, z]]]; }
 
 export function huis(B: Bouwer, o: Huis) {
-  if (B.stijl && LATER.pand) { LATER.pand(B, o); return; }
+  if (B.stijl && LATER.pand) { LATER.pand(B, o); return; } if (streek(B, STREEK.huis ? v => STREEK.huis!(B, v, o) : null)) return;
   const { b, d } = o, kr = o.kraag ?? 0, n = o.hl.length; let y = 0; const verdH: number[] = [];
   if (B.niv === 2) { // Ver weg: dichte doos met gevelfoto en dak.
     const H = o.hl.reduce((s, x) => s + x, 0), q = o.ver ?? 0, u0 = (q & 1) * .5 + .003, u1 = u0 + .494, v1 = 1 - (q >> 1) * .5 - .003, v0 = v1 - .494;
@@ -73,7 +77,7 @@ export function huis(B: Bouwer, o: Huis) {
     y += h; verdH.push(y);
   }
   const ex = kr * (n - 1), bb = b + ex * 2 * (o.nok === 'z' ? .55 : .3), dd = d + ex * 2, gl = o.gevel ?? (o.wand[n - 1] ?? 'vakwerk'); const off = Math.round(B.rnd() * 3);
-  B.zadel(bb, dd, y, o.dakh, o.nok, o.dak, gl, { over: o.over, zak: o.dak === 'riet' ? .2 : .14, wolf: o.wolf, gaten: B.fijn && o.dakh > 2.4 ? (o.nok === 'z' ? [[-.52, .52, o.dakh * .22 - .08, o.dakh * .22 + 1.08], ...(o.dakh > 4 ? [[-.36, .36, o.dakh * .56 - .05, o.dakh * .56 + .65] as Gat] : [])] : [[-.45, .45, o.dakh * .22 - .08, o.dakh * .22 + .95]]) as Gat[] : [], gevelO: { tint: 1 }, gevelUV: gl === 'vakwerk' ? (x, yy) => [(x + off * 1.5) / 6, (yy - y) / 5.6 + (n % 2) * .5] : undefined });
+  B.zadel(bb, dd, y, o.dakh, o.nok, o.dak, gl, { over: o.over, kopover: o.kopover, zak: o.dak === 'riet' ? .2 : .14, wolf: o.wolf, gaten: B.fijn && o.dakh > 2.4 ? (o.nok === 'z' ? [[-.52, .52, o.dakh * .22 - .08, o.dakh * .22 + 1.08], ...(o.dakh > 4 ? [[-.36, .36, o.dakh * .56 - .05, o.dakh * .56 + .65] as Gat] : [])] : [[-.45, .45, o.dakh * .22 - .08, o.dakh * .22 + .95]]) as Gat[] : [], gevelO: { tint: 1 }, gevelUV: gl === 'vakwerk' ? (x, yy) => [(x + off * 1.5) / 6, (yy - y) / 5.6 + (n % 2) * .5] : undefined });
   // Raam in de topgevel.
   if (o.nok === 'z' && o.dakh > 2.4) { B.raam([0, y + o.dakh * .22, dd / 2], 0, .8, 1, gl === 'blok' || gl === 'baksteen' ? 'kruis' : 'ruitjes'); if (B.niv === 0) B.balk([-bb / 2 * .62, y + o.dakh * .18, dd / 2 + .02], [bb / 2 * .62, y + o.dakh * .18, dd / 2 + .02], .16); if (o.dakh > 4) B.raam([0, y + o.dakh * .56, dd / 2], 0, .55, .6, 'luikenDicht'); }
   if (o.nok === 'x') for (const e of [1, -1]) if (o.dakh > 2.4) B.raam([e * bb / 2, y + o.dakh * .22, 0], e * Math.PI / 2, .7, .85, 'ruitjes');
@@ -216,10 +220,12 @@ M('herberg', B => {
 
 function steunbeer(B: Bouwer, x: number, z: number, h: number, dx: number, dz: number) { B.blok(x + dx * .45, -1.5, z + dz * .45, dx ? 1.3 : .9, h * .55 + 1.5, dz ? 1.3 : .9, 'blok', { zonder: 'o', tint: .2 }); B.blok(x + dx * .2, h * .55, z + dz * .2, .8, h * .35, .8, 'blok', { zonder: 'o', tint: .2 }); if (B.niv === 0) B.draaibank(x + dx * .2, z + dz * .2, [[.5, h * .9], [0, h * .9 + 1.6]], 4, 'blok'); }
 export function schip(B: Bouwer, b: number, L: number, h: number, dakh: number, steen: Laag, dak: Laag, beren: boolean, rh: number) {
+  if (streek(B, STREEK.schip ? v => STREEK.schip!(B, v, b, L, h, dakh, steen, beren, rh) : null)) return; void dak;
   for (const [a, c] of rechthoek(b, L, -1.8)) { const l = len(min(c, a)); B.vier(a, c, [c[0], h, c[2]], [a[0], h, a[2]], steen, { tint: .25, seg: B.niv ? undefined : [Math.max(2, Math.round(l / 3)), 3] }); }
   B.zadel(b, L, h, dakh, 'z', dak, steen, { over: .4, kopover: .15, zak: 0, tint: 1 }); const n = Math.max(2, Math.round(L / 4)); for (let i = 0; i < n; i++) { const z = -L / 2 + (i + .5) * L / n; for (const e of [1, -1]) if (B.niv < 2) { B.raam([e * b / 2, h * .25, z], e * Math.PI / 2, Math.min(2, L / n * .5), rh, 'gotisch', { diep: .04 }); if (beren && i < n - 1) steunbeer(B, e * b / 2, z + L / n / 2, h, e, 0); } }
 }
 export function toren(B: Bouwer, x: number, z: number, b: number, h: number, steen: Laag, spits: number, dak: Laag, klok = true) {
+  if (streek(B, STREEK.toren ? v => STREEK.toren!(B, v, x, z, b, h, steen, spits, klok) : null)) return;
   B.in([x, 0, z], 0, () => { for (const [a, c] of rechthoek(b, b, -1.8)) B.vier(a, c, [c[0], h, c[2]], [a[0], h, a[2]], steen, { tint: .25, seg: B.niv ? undefined : [2, 6] }); if (B.niv < 2) { for (const y of [h * .36, h * .68, h - .3]) B.blok(0, y, 0, b + .4, .35, b + .4, 'blok', { zonder: '' }); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; B.raam([Math.sin(a) * b / 2, h * .74, Math.cos(a) * b / 2], a, b * .46, h * .2, klok ? 'gotisch' : 'kruis', { diep: .05 }); if (i !== 2) B.raam([Math.sin(a) * b / 2, h * .46, Math.cos(a) * b / 2], a, b * .3, h * .13, 'gotisch', { diep: .05 }); } for (const [ex, ez] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { B.blok(ex * b / 2, -1.5, ez * b / 2, .9, h * .7 + 1.5, .9, 'blok', { zonder: 'o' }); if (B.niv === 0) B.draaibank(ex * b / 2, ez * b / 2, [[.55, h], [.5, h + .8], [0, h + 3]], 4, 'blok'); } }
     B.draaibank(0, 0, [[b * .72, h], [b * .62, h + spits * .06], [0, h + spits]], [8, 8, 4][B.niv], dak, { tint: 1 }); if (B.niv < 2) { B.balk([0, h + spits - .4, 0], [0, h + spits + 1.8, 0], .1, 'stof', { ...B.kleur('goud') }); B.balk([-.5, h + spits + 1.1, 0], [.5, h + spits + 1.1, 0], .1, 'stof', { ...B.kleur('goud') }); } });
 }
@@ -248,6 +254,7 @@ M('kazerne', B => {
   huis(B, { b: 16, d: 8, hl: [3.2, 2.8], nok: 'x', dak: 'leien', dakh: 4.2, wand: ['breuk', 'breuk'], ramen: 6, deur: 2, raam: 'kruis', ver: 1, schoorsteen: [-6, 0] }); torenVierkant(B, 10, 0, 5, 11, 'breuk'); if (B.niv < 2) for (let i = 0; i < 4; i++) { const x = -6 + i * 3; B.balk([x, 0, 8], [x, 1.9, 8], .14); B.balk([x - .6, 1.35, 8], [x + .6, 1.35, 8], .1); B.draaibank(x, 8, [[.24, .7], [.3, 1.2], [.2, 1.6], [0, 1.9]], 6, 'riet'); }
 }, { bereik: 5 });
 export function torenVierkant(B: Bouwer, x: number, z: number, b: number, h: number, steen: Laag, dak = false) {
+  if (steen !== 'plank' && streek(B, STREEK.vierkant ? v => STREEK.vierkant!(B, v, x, z, b, h, steen, dak) : null)) return;
   B.in([x, 0, z], 0, () => { for (const [a, c] of rechthoek(b, b, -3)) B.vier(a, c, [c[0], h, c[2]], [a[0], h, a[2]], steen, { tint: .2, seg: B.niv ? undefined : [2, 5] }); const e = b + .9; if (B.niv < 2) { for (let i = 0; i < 4; i++) { const n = Math.round(b / 1.1), a = i * Math.PI / 2; B.in([Math.sin(a) * b / 2, h - .7, Math.cos(a) * b / 2], a, () => { for (let k = 0; k < n; k++) B.blok(-b / 2 + (k + .5) * b / n, 0, .2, .35, .7, .45, 'blok', { zonder: 'ab' }); }); B.raam([Math.sin(a) * b / 2, h * .62, Math.cos(a) * b / 2], a, .8, 1.5, 'schietgat', { diep: .03 }); B.raam([Math.sin(a) * b / 2, h * .32, Math.cos(a) * b / 2], a, .8, 1.5, 'schietgat', { diep: .03 }); } }
     B.blok(0, h, 0, e, .5, e, steen, { zonder: '', top: 'grind' }); const q = e / 2 - .22; B.in([0, h + .5, 0], 0, () => B.kantelen([[-q, 0, q], [q, 0, q], [q, 0, -q], [-q, 0, -q]], .45, 1.7, steen, { stap: 1.6, dicht: true })); if (dak) B.schild(b - .6, b - .6, h + 1.4, b * .85, 0, 'lei', { over: .1 }); });
 }

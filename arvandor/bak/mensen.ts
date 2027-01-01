@@ -10,7 +10,7 @@ import { M } from './modellen';
 // ════════════════════════════════════════════════════════════════════════════════════
 
 /** Kleurcodes in het tintkanaal; gelijk aan `kleurMens` in bieb.ts. */
-const C = { vast: 0, blos: 20, huid: 30, lip: 40, haar: 64, metaal: 102, broek: 128, pij: 153, kap: 178, edel: 204, kleed: 255 } as const;
+const C = { vast: 0, blos: 20, huid: 30, lip: 40, haar: 64, metaal: 102, broek: 128, pij: 153, kap: 178, edel: 204, /** Wapenkleed: de huiskleur met het patroon van het volk, zie WAPEN in strijd.ts. */ wapen: 249, kleed: 255 } as const;
 type Kl = O & { uv: [number, number][] };
 const kl = (B: Bouwer, s: keyof typeof STOF, c: keyof typeof C = 'vast'): Kl => ({ ...B.kleur(s), tint: C[c] / 255 });
 /** Alleen zichtbaar bij wie in groep g op plek lo..lo+br-1 (van 8) uitkomt. */

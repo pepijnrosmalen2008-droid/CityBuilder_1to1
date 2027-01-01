@@ -9,6 +9,7 @@
 | Wolken | Poly Haven, HDRI | CC0 |
 | Iconen in de interface | [game-icons.net](https://game-icons.net) (Lorc, Delapouite en anderen), via `@iconify-json/game-icons` | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), de vermelding staat op het beginscherm |
 | Letters Marcellus en Alegreya Sans | [Fontsource](https://fontsource.org) | SIL Open Font License 1.1 |
+| Opnamen van markt, smederij, klokken, paarden, vee, vogels, water, regen, wind, onweer, vuur en strijd (`public/geluid`), geknipt en gelijk gezet in `bak/geluid.py` | [BigSoundBank](https://bigsoundbank.com), opgenomen door Joseph Sardin | CC0 |
 | three.js en de Basis Universal-decoder | [three.js](https://threejs.org), [Basis Universal](https://github.com/BinomialLLC/basis_universal) | MIT en Apache 2.0 |
 
-De gebouwen, mensen, dieren, schepen en wapens zijn eigen modellen, opgebouwd in `bak/modellen.ts`, `bak/modellen2.ts`, `bak/modellen3.ts` en `bak/fijn.ts`. Graan, hooi, bloemen en riet zijn spriet voor spriet getekend in `bak/kruid.py`. Geluid en muziek ontstaan tijdens het spelen in `src/geluid.ts`; er zitten geen opnamen in.
+De gebouwen, mensen, dieren, schepen en wapens zijn eigen modellen, opgebouwd in `bak/modellen.ts`, `bak/modellen2.ts`, `bak/modellen3.ts`, `bak/landstreek.ts` en `bak/fijn.ts`. Graan, hooi, bloemen en riet zijn spriet voor spriet getekend in `bak/kruid.py`. Muziek en de klanken van de interface ontstaan tijdens het spelen in `src/geluid.ts`; de geluiden van de wereld zijn opnamen, zie de tabel.
