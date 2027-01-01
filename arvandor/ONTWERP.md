@@ -188,6 +188,7 @@ Een weg ligt niet meer op het ruwe land, het land voegt zich naar de weg (`core/
 - De kaart bewaart twee lagen: het ruwe land en het land zoals je het ziet. Wegen en gebouwen zijn *vormers*: ze vragen grond op een bepaalde hoogte. Bij elke verandering wordt het stuk eromheen opnieuw opgebouwd uit het ruwe land en alle vormers samen. De volgorde van bouwen maakt dus niet uit, en na slopen ligt het land er weer zoals het was.
 - Elke straat krijgt een rustig lengteprofiel: hooguit zijn maximale helling, afgeronde overgangen, en kruispunten die vlak liggen. Dwars op de weg ligt hij waterpas van rand tot rand. Ernaast loopt een talud naar het oude land.
 - Huizen hebben hun drempel aan de straat. Verandert de hoogte van de straat, dan gaat het huis mee.
+- Een spel dat bewaard is voordat dit bestond, wordt bij het openen één keer bijgewerkt: eerst de hoofdwegen, dan de straten, dan de huizen.
 - Landwegen tussen de provincies worden gestreken: geen knikken meer, behalve waar een weg aftakt, in de bergen of bij een brug. Waar twee landwegen één baan delen liggen ze precies even hoog, zodat er in de aftakking geen trede zit.
 
 `scripts/test/landschap.ts` meet knikken, scheefstand en de volgorde van bouwen (`weg`, `volgorde`, `stad`, `opslag`, `boeren`).

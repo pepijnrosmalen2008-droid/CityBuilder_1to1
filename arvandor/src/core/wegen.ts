@@ -91,6 +91,13 @@ export class Wegennet {
     }
     const y = profiel(s, t, vast, WEGEN[type].steil, w); rij.forEach((k, i) => { if (!vast[i]) k.y = cm(y[i]); });
   }
+  /** Legt het hele net opnieuw op het land, de hoofdwegen eerst: voor een spel dat bewaard is toen wegen nog los op de grond lagen. */
+  herleg(vast: (k: Knoop) => boolean) {
+    this.vers.clear(); for (const k of this.knopen.values()) if (!vast(k) && !k.wegen.some(q => this.wegen.get(q)!.brug)) this.vers.add(k.id); const gehad = new Set<number>(), rijen: { rij: Knoop[]; type: WegType; L: number }[] = [], ander = (w: Weg, k: Knoop) => this.knopen.get(w.a === k.id ? w.b : w.a)!;
+    const verder = (k: Knoop, van: Weg): Weg | null => { const o = ander(van, k); let best: Weg | null = null, bc = .7; for (const id of k.wegen) { const w = this.wegen.get(id)!; if (gehad.has(id) || w.brug || w.type !== van.type) continue; const n = ander(w, k), c = ((n.x - k.x) * (k.x - o.x) + (n.z - k.z) * (k.z - o.z)) / (w.L * van.L || 1); if (c > bc) { bc = c; best = w; } } return best; };
+    for (const w of this.wegen.values()) { if (gehad.has(w.id) || w.brug) continue; gehad.add(w.id); const rij = [this.knopen.get(w.a)!, this.knopen.get(w.b)!], in_ = new Set(rij); let L = w.L; for (const achter of [true, false]) { let k = achter ? rij[rij.length - 1] : rij[0], v = w; for (;;) { const n = verder(k, v); if (!n) break; gehad.add(n.id); k = ander(n, k); if (in_.has(k)) break; in_.add(k); if (achter) rij.push(k); else rij.unshift(k); L += n.L; v = n; } } rijen.push({ rij, type: w.type, L }); }
+    rijen.sort((a, b) => WEGEN[a.type].steil - WEGEN[b.type].steil || b.L - a.L); for (const r of rijen) { this.opHoogte(r.rij, r.type); for (const k of r.rij) this.vers.delete(k.id); } this.vers.clear(); this.versie++;
+  }
   /** Hoe de grond op een knoop helt: het vlak dat het best langs alle wegen past die erop uitkomen. Zo liggen kruispunten vlak en lopen wegen zonder knik door. */
   private vlak(k: Knoop): V2 { let a = .04, b = 0, c = .04, p = 0, q = 0; for (const id of k.wegen) { const w = this.wegen.get(id)!; if (w.brug) continue; const o = this.knopen.get(w.a === k.id ? w.b : w.a)!, x = (o.x - k.x) / w.L, z = (o.z - k.z) / w.L, s = (o.y - k.y) / Math.max(4, w.L); a += x * x; b += x * z; c += z * z; p += x * s; q += z * s; } const D = a * c - b * b, gx = (p * c - q * b) / D, gz = (q * a - p * b) / D, l = Math.hypot(gx, gz), f = l > .5 ? .5 / l : 1; return { x: gx * f, z: gz * f }; }
   /** Alles waar de grond verandert als deze knopen verschuiven. */
