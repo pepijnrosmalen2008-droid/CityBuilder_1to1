@@ -44,7 +44,7 @@ export class Stadsbouw {
   straten(p: Provincie) { if (!p.plat) return 4; const k = `${p.id}${p.plat}`; let n = this.plannen.get(k); if (n === undefined) { const seed = this.r.w.seed, q = this.r.w.kaart.wijd?.zetels.find(z => z.prov === p.id); n = stadsplan(p.plat as Vorm, (p.id + seed) * 131 + VORMEN.indexOf(p.plat as Vorm), this.groot.has(p.id), boerenkant(seed, p.id), (q?.r ?? 138) + 64).straten.length; this.plannen.set(k, n); } return n; }
   /** Hoeveel gevaar er van over de grens komt. */
   private dreiging(p: Provincie, h: number, grenzen = false) { const r = this.r; let n = 0; for (const b of p.buren) { const q = r.prov[b]; if (q.zee || q.eigenaar < 0 || q.eigenaar === h) continue; n += r.o.isVijand?.(h, q.eigenaar) ? 1 : grenzen ? .7 : .12; } return grenzen ? n : Math.min(1, n); }
-  /** Zoveel mensen kunnen er wonen in de huizen die er staan. */ plaats(p: Provincie) { return plaatsIn(p.bouw ?? '', this.groot.has(p.id)); }
+  /** Zoveel mensen kunnen er wonen in de huizen die er staan. */ plaats(p: Provincie) { const n = plaatsIn(p.bouw ?? '', this.groot.has(p.id)); return Math.max(n * .2, n - (this.r.bs?.rest(p).plaats ?? 0)); }
   /** Huizen die er nu staan. */ huisTal(p: Provincie) { return huisTal(p.bouw ?? ''); }
   /** Aan de rand van de stad staan huizen leeg, en die verdwijnen. */ leeg(p: Provincie, n = 1) { p.bouw = (p.bouw ?? '') + 'x'.repeat(Math.max(0, Math.min(n, this.huisTal(p) - 12))); this.r.v.bouwt(p.id); }
   /** Huizen per stand. */ huizen(p: Provincie) { return huizenIn(p.bouw ?? '', this.groot.has(p.id)); }

@@ -292,4 +292,4 @@ for (const st of [1, 2, 3]) {
   zet('wachttoren', st, WACHT[st], 6); zet('kazerne', st, KAZERNE[st], 5); for (const n of ['muurbres', 'muurschade', 'torenbres', 'poortbres', 'haven']) { const m = MODELLEN[n]; M(`${n}:${st}`, B => { B.stijl = st; m.f(B); }, { bereik: m.bereik }); }
 }
 void DEEL; void min;
-export { hoekwerk, omwalling, zet };
+export { arkel, hoekwerk, kanon, kanongat, krans, omwalling, rondeel, trans, zet };

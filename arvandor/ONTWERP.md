@@ -268,6 +268,40 @@ Alles staat in `simulatie/beleg.ts` en geldt voor iedereen: voor ons, voor onze 
 
 **Beeld** (`render/beleg.ts`, modellen in `bak/belegen.ts`): tuig dat laadt en schiet, stenen en pijlen in de lucht, schutters op de weergang, wachtposten met tenten rond een uitgehongerde stad, gevecht in de bres, rook, puin en een burcht die in rafels eindigt. Alles gaat in de tekenopdrachten van legers en muren; per stand is er een vast maximum aan mannen en stof.
 
+## Brand, sloop en herstel
+Gebouwen kunnen stuk, in onze stad en in elke andere stad op de kaart. `simulatie/brand.ts` regelt vuur, schade en herstel (`w.br`), `simulatie/brandschat.ts` wat legers aanrichten (`r.bs`), `simulatie/torens.ts` wat torens terugdoen (`r.tw`).
+
+**Een leger op een huis.** Rechtsklik (of tik, en dan Ten aanval) op een gebouw van de vijand. De soldaten lopen erheen, gaan eromheen staan, hakken en gooien fakkels. Staat het goed in brand, dan nemen ze de buit mee en zijn ze vrij voor het volgende.
+- Met de knop **Branden** gaat een leger zelf het rijtje af: alles binnen 290 meter, boerderijen en lichte huizen eerst.
+- Een hut houdt 70 punten uit, een stenen huis 420, een kerk of raadhuis nog meer. Een man haalt er zo'n 0,3 per dag af, tuig veel meer. De kaart zegt vooraf hoeveel dagen het kost.
+- Achter een muur is alles veilig tot er een gat in zit. Belegeraars mogen wel de voorstad aansteken (vinkje op de belegkaart), en met een katapult, blijde of bombarde vuur over de muur gooien. Wordt er in de straten gevochten, dan brandt het daar vanzelf.
+- Het levert goud en brood op, maar kost aanzien. Meer dan zeven gebouwen in een maand valt ook andere vorsten op. Een verbrande stad is na de verovering ook voor de winnaar weinig waard: minder mensen, minder oogst.
+- Vorsten doen het ook, naar hun karakter en hoe diep de haat zit. Plundertochten gaan echt naar een boerderij of groeve buiten de muur, en kiezen er een waar geen toren bij staat.
+
+**Vuur.** Een brand begint klein, groeit naar hoe brandbaar het gebouw is (riet en hout 1, pannen en steen .5, een kerk .34) en vreet het op. Boven de helft springt hij over naar wat binnen vijftien meter staat. Putten, een wacht in de buurt en genoeg emmers houden hem klein; staat er een vijand binnen 170 meter, dan blust er niemand. Is er niets meer over, dan stort het in en smeult het na. Forten en de burcht vallen hierbuiten, die hebben hun eigen beleg.
+
+**Herstel door de bewoners.** Wie zijn huis verliest slaapt bij de buren of in een tent op het erf. Zodra het is afgekoeld en veilig is ruimen ploegen het puin, halen hout en steen uit de schuur (45% van nieuwbouw) en zetten het gebouw terug.
+- Het aantal ploegen groeit met de stad. Wie op de muur staat kan niet metselen.
+- De volgorde is logisch: eten eerst als de schuur leegloopt, houthakkers als het hout op is, dan huizen waar mensen op wachten. Met **Eerst dit** zet je iets vooraan, met **Meteen bouwen** koop je de tijd af.
+- Ligt iets na vier maanden nog in puin, dan trekken de bewoners weg.
+- Andere steden doen hetzelfde, uit de voorraad van hun streek.
+- Nieuwkomers kijken het eerst naar huizen die helemaal leegstaan, dus een herbouwde straat of een wijk op veroverd land vult zich snel.
+
+**Wachttorens in vier standen** (`core/torens.ts`, modellen in `bak/torens.ts`). Torens schieten op elke vijand binnen hun bereik. Zonder wachters halen ze weinig uit, en een beschadigde toren schiet slechter.
+
+| Stand | Goud | Vanaf | Bereik | Man per dag | Houdt uit |
+|---|---|---|---|---|---|
+| Wachttoren | bij de bouw | begin | 95 m | 0,5 | 420 |
+| Versterkte toren | 190 | begin | 118 m | 1,1 | 800 |
+| Donjon | 440 | tweede tijdperk | 142 m | 2 | 1.400 |
+| Geschuttoren | 920 | vierde tijdperk | 225 m | 3,4 | 2.200 |
+
+Elke stand ziet ook verder, maakt een grotere wijk veilig en heeft een eigen model. Een geschuttoren kan belegeringstuig stukschieten. Andere vorsten bouwen hun torens uit naar hun tijd en vesting. Wijs je een leger aan, dan zie je de kring van torens die erop schieten.
+
+**Beeld** (`render/brand.ts`). Vlammen uit dak en ramen, rook met de wind mee, vonken, roet dat over de muren kruipt, gloeiende naden, een dak dat inzakt en daarna een zwarte ruïne. Sneeuw smelt op een brandend dak. 's Nachts verlichten de vier dichtstbijzijnde branden de straat en de gevels eromheen (`uVuur` in `shaders.ts`); brandt er niets, dan kost dat niets. Bewoners staan in een rij met emmers, daarna komen de steigers. Alle deeltjes zitten in één tekenopdracht, met een vast maximum per stand. Een straat met vijf brandende huizen kost op Laag hooguit 0,18 miljoen driehoeken en 84 opdrachten, op Midden 0,28 en 88, op Hoog 0,78 en 149; op Ultra komt er ten opzichte van dezelfde straat zonder brand 0,01 miljoen bij.
+
+`scripts/test/brand.ts <stad|leger|muur|vijand|toren|zelfde>` bewaakt dit, ook dat bewaren en laden dezelfde uitkomst geeft.
+
 ## Zicht: wat je niet ziet, weet je niet
 Elk huis ziet alleen wat zijn eigen mensen zien (`simulatie/zicht.ts`). Dat geldt ook voor de andere vorsten.
 - **Wie kijkt er.** Eigen en bevriende grond is altijd open. Daarbuiten kijken troepen (620 meter), lichte ruiters (1.400), schepen (1.500), wachttorens en forten (1.050 en hoger op een heuvel verder), wagens onderweg en mensen met een ambt.
@@ -481,7 +515,7 @@ Andere steden groeien, krimpen en vergeten. Onze eigen stad deed dat niet: ze gr
 - Een som in mensen, regel voor regel te lezen bij Bevolking, blad **Stad**: de eeuw, eigen akkers en vis, provincies (rustige provincies sturen meer), haven en handel, schoon water en hospitalen, een dichte muur. Slib, een blokkade, een crisis en een belegering gaan eraf.
 - Vanaf 84% trekt de stad minder mensen, vanaf 106% niemand meer. Een overvolle stad wordt sneller ziek en mopperiger. De raadsheer zegt wat helpt.
 - **De haven slibt dicht**, sneller bij veel verkeer. Helemaal dicht levert ze de helft minder op. Baggeren helpt een jaar of acht, een nieuwe vaargeul met kade een generatie.
-- **Een wijkbrand** pakt met de wind mee tot veertig gebouwen. De kans hangt af van de drukte, de zomer, putten, de wacht en waar de huizen van gemaakt zijn. Twee maanden later kies je hoe het wordt opgebouwd: steen en pannen, brede straten, of zoals het was.
+- **Een wijkbrand** pakt met de wind mee tot veertig gebouwen (zie *Brand, sloop en herstel*). De kans hangt af van de drukte, de zomer, putten, de wacht en waar de huizen van gemaakt zijn. Twee maanden later kies je hoe het wordt opgebouwd: steen en pannen, brede straten, of zoals het was.
 - **Slechte tijden komen binnen.** In een handelscrisis verdwijnt tot een derde van het werk in ambacht en handel. Werkverschaffing, lagere lasten voor de gilden, of wachten.
 - **Een misoogst** van het land is ook onze misoogst: graan kopen, een vaste broodprijs, of teren op de schuren.
 

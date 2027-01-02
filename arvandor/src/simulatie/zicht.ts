@@ -1,3 +1,4 @@
+import { toren } from '../core/torens';
 import { AMBTEN } from '../core/ambten';
 import { Troepen, eenheid, troepLijst, troepTel } from '../core/eenheden';
 import { V2, clamp } from '../core/math';
@@ -42,7 +43,7 @@ export class Zicht {
   /** Een toren ziet verder naarmate hij hoger staat. */
   toren(x: number, z: number, hoog = 0) { return BLIK.toren + hoog + clamp(this.r.v.C.kaart.hoogte(x, z) - 8, 0, 60) * 13; }
   /** Torens en forten van de kroon die kunnen seinen. */
-  torens() { const f = this.r.af.zicht(0), u: { id: number; x: number; z: number; r: number }[] = this.r.f.alle().filter(q => !q.huis && this.r.f.staat(q)).map(q => ({ id: q.g.id, x: q.g.x, z: q.g.z, r: this.toren(q.g.x, q.g.z, 330) * f })); for (const g of this.w.gebouwen.values()) if (g.type === 'wachttoren' && g.staat === 'klaar') u.push({ id: g.id, x: g.x, z: g.z, r: this.toren(g.x, g.z) * f }); return u; }
+  torens() { const f = this.r.af.zicht(0), u: { id: number; x: number; z: number; r: number }[] = this.r.f.alle().filter(q => !q.huis && this.r.f.staat(q)).map(q => ({ id: q.g.id, x: q.g.x, z: q.g.z, r: this.toren(q.g.x, q.g.z, 330) * f })); for (const g of this.w.gebouwen.values()) if (g.type === 'wachttoren' && g.staat === 'klaar') u.push({ id: g.id, x: g.x, z: g.z, r: this.toren(g.x, g.z, toren(g.stand).zicht) * f }); return u; }
   /** Alle ogen van een huis en zijn vrienden. */
   ogen(h: number): Oog[] {
     const t = this.w.tel, c = this.oogV.get(h); if (c && t - c.t >= 0 && t - c.t < 10) return c.L; const { o, r, P } = this, L: Oog[] = [], mee = new Set([h, ...r.huizen.filter(q => q.id !== h && o.isVriend(h, q.id)).map(q => q.id)]);

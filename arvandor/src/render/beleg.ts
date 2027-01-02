@@ -44,7 +44,7 @@ export class BelegBeeld {
   constructor(private B: Beeld, private v: Veldtocht, private kampen: Verzameling, private zet: Zet, private y: (x: number, z: number) => number, private weg: Set<number>) {}
   private get bl() { return this.v.rijk.bl; }
   private get veel() { return VEEL[this.B.q.stand]; }
-  /** Zijn er nu belegeringen te zien? */ get bezig() { return this.T.size > 0; }
+  /** Zijn er nu belegeringen te zien? */ get bezig() { return this.T.size > 0 || this.vl.length > 0; }
 
   // ─── Het toneel klaarzetten ───
   private burcht(p: Provincie, w: Wereld) { const g = this.bl.kasteel(p); if (!g) return null; const m = w.maten('kasteel', g.model); return { x: g.x, z: g.z, r: Math.max(m.b, m.d) * .5 }; }
@@ -117,6 +117,8 @@ export class BelegBeeld {
   /** Hoeveel er tegelijk door de lucht mag vliegen. */ ruim_ = 70;
   private vlieg(n: Vlucht['n'], x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, T: number, h: number, raak: Vlucht['raak']) { if (this.vl.length < Math.max(this.ruim_, this.B.q.stand === 'laag' ? 24 : 70)) this.vl.push({ n, x0, y0, z0, x1, y1, z1, t: 0, T, h, raak }); }
   pijl(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) { const D = Math.hypot(x1 - x0, z1 - z0); this.vlieg('pijl', x0, y0, z0, x1, y1, z1, .35 + D / 44, 2 + D * .07, 'niets'); }
+  /** Een toren schiet op een groep: een paar pijlen, of een kogel met een knal. */
+  torenschot(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, kogel: boolean, n: number) { const r = Math.random, v = this.dicht(x0, z0); if (kogel) { const D = Math.hypot(x1 - x0, z1 - z0); this.knal(x0, y0, z0); this.vlieg('kei', x0, y0, z0, x1 + (r() - .5) * 5, y1, z1 + (r() - .5) * 5, .45 + D / 280, 1.4, 'steen'); return; } for (let i = 0; i < n; i++) this.pijl(x0 + (r() - .5) * 1.6, y0 + (r() - .5), z0 + (r() - .5) * 1.6, x1 + (r() - .5) * 3, y1 - .6, z1 + (r() - .5) * 3); if (v > .05 && r() < .5) this.klank('pijlen', v * .5); }
   get D() { if (!this.deel) this.deel = new Deeltjes(this.B, this.veel.stof); this.stil = 0; return this.deel; }
   private knal(x: number, y: number, z: number) { const D = this.D, r = Math.random; D.zet(x, y, z, 0, 0, 0, .13, 1, .6, .2, 1, .7, 1.5, 1); for (let i = 0; i < 5; i++) D.zet(x + r() - .5, y, z + r() - .5, (r() - .5) * 4, .8 + r(), (r() - .5) * 4, 2.6 + r() * 2.5, .74, .73, .7, .6, .7, 2.8, 0); this.klank('knal', this.dicht(x, z)); }
   /** Een steen of ram raakt de muur: brokken eraf en een wolk stof. */
@@ -130,9 +132,9 @@ export class BelegBeeld {
     for (let i = this.vl.length - 1; i >= 0; i--) { const q = this.vl[i]; if ((q.t += dt) >= q.T) { this.vl.splice(i, 1); if (q.raak === 'steen') this.klap(q.x1, q.y1, q.z1, .9); } }
     if (this.deel) { this.deel.stap(dt, .8, .5); if ((this.stil += dt) > 9 && !this.T.size) { this.deel.weg(); this.deel = null; } }
   }
-  /** Rook en vlammen boven brandende huizen en een kapotte burcht. */
+  /** Rook boven een kapotte burcht; brandende huizen staan in render/brand.ts. */
   private brand(T: Toneel, dt: number) {
-    if ((T.brandT += dt) < .22) return; T.brandT = 0; const r = Math.random, K = T.w.kaart; let n = 0; for (const g of T.w.gebouwen.values()) { if (g.staat !== 'brand' || n > 7 || r() > .6) continue; n++; const y = K.hoogte(g.x, g.z), a = (r() - .5) * 5, b = (r() - .5) * 5; this.D.zet(g.x + a, y + 4 + r() * 3, g.z + b, 0, 2.6 + r() * 2, 0, .5 + r() * .5, 1, .34 + r() * .2, .05, .9, 1.5, .4, 1); if (r() < .5) this.D.zet(g.x + a, y + 7, g.z + b, .6, 2.8, .3, 4.5, .06, .055, .05, .55, 1.4, 6, 0); }
+    if ((T.brandT += dt) < .22) return; T.brandT = 0; const r = Math.random, K = T.w.kaart;
     const k = T.burcht, h = 1 - this.bl.heel(T.p); if (k && h > .12 && r() < .35 + h * .4) this.D.zet(k.x + (r() - .5) * k.r, K.hoogte(k.x, k.z) + 8 + (1 - h) * 9, k.z + (r() - .5) * k.r, .6, 2.2, .3, 5.5, .12, .11, .1, .42, 2, 8, 0);
   }
   /** Tijdens een bestorming blijven er mannen liggen. */

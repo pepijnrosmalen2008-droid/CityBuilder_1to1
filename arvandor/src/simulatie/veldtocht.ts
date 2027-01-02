@@ -50,8 +50,8 @@ export class Veldtocht {
   stad(p: number): Wereld | null { if (p === this.C.thuis) return this.r.w; const q = this.zt.get(p); if (!q) return null; return this.stadjes.get(p)?.w ?? this.bouw(q).w; }
   /** Zet het stadje neer zoals het er nu bij staat, of loopt achter wat er sindsdien gebouwd is. */
   private bouw(q: Zetel): Stadje {
-    this.straks.delete(q.prov); const P = this.r.prov[q.prov], { rij, op } = volgorde(P), deel = this.delen(P, op); let s = this.stadjes.get(q.prov); if (!s || !rij.startsWith(s.gedaan)) { s = new Stadje(this.C, q, this.r.b.groot.has(q.prov), P.goed, (b, straat) => this.vreemd(b) ?? (straat && this.buurland?.opRijksweg(b) ? 'Ligt op een rijksweg' : null), P.plat as Vorm | undefined, P.plat ? this.oer.get(q.prov) : undefined, P.groei); s.w.naam = P.naam; this.stadjes.set(q.prov, s); this.versie++; }
-    s.w.stijl = 0; /* elk huis volgt de stijl van het stadje, dus zelf legt het er geen vast */ for (let i = s.gedaan.length; i < rij.length; i++) s.stap(rij[i], deel.get(i) ?? 1); s.werk(deel); this.r.bl?.toepas(P); s.w.stijl = this.stijl(P); return s;
+    this.straks.delete(q.prov); const P = this.r.prov[q.prov], { rij, op } = volgorde(P), deel = this.delen(P, op); let s = this.stadjes.get(q.prov), stuk = this.stuk.get(q.prov); this.stuk.delete(q.prov); const nieuw = !s || !rij.startsWith(s.gedaan); if (!s || !rij.startsWith(s.gedaan)) { stuk ??= s?.w.br.lijst() ?? []; s = new Stadje(this.C, q, this.r.b.groot.has(q.prov), P.goed, (b, straat) => this.vreemd(b) ?? (straat && this.buurland?.opRijksweg(b) ? 'Ligt op een rijksweg' : null), P.plat as Vorm | undefined, P.plat ? this.oer.get(q.prov) : undefined, P.groei); s.w.naam = P.naam; this.r.bs?.koppel(s.w, P); this.stadjes.set(q.prov, s); this.versie++; }
+    s.w.stijl = 0; /* elk huis volgt de stijl van het stadje, dus zelf legt het er geen vast */ for (let i = s.gedaan.length; i < rij.length; i++) s.stap(rij[i], deel.get(i) ?? 1); s.werk(deel); this.r.bl?.toepas(P); s.w.stijl = this.stijl(P); this.r.tw?.kleed(s.w, P, nieuw); if (stuk?.length) s.w.br.leg(stuk); return s;
   }
   /** Hoe ver elk lopend werk is, op plaats in het rijtje stappen. */ private delen(P: Provincie, op: number[]) { return new Map(op.map((i, j) => [i, clamp(P.werken![j].t / P.werken![j].duur, .01, .99)])); }
   private stijl(P: Provincie) { return P.stijl ?? STIJLDOEL[this.r.b.eeuw(P.eigenaar)]; }
@@ -67,8 +67,13 @@ export class Veldtocht {
   /** De hele rij in één keer, bijvoorbeeld vlak voor het bewaren. */ werkAf() { while (this.straks.size) this.aanHetWerk(); }
   vordert(p: number, af = false) { const s = this.stadjes.get(p), P = this.r.prov[p]; if (!s || (!af && this.straks.has(p))) return; if (af) this.bouw(this.zt.get(p)!); else s.werk(this.delen(P, volgorde(P).op)); }
   /** Waar in dit stadje de steigers staan. */ bouwplaats(p: number) { return this.stadjes.get(p)?.plaats ?? null; }
-  steekAan(p: number, deel: number) { this.stadjes.get(p)?.brand(deel); }
+  /** Een deel van de huizen in brand, tegelijk. */ steekAan(p: number, deel: number, door: 'vuur' | 'vijand' = 'vijand', meest = 24) { if (this.stad(p)) return this.stadjes.get(p)?.brand(deel, door, meest) ?? 0; return 0; }
   brandt(dt: number) { for (const s of this.stadjes.values()) s.tik(dt); }
+  /** Wat er kapot is in steden die nog opgezet moeten worden, per provincie. */ private stuk = new Map<number, number[][]>();
+  /** Het stadje als het er al staat; bouwt niets. */ stadKlaar(p: number) { return this.stadjes.get(p)?.w ?? null; }
+  /** Hoeveel er in een stad in puin ligt, of null als niemand haar nog opgezet heeft. */ brandstand(p: number) { return this.stadjes.get(p)?.w.br.cijfers() ?? null; }
+  naarBrand() { const U: [number, number[][]][] = [...this.stuk]; for (const [p, s] of this.stadjes) { const L = s.w.br.lijst(); if (L.length) U.push([p, L]); } return U; }
+  vanBrand(U: [number, number[][]][]) { this.stuk = new Map(U); for (const [p, s] of this.stadjes) { const L = this.stuk.get(p); if (L) { this.stuk.delete(p); s.w.br.leg(L); } } }
   /** Bouwt het dichtstbijzijnde stadje dat nog ontbreekt. */
   bouwVerder(x: number, z: number): boolean { let b: Zetel | null = null, bd = 1e9; for (const q of this.C.zetels) { if (this.stadjes.has(q.prov)) continue; const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; b = q; } } if (!b) return false; this.stad(b.prov); return true; }
   /** Gebouw van een stadje onder dit punt; de hoofdstad kent haar eigen gebouwen. */

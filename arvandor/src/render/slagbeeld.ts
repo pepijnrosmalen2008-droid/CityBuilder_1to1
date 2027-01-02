@@ -36,13 +36,26 @@ void main() { int s = int(vB.w + .01) / 10; float r = length(vU), a = 0.; vec3 k
   uit.a = a; }`;
 const DEEL_VS = PREC + UNIFORMS_GLSL + /* glsl */`in vec3 position; in vec4 aP; in vec4 aV; in vec4 aK; in vec4 aS; uniform mat4 viewMatrix, projectionMatrix; uniform vec4 uKlok; out vec2 vU; out vec3 vW; flat out vec4 vK; flat out vec3 vS;
 void main() { float t = uKlok.x - aP.w, u = t / aV.w; vU = position.xy; vK = aK; vS = vec3(aS.z, fract(aP.w * 7.31 + aP.x), clamp(u, 0., 1.)); if (u < 0. || u > 1.) { gl_Position = vec4(2., 2., 2., 1.); vW = vec3(0.); return; }
-  float rem = aS.w > .5 ? .25 : 1.9, w = (1. - exp(-rem * t)) / rem; vec3 c = aP.xyz + aV.xyz * w; c.y -= aS.w * .5 * 9.8 * t * t; if (aS.w < .5) c.xz += uKlok.yz * t * (.4 + u); float s = mix(aS.x, aS.y, sqrt(u)); vec3 rx = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), ry = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); float a = vS.y * 40. + t * (aS.w > .5 ? 7. : .5) * (vS.y - .5); vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy; vW = c + (rx * p.x + ry * p.y) * s; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
-// Soort 0 = rook en stof, 1 = vuur (telt licht op), 2 = brok, 3 = druppels.
+  float rem = aS.w > .5 ? .25 : 1.9, w = (1. - exp(-rem * t)) / rem; vec3 c = aP.xyz + aV.xyz * w; c.y -= aS.w * .5 * 9.8 * t * t; if (aS.w < .5) c.xz += uKlok.yz * t * (.4 + u); float s = mix(aS.x, aS.y, sqrt(u)); vec3 rx = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), ry = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); float a = aS.z > 3.5 ? (vS.y - .5) * .5 : vS.y * 40. + t * (aS.w > .5 ? 7. : .5) * (vS.y - .5); vec2 p = mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy; if (aS.z > 3.5) p = vec2(p.x, p.y * 1.4 + .9); vW = c + (rx * p.x + ry * p.y) * s; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
+// Soort 0 = rook en stof, 1 = vuur (telt licht op), 2 = brok, 3 = druppels, 4 = een likkende vlam die rechtop blijft staan.
 const DEEL_FS = PREC + UNIFORMS_GLSL + LICHT_GLSL + /* glsl */`in vec2 vU; in vec3 vW; flat in vec4 vK; flat in vec3 vS; out vec4 uit;
-void main() { float r = dot(vU, vU), u = vS.z; if (r > 1.) discard; float n = texture(uRuis, vU * .17 + vS.y).r;
+void main() { float r = dot(vU, vU), u = vS.z; if (r > 1. && vS.x < 3.5) discard; float n = texture(uRuis, vU * .17 + vS.y).r;
   if (vS.x < .5) { float a = (1. - r) * smoothstep(.18, .72, n + .3 * (1. - r)) * vK.a * smoothstep(0., .06, u) * (1. - u) * (1. - u * .5); vec3 k = vK.rgb * (uZonKl * (.2 + .12 * vU.y) + uHemel * .75); uit = vec4(uitvoer(nevel(k, vW)).rgb * a, a); }
-  else if (vS.x < 1.5) { float a = smoothstep(1., .1, r + (n - .5) * 1.1 + u * .5) * vK.a * (1. - u); vec3 k = mix(vK.rgb, vec3(1., .9, .55), smoothstep(.5, 0., r) * (1. - u)) * a * 3.2; uit = vec4(uitvoer(k).rgb * a, a * .25); }
+  else if (vS.x < 1.5) { float a = smoothstep(1., .1, r + (n - .5) * 1.1 + u * .5) * vK.a * (1. - u); vec3 k = mix(vK.rgb, vec3(1., .9, .55), smoothstep(.5, 0., r) * (1. - u)) * a * 3.2; 
+#if HDR == 1
+    uit = vec4(uitvoer(k).rgb * a, a * .9); // in samengedrukt licht loopt optellen uit de hand, dus dekken in plaats van optellen
+#else
+    uit = vec4(uitvoer(k).rgb * a, a * .25);
+#endif
+  }
   else if (vS.x < 2.5) { if (max(abs(vU.x) * 1.3, abs(vU.y)) > .8) discard; uit = uitvoer(nevel(vK.rgb * (uZonKl * .3 + uHemel * .6), vW)); }
+  else if (vS.x > 3.5) { float y = vU.y * .5 + .5, n1 = texture(uRuis, vec2(vU.x * .1 + vS.y * 3.7, vU.y * .12 - uTijd.x * .42 + vS.y)).r - .5, n2 = texture(uRuis, vec2(vU.x * .24 - vS.y, vU.y * .26 - uTijd.x * .8)).g - .5, x = vU.x + (n1 * 1.5 + n2 * .7) * (.25 + y), w = .8 * smoothstep(-.1, .3, y) * pow(max(0., 1. - y), .62) + .03, f = 1.15 - abs(x) / w * 1.1 + (n1 + n2) * 2.2 - y * .5, v = smoothstep(0., .55, f) * smoothstep(0., .18, u) * (1. - smoothstep(.35, 1., u)) * smoothstep(1., .75, abs(vU.x)) * smoothstep(0., .14, y); if (v < .01) discard; vec3 k = mix(vec3(.55, .045, .006), mix(vec3(.95, .2, .018), vec3(1., .56, .13), smoothstep(.7, 1.5, f - y * .5)), smoothstep(.1, .75, f));
+#if defined(ULTRA)
+    k *= vec3(1.3, 1.95, .5); k.g = min(k.g, k.r * .62); // de filmkorrel trekt oranje naar roze; dit houdt de vlam geel
+#elif HDR == 1
+    k *= vec3(1.1, 1.4, .6); k.g = min(k.g, k.r * .6);
+#endif
+    uit = vec4(uitvoer(k * mix(1.35, .62, uTijd.z)).rgb * v * vK.a, v * vK.a * .8); }
   else { float a = smoothstep(1., .2, r) * vK.a * (1. - u * u); uit = vec4(uitvoer(nevel(vK.rgb * (uZonKl * .28 + uHemel * .8), vW)).rgb * a, a); } }`;
 
 /** Vlakken op de grond: schaduwvlekken, kiesringen en kielzog, samen in één tekenopdracht. */
@@ -59,11 +72,11 @@ export class Deeltjes {
   private geo = new THREE.InstancedBufferGeometry(); private buf: THREE.InstancedInterleavedBuffer; private d: Float32Array; private i = 0; private van = 1e9; private tot = 0; klok = 0; readonly uKlok = { value: new THREE.Vector4() }; readonly mesh: THREE.Mesh;
   constructor(B: Beeld, readonly n: number) {
     this.d = new Float32Array(n * 16); for (let i = 0; i < n; i++) { this.d[i * 16 + 3] = -1e4; this.d[i * 16 + 7] = 1; } const g = this.geo; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); this.buf = new THREE.InstancedInterleavedBuffer(this.d, 16); this.buf.setUsage(THREE.DynamicDrawUsage); ['aP', 'aV', 'aK', 'aS'].forEach((k, j) => g.setAttribute(k, new THREE.InterleavedBufferAttribute(this.buf, 4, j * 4))); g.instanceCount = n;
-    const m = B.k.mat({ vs: DEEL_VS, fs: DEEL_FS, blend: true, u: { uKlok: this.uKlok } }); m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendEquation = THREE.AddEquation; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 90; B.k.scene.add(this.mesh);
+    const m = B.k.mat({ vs: DEEL_VS, fs: DEEL_FS, blend: true, u: { uKlok: this.uKlok } }); m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendEquation = THREE.AddEquation; /* hoe dik de rook is komt boven op de 1 in alfa te staan; effect.ts haalt daar de hoekschaduw weg */ m.blendSrcAlpha = THREE.OneFactor; m.blendDstAlpha = THREE.OneFactor; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 90; B.k.scene.add(this.mesh);
   }
   zet(x: number, y: number, z: number, vx: number, vy: number, vz: number, leef: number, r: number, g: number, b: number, a: number, s0: number, s1: number, soort: number, zwaar = 0, wacht = 0) { const o = this.i * 16; this.d.set([x, y, z, this.klok + wacht, vx, vy, vz, leef, r, g, b, a, s0, s1, soort, zwaar], o); this.van = Math.min(this.van, this.i); this.tot = Math.max(this.tot, this.i + 1); if (++this.i >= this.n) this.i = 0; }
   weg() { this.mesh.parent?.remove(this.mesh); this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
-  stap(dt: number, wx: number, wz: number) { this.klok += dt; this.uKlok.value.set(this.klok, wx, wz, 0); if (this.tot > this.van) { this.buf.clearUpdateRanges(); this.buf.addUpdateRange(this.van * 16, (this.tot - this.van) * 16); this.buf.needsUpdate = true; this.van = 1e9; this.tot = 0; } }
+  stap(dt: number, wx: number, wz: number) { this.klok += dt; this.uKlok.value.set(this.klok, wx, wz, 0); if (this.tot > this.van) { /* three ruimt de stukken zelf op na het versturen; tot die tijd telt elk stuk mee */ if (this.buf.updateRanges.length > 50) { this.buf.clearUpdateRanges(); this.van = 0; this.tot = this.n; } this.buf.addUpdateRange(this.van * 16, (this.tot - this.van) * 16); this.buf.needsUpdate = true; this.van = 1e9; this.tot = 0; } }
 }
 
 /** Bemanning rond tuig: plek naast en achter het toestel, en of hij meetrekt. */

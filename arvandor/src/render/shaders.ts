@@ -18,13 +18,16 @@ uniform vec4 uSchM; // straal dichtbij, midden x, midden z, breedte van de verre
 #ifdef ULTRA
 uniform highp sampler2D uBlok0, uBlok1; uniform vec4 uSchB; // diepte van het dichtstbijzijnde vlak; meters per diepte (2x) en per kaartbreedte (2x)
 #endif
-uniform highp sampler2D uRuis; uniform mediump sampler2D uLicht; uniform float uKaart;
+uniform highp sampler2D uRuis; uniform mediump sampler2D uLicht; uniform float uKaart; uniform vec4 uVuur[4];
 /** Kringen van vallende druppels op water en in plassen: geeft een schuine stand voor de normaal. */
 vec2 kring(vec2 p, float t) { vec2 i = floor(p), f = fract(p) - .5; float h = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5), q = fract(t * 1.25 + h), r = length(f += (vec2(h, fract(h * 17.)) - .5) * .5), w = r - q * .42; return f / max(r, .001) * sin(w * 70.) * smoothstep(.075, 0., abs(w)) * (1. - q) * step(r, .48); }
 uniform mediump sampler2D uBlik; uniform vec4 uBlikV; uniform float uBlikA; // land waar niemand van ons kijkt: zie mist.ts
 // Warm schijnsel van ramen en fakkels bij nacht, per plek op de kaart.
 float gStad = 1.; // deel van de straatverlichting dat dit punt haalt (daken krijgen weinig)
-vec3 stadslicht(vec3 w) { return uTijd.z < .02 ? vec3(0.) : vec3(1., .5, .17) * texture(uLicht, w.xz / uKaart + .5).r * uTijd.z * 1.5 * gStad; }
+/** Het flakkerende schijnsel van wat er brandt: 's nachts ver over de grond, overdag alleen vlak erbij. */
+vec3 vuurlicht(vec3 w) { float s = 0.; for (int i = 0; i < 4; i++) { vec4 v = uVuur[i]; if (v.w <= 0.) break; vec2 d = (w.xz - v.xy) / v.z; float q = dot(d, d); if (q < 1.) s += v.w * (1. - q) * (1. - q) / (1. + 9. * q) * (.84 + .16 * sin(uTijd.x * (7. + float(i) * 1.7) + v.x) * sin(uTijd.x * 4.3 + v.y)); } return vec3(1., .4, .095) * s / (1. + .3 * s) * (1. - .45 * uSeizoen.x); }
+vec3 straatlicht(vec3 w) { return uTijd.z < .02 ? vec3(0.) : vec3(1., .5, .17) * texture(uLicht, w.xz / uKaart + .5).r * uTijd.z * 1.5 * gStad; }
+vec3 stadslicht(vec3 w) { return uVuur[0].w > 0. ? straatlicht(w) + vuurlicht(w) * mix(.07, 1., uTijd.z) : straatlicht(w); }
 `;
 
 export const LICHT_GLSL = /* glsl */`
