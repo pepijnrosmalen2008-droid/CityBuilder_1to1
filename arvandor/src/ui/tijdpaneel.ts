@@ -29,7 +29,7 @@ export function tijdPaneel(w: Wereld, r: Rijk): string {
   ${tl.klaar ? `<p class="uitleg goed">In ${EIND} maakten de geschiedschrijvers de balans op: plek ${tl.plek}. Regeren mag zolang je wilt.</p>` : volgend ? `<p class="uitleg">Rond ${volgend.jaar} verandert er iets dat iedereen raakt. In ${EIND} stopt de tijdlijn en telt de ranglijst.</p>` : ''}
   ${sprongHtml(r)}${tl.lopend.length ? `<h4>Werkt nu door</h4>${tl.lopend.map(l => `<div class="rij lopend ${l.goed ? '' : 'last'}">${ic(l.icoon)}<span>${l.naam}<small>${[...Object.entries(l.m).map(([k, v]) => `${MULT[k]} ${deel(v!)}`), ...(l.leger ? [`leger ${deel(l.leger)}`] : [])].join(', ')}</small></span><b>${mnd(Math.max(1, l.tot - w.maandNr))}</b></div>`).join('')}` : ''}
   <h4>${T ? `Hierna: ${TIJDPERKEN[n].toLowerCase()}` : 'Vroege industrie'}</h4>${stap}
-  <h4>Kroniek</h4>${regels.length ? `<ol class="kroniek">${regels.map(([j, i, t]) => `<li><b>${j}</b>${ic(i)}<span>${veilig(t)}</span></li>`).join('')}</ol>` : '<p class="uitleg">Nog onbeschreven. Wat er in jouw tijd gebeurt, komt hier te staan.</p>'}`;
+  <h4>Kroniek</h4><div class="knoppen"><button class="kn breed" data-do="kaartlaag:toen">${ic('kaart')} Bekijk de hele wereld door de jaren</button></div>${regels.length ? `<ol class="kroniek">${regels.map(([j, i, t]) => `<li><b>${j}</b>${ic(i)}<span>${veilig(t)}</span></li>`).join('')}</ol>` : '<p class="uitleg">Nog onbeschreven. Wat er in jouw tijd gebeurt, komt hier te staan.</p>'}`;
 }
 /** Het venster na een sprong: wat er in de tussentijd gebeurde. */
 export function sprongVenster(w: Wereld, r: Rijk, van: number): string {

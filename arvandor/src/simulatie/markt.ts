@@ -25,7 +25,8 @@ export class Markt {
   /** Zonder marktplein of haven koopt niemand iets van ons. */
   get open() { return (this.w.stat.dekking.markt ?? 0) > 0 || this.havens() > 0; }
   /** Hoeveel de markt kan hebben voor de prijs zakt. */
-  diepte(havens = this.havens()) { return (90 + 150 * Math.sqrt(havens) + this.w.haarden * .01) * this.w.mult.handel; }
+  diepte(havens = this.havens()) { return (90 + 150 * Math.sqrt(havens) + this.w.haarden * .01) * this.w.mult.handel * this.tijden; }
+  /** Goede of slechte tijden, zie conjunctuur.ts. */ tijden = 1;
   /** Wat de kooplui per stuk rekenen: hun marge zit erin, en die is kleiner als er schepen komen. */
   prijs(g: Goed, koop = false, havens = this.havens()) { return GOEDEREN[g].prijs * this.koers[g] * (koop ? (havens ? 1.3 : 1.7) * (isVerre(g) ? 1.6 : 1) : havens ? .72 : .5); }
   /** Opbrengst of kosten van een partij: de prijs schuift tijdens het onderhandelen al mee. */

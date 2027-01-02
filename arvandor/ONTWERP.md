@@ -424,6 +424,56 @@ Alles staat in `simulatie/huishouden.ts`. Elk gezin (een huis) rekent één keer
 
 `scripts/test/bewoners.ts` bewaakt dit: een gezin zonder werk raakt achter, wordt somber en ziek en moet eruit; armen zijn vaker ziek; zonder waterput meer buikloop; elk besluit doet wat het belooft; en een oud spel laadt gewoon. `scripts/test/volk.mjs` klikt de panelen na op muis en telefoon.
 
+## Levende geschiedenis: een wereld die zichzelf redt
+Ook als niemand iets doet, blijft het land in beweging. Vijf andere huizen groeien, drijven handel, vechten, splitsen en krijgen een nieuwe familie op de troon. De oorzaken hangen aan elkaar: oorlog sluit een grens, een dichte grens kost banen, minder werk maakt een stad onrustig, en een onrustige streek loopt bij de eerste wankele troonopvolging weg.
+
+### Waarom de ene stad groot wordt en de andere leegloopt (`levensloop.ts`)
+- **Hoe groot een stad kan worden** volgt uit haar plek: een haven aan een drukke route leeft van de handel, een bergstad van erts, een grensstad van soldij en een hofstad van haar vorst. Staan er meer huizen dan de stad kan dragen, dan valt er aan de rand af en toe een leeg.
+- **Bloei** loopt van verval tot gouden jaren en beweegt langzaam. Het paneel van een stad noemt de redenen met hun gewicht.
+- **De plek verandert**: een haven verzandt, een ader raakt op, een jaarmarkt trekt kooplui, een bos is kaal gekapt. Sommige keren horen bij een eeuw. Het effect houdt een generatie of langer aan.
+- **Rampen**: de pest reist mee met de wagens, een stadsbrand legt een wijk in de as, en jaren als 1315, 1433 en 1816 geven in het hele land een slechte oogst.
+- **Groeiwijze**: een havenstad of handelsstad groeit als lint langs de weg, een bergstad als dichte kern tegen de burcht, een boerenstad in losse buurten tussen de velden. Zo zien twee steden met evenveel huizen er toch anders uit.
+
+### Wat generaties onthouden (`geheugen.ts`)
+- Wie een streek verliest die lang van hem was, houdt 70 jaar een aanspraak. Kinderen en kleinkinderen willen haar terug, en ouderen in de streek praten nog over de vorige heer.
+- Wrok en vriendschap tussen huizen gaan over op de erfgenamen en zijn pas na een halve eeuw gehalveerd. Boven de 42 zijn twee huizen erfvijanden.
+- Sterft een vorst zonder erfgenaam, dan neemt een andere familie de troon en kan het rijk scheuren. Een gevallen huis kan later terugkeren in een streek die in opstand is.
+- Een leenman blijft niet eeuwig trouw. Hoe langer de eed geleden is en hoe zwakker de heer, hoe groter de kans dat hij opzegt.
+- Elke stad begint met een stichtingsverhaal en schrijft haar eigen geschiedenis: stadsrechten, een eerste muur of kerk, branden, belegeringen en nieuwe heren. Om de twee jaar wordt de hele kaart vastgelegd.
+
+### Goede en slechte tijden (`conjunctuur.ts`)
+- Kooplui kopen meer of minder naarmate ze **vertrouwen** hebben. Oorlogen, pest, slechte oogsten en vorsten die niet betalen knagen eraan. Zakt het onder 0,44, of gaat een vorst bankroet als het al wankelt, dan begint een handelscrisis. Daarna duurt het minstens elf jaar (na een bankroet vijf) voor er een nieuwe kan komen.
+- **Legers kosten goud.** Wie langer vecht dan hij kan betalen leent, en wie niets meer kan lenen gaat bankroet. Zijn handelspartners verliezen mee. In vrede houdt een vorst daarom een kleiner leger aan (72%).
+- **Werk** komt van werkplaatsen, boerderijen, havens en markten, en van de vraag. Bij het begin heeft bijna iedereen werk; wat een stad tekortkomt telt pas in de jaren erna mee.
+- **Afhankelijkheid**: sluit een grote afnemer zijn grens, dan valt dat deel van de handel stil tot de kooplui na een jaar of drie andere wegen hebben gevonden.
+- **Rijk en slecht bewaakt**: hoe meer mensen er op één soldaat leunen, vergeleken met de andere rijken, hoe aantrekkelijker een rijk wordt als doelwit. Een rustige speler met een kleine krijgsmacht krijgt zo ongeveer eens per zeven jaar een eis.
+
+### Terrein, vermoeidheid en karakter (`veldgrond.ts`)
+- **Hoger staan** geeft meer kracht en dekking, **achter water** telt 1,6 keer, een bos remt ruiters en schutters. Samen maakt dat een plek hooguit 2,5 keer zo sterk. De knop "Zoek goede grond" stuurt een leger naar de beste plek in de buurt; andere vorsten doen dat ook als ze tegen een sterker leger staan.
+- **Vermoeidheid** loopt op door marcheren, belegeren en vechten, sneller in de winter en in de bergen. Een uitgeput leger slaat tot een derde zwakker. Rust in eigen land helpt het snelst.
+- **Karakter**: de samenstelling maakt er een ridderleger, schuttersleger, muur van speren, snelle ruiterij of belegeringsleger van, elk met iets waar het goed en slecht tegen is. Wie vaker wint dan verliest krijgt een erenaam.
+- **Overtocht**: voor een landing laden ze de ruimen vol en onderweg gaan ze op rantsoen, zodat een leger heelhuids aankomt.
+
+### Burgers op de muur (`landweer.ts`)
+Achter een palissade, muur of burcht kun je in oorlog vrijwilligers oproepen, hooguit 4,5% van de bewoners en nooit meer dan 640. Ze komen in een paar maanden bijeen, werken zolang niet, en wie valt komt niet terug. Duurt het te lang, dan balen de gezinnen. Andere steden hebben hetzelfde: achter steen vecht een groter deel mee dan achter hout, en alleen voor een heer die ze willen.
+
+### De wereldkroniek
+De kaartlaag "Vroeger" toont de grenzen, steden en vorsten van elk jaar, met een grafiek van de bevolking per rijk als tijdbalk. Slepen, de pijltjestoetsen of de afspeelknop laten de jaren voorbijgaan; een tik op een streek opent haar eigen geschiedenis. Economie heeft een tabblad "Tijden" met het vertrouwen en de redenen.
+
+### Gemeten: 200 jaar zonder speler
+| | zaad 7 | zaad 42 | zaad 103 | zaad 21 |
+|---|---|---|---|---|
+| Streek kreeg een andere heer | 59 keer | 53 | 44 | 58 |
+| Ergens oorlog tussen vorsten | 46% van de maanden | 39% | 46% | 46% |
+| Inwoners 1254 en 1454 | 17.000 en 103.000 | 17.000 en 102.000 | 18.000 en 104.000 | 17.000 en 105.000 |
+| Kleinste en grootste stad in huizen | 22 en 170 | 36 en 170 | 17 en 164 | 22 en 170 |
+| Streken per huis in 1454 | 2/2/1/5/9 | 8/8/4/1/2 | 2/2/1/11/7 | 1/2/7/9/4 |
+| Zonder werk, gemiddeld per twintig jaar | 1,1 tot 4,6% | 1,6 tot 5,7% | 1,0 tot 4,5% | 1,4 tot 4,5% |
+
+Geen enkel huis slokt het land op, en in elke wereld staat een ander rijk bovenaan. In de slechtste jaren heeft een derde van de steden meer dan 8% werklozen. Op een gewone computer duurt zo'n wereld van 200 jaar zonder beeld ongeveer twee minuten.
+
+`scripts/test/eeuwen.ts` bewaakt dit: vier werelden van 62 jaar, de regels apart, en bewaren en laden. `scripts/test/kroniek.mjs` test de kaart, de tijdbalk en de panelen in een echte browser.
+
 ## Opleiden, ambten en legers met een eigen wil
 Het voorbeeld is Age of Empires, maar dan met een bevolking die echt bestaat. Een rekruut is geen los poppetje uit een gebouw: hij heeft een naam, een huis en werk dat blijft liggen.
 

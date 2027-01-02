@@ -11,11 +11,11 @@ import { balk, duur, getal, ic, pct, schild, veilig } from './basis';
 // Elk getal op de landkaart is hier na te lezen: waar het vandaan komt en wat je eraan kunt doen.
 // ════════════════════════════════════════════════════════════════════════════════════
 /** De lagen van de landkaart. */
-export const KAARTLAGEN = [['rijk', 'rijk', 'Rijken'], ['handel', 'drukte', 'Handel'], ['voorraad', 'graan', 'Eten'], ['trouw', 'humeur', 'Trouw'], ['band', 'duif', 'Banden']] as const;
+export const KAARTLAGEN = [['rijk', 'rijk', 'Rijken'], ['handel', 'drukte', 'Handel'], ['voorraad', 'graan', 'Eten'], ['trouw', 'humeur', 'Trouw'], ['band', 'duif', 'Banden'], ['toen', 'klok', 'Vroeger']] as const;
 export type Kaartlaag = (typeof KAARTLAGEN)[number][0];
 /** Groen, geel, rood: 1 is goed. */
 export function tint(f: number) { const v = Math.round(Math.max(0, Math.min(1, f)) * 20) / 20, K = [[158, 52, 38], [196, 142, 52], [92, 138, 70]], i = v < .5 ? 0 : 1, t = v * 2 - i, a = K[i], b = K[i + 1]; return `rgb(${a.map((q, n) => Math.round(q + (b[n] - q) * t)).join(',')})`; }
-export const LEGENDA: Record<Kaartlaag, string> = { rijk: 'Wie waar regeert. De stipjes zijn wagens en schepen die nu onderweg zijn.', handel: 'Hoe dikker de lijn, hoe meer er langs ging. Tik op een wagen of een schip om te zien wat het vervoert.', voorraad: 'Groen heeft voor maanden eten, rood lijdt gebrek. Kijk welke weg erheen dicht is.', trouw: 'Groen is trouw, rood staat op de rand van opstand.', band: 'Hoe elk huis over ons denkt. Lijnen tonen wie met wie vecht of een verdrag heeft.' };
+export const LEGENDA: Record<Kaartlaag, string> = { toen: 'Sleep over de grafiek om door de jaren te reizen. Hoe groter de stip, hoe meer mensen er woonden.', rijk: 'Wie waar regeert. De stipjes zijn wagens en schepen die nu onderweg zijn.', handel: 'Hoe dikker de lijn, hoe meer er langs ging. Tik op een wagen of een schip om te zien wat het vervoert.', voorraad: 'Groen heeft voor maanden eten, rood lijdt gebrek. Kijk welke weg erheen dicht is.', trouw: 'Groen is trouw, rood staat op de rand van opstand.', band: 'Hoe elk huis over ons denkt. Lijnen tonen wie met wie vecht of een verdrag heeft.' };
 const rij = (n: string, l: string, w: string, x = '') => `<div class="rij">${ic(n)}<span>${l}</span>${x}<b>${w}</b></div>`;
 /** Redenen, met de zwaarste vooraan. Positief is slecht bij onrust en goed bij een band. */
 export const redenLijst = (R: Reden[], goedIsPlus: boolean) => `<div class="redenen">${R.map(q => `<i class="${(q.n > 0) === goedIsPlus ? 'goed' : 'slecht'}"><span>${veilig(q.tekst)}</span><b>${q.n > 0 ? '+' : '−'}${Math.abs(q.n)}</b></i>`).join('')}</div>`;
