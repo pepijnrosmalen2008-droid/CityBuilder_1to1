@@ -439,7 +439,7 @@ Ook als niemand iets doet, blijft het land in beweging. Vijf andere huizen groei
 - Wrok en vriendschap tussen huizen gaan over op de erfgenamen en zijn pas na een halve eeuw gehalveerd. Boven de 42 zijn twee huizen erfvijanden.
 - Sterft een vorst zonder erfgenaam, dan neemt een andere familie de troon en kan het rijk scheuren. Een gevallen huis kan later terugkeren in een streek die in opstand is.
 - Een leenman blijft niet eeuwig trouw. Hoe langer de eed geleden is en hoe zwakker de heer, hoe groter de kans dat hij opzegt.
-- Elke stad begint met een stichtingsverhaal en schrijft haar eigen geschiedenis: stadsrechten, een eerste muur of kerk, branden, belegeringen en nieuwe heren. Om de twee jaar wordt de hele kaart vastgelegd.
+- Elke stad begint met een stichtingsverhaal en schrijft haar eigen geschiedenis: stadsrechten, een eerste muur of kerk, branden, belegeringen en nieuwe heren. Aan het eind van elk jaar wordt de hele kaart vastgelegd.
 
 ### Goede en slechte tijden (`conjunctuur.ts`)
 - Kooplui kopen meer of minder naarmate ze **vertrouwen** hebben. Oorlogen, pest, slechte oogsten en vorsten die niet betalen knagen eraan. Zakt het onder 0,44, of gaat een vorst bankroet als het al wankelt, dan begint een handelscrisis. Daarna duurt het minstens elf jaar (na een bankroet vijf) voor er een nieuwe kan komen.
