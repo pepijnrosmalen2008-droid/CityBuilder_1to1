@@ -32,7 +32,7 @@ export class Wegennet {
 
   // ─── Ruimtelijk raster ───
   private cellen(a: V2, b: V2, m = 0) { const r: number[] = []; for (let i = Math.floor((Math.min(a.x, b.x) - m) / CEL); i <= Math.floor((Math.max(a.x, b.x) + m) / CEL); i++) for (let j = Math.floor((Math.min(a.z, b.z) - m) / CEL); j <= Math.floor((Math.max(a.z, b.z) + m) / CEL); j++) r.push((i + 512) * 1024 + j + 512); return r; }
-  bijGebied(a: V2, b: V2, m = 0): Set<number> { const s = new Set<number>(); for (const c of this.cellen(a, b, m)) for (const w of this.raster.get(c) ?? []) s.add(w); return s; }
+  bijGebied(a: V2, b: V2, m = 0): Set<number> { const s = new Set<number>(); for (const c of this.cellen(a, b, m)) { const r = this.raster.get(c); if (r) for (const w of r) s.add(w); } return s; }
   private inRaster(w: Weg, erin: boolean) { const a = this.knopen.get(w.a)!, b = this.knopen.get(w.b)!; for (const c of this.cellen(a, b)) { let s = this.raster.get(c); if (!s) this.raster.set(c, s = new Set()); if (erin) s.add(w.id); else s.delete(w.id); } }
 
   knoopBij(p: V2, r: number): Knoop | null { let best: Knoop | null = null, bd = r; for (const id of this.bijGebied(p, p, r)) { const w = this.wegen.get(id)!; for (const k of [w.a, w.b]) { const n = this.knopen.get(k)!, d = dist2(n, p); if (d < bd) { bd = d; best = n; } } } return best; }

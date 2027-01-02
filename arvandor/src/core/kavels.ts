@@ -16,9 +16,9 @@ export interface Blok { x: number; z: number; rot: number; b: number; d: number 
 
 /** Overlappen twee gedraaide rechthoeken (halve maten hb x hd) met minstens `marge` meter? */
 export function overlap(a: Blok, b: Blok, marge = .4): boolean {
-  const dx = b.x - a.x, dz = b.z - a.z; if (dx * dx + dz * dz > (Math.hypot(a.b, a.d) + Math.hypot(b.b, b.d)) ** 2 / 4) return false;
-  const ax: [number, number][] = [[Math.cos(a.rot), -Math.sin(a.rot)], [Math.sin(a.rot), Math.cos(a.rot)], [Math.cos(b.rot), -Math.sin(b.rot)], [Math.sin(b.rot), Math.cos(b.rot)]];
-  for (const [x, z] of ax) { const r = (q: Blok) => Math.abs(Math.cos(q.rot) * x - Math.sin(q.rot) * z) * q.b / 2 + Math.abs(Math.sin(q.rot) * x + Math.cos(q.rot) * z) * q.d / 2; if (Math.abs(dx * x + dz * z) > r(a) + r(b) - marge) return false; } return true;
+  const dx = b.x - a.x, dz = b.z - a.z, s = Math.sqrt(a.b * a.b + a.d * a.d) + Math.sqrt(b.b * b.b + b.d * b.d); if (dx * dx + dz * dz > s * s / 4) return false; /* dit draait duizenden keren per stadje, dus zonder lijstjes en met elke sinus één keer */
+  const ca = Math.cos(a.rot), sa = Math.sin(a.rot), cb = Math.cos(b.rot), sb = Math.sin(b.rot), ab = a.b / 2, ad = a.d / 2, bb = b.b / 2, bd = b.d / 2, c = Math.abs(ca * cb + sa * sb), d = Math.abs(sa * cb - ca * sb);
+  return Math.abs(dx * ca - dz * sa) <= ab + c * bb + d * bd - marge && Math.abs(dx * sa + dz * ca) <= ad + d * bb + c * bd - marge && Math.abs(dx * cb - dz * sb) <= bb + c * ab + d * ad - marge && Math.abs(dx * sb + dz * cb) <= bd + d * ab + c * ad - marge;
 }
 /** Punt in lokale maten van een blok (x langs de gevel, z naar de straat). */
 export const lokaal = (q: Blok, x: number, z: number): [number, number] => { const dx = x - q.x, dz = z - q.z, c = Math.cos(q.rot), s = Math.sin(q.rot); return [dx * c - dz * s, dx * s + dz * c]; };

@@ -463,14 +463,14 @@ De kaartlaag "Vroeger" toont de grenzen, steden en vorsten van elk jaar, met een
 ### Gemeten: 200 jaar zonder speler
 | | zaad 7 | zaad 42 | zaad 103 | zaad 21 |
 |---|---|---|---|---|
-| Streek kreeg een andere heer | 59 keer | 53 | 44 | 58 |
-| Ergens oorlog tussen vorsten | 46% van de maanden | 39% | 46% | 46% |
-| Inwoners 1254 en 1454 | 17.000 en 103.000 | 17.000 en 102.000 | 18.000 en 104.000 | 17.000 en 105.000 |
-| Kleinste en grootste stad in huizen | 22 en 170 | 36 en 170 | 17 en 164 | 22 en 170 |
-| Streken per huis in 1454 | 2/2/1/5/9 | 8/8/4/1/2 | 2/2/1/11/7 | 1/2/7/9/4 |
-| Zonder werk, gemiddeld per twintig jaar | 1,1 tot 4,6% | 1,6 tot 5,7% | 1,0 tot 4,5% | 1,4 tot 4,5% |
+| Streek kreeg een andere heer | 70 keer | 71 | 73 | 39 |
+| Ergens oorlog tussen vorsten | 49% van de maanden | 66% | 37% | 39% |
+| Inwoners 1254 en 1454 | 17.000 en 99.000 | 17.000 en 102.000 | 18.000 en 91.000 | 17.000 en 101.000 |
+| Kleinste en grootste stad in huizen | 24 en 114 | 23 en 161 | 17 en 142 | 27 en 170 |
+| Streken per huis in 1454 | 1/10/2/2/8 | 6/1/5/10/1 | 9/1/2/2/8 | 2/8/1/9/2 |
+| Zonder werk, gemiddeld per twintig jaar | 1,1 tot 5,0% | 2,2 tot 5,0% | 0,6 tot 4,6% | 1,1 tot 4,6% |
 
-Geen enkel huis slokt het land op, en in elke wereld staat een ander rijk bovenaan. In de slechtste jaren heeft een derde van de steden meer dan 8% werklozen. Op een gewone computer duurt zo'n wereld van 200 jaar zonder beeld ongeveer twee minuten.
+Geen enkel huis slokt het land op, en het is niet steeds hetzelfde rijk dat bovenaan staat (Lysoord, twee keer Oostmark en Valmeren). In de slechtste jaren heeft ruim een kwart van de steden meer dan 8% werklozen. Op een gewone computer duurt zo'n wereld van 200 jaar zonder beeld ongeveer twee minuten.
 
 `scripts/test/eeuwen.ts` bewaakt dit: vier werelden van 62 jaar, de regels apart, en bewaren en laden. `scripts/test/kroniek.mjs` test de kaart, de tijdbalk en de panelen in een echte browser.
 
@@ -678,4 +678,5 @@ Gemeten op zes plekken op straat, gemiddeld: Laag 0,22 miljoen en 102 opdrachten
 - Een stad die groeit wordt hooguit één keer per zes beelden bijgewerkt en alleen als ze in de buurt is; ver weg rekent alleen de simulatie door (gemiddeld 0,03 tot 0,04 ms per tel voor het hele rijk).
 - De mist kost één keer een klein raster (vakken van 96 meter) per beeld en één extra texel per beeldpunt; er komen geen tekenopdrachten bij.
 - Wagens en schepen onderweg gaan in dezelfde tekenopdrachten als het straatleven. Laag bij de grond vervallen ze voorbij 600 meter, van hoog blijven ze zichtbaar en worden ze iets groter. Hun plek bijhouden kost minder dan 0,05 ms per beeld, de handel van het hele rijk ongeveer 0,1 ms per tel.
+- **Een leger dat zijn weg zoekt mag het spel niet laten haperen.** Het zoeken begint aan de moeilijke kant (achter een muur of water), dus het hoeft nooit de halve wereld af. Raakt de gewone weg geen enkel fort, dan zoekt een vorst niet nog eens naar een omweg. Heen en terug is altijd dezelfde weg, wie er ook het eerst naar vroeg. De langste tel in tien jaar oorlog ging daarmee van 48 tot 81 ms naar 28 tot 48 ms; gemiddeld blijft het 0,2 ms.
 - De simulatie van een stad met 30.000 inwoners kost ongeveer 1 ms per tel, dus 10 ms per seconde op normale snelheid.

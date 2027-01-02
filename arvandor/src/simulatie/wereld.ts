@@ -107,7 +107,7 @@ export class Wereld {
 
   // ─── Plaats en botsing ───
   private cel(x: number, z: number) { return (Math.floor(x / 48) + 512) * 1024 + Math.floor(z / 48) + 512; }
-  gebouwenBij(x: number, z: number, r: number): Gebouw[] { const u: Gebouw[] = []; for (let i = Math.floor((x - r) / 48); i <= Math.floor((x + r) / 48); i++) for (let j = Math.floor((z - r) / 48); j <= Math.floor((z + r) / 48); j++) for (const id of this.bCel.get((i + 512) * 1024 + j + 512) ?? []) { const g = this.gebouwen.get(id)!; if (Math.hypot(g.x - x, g.z - z) <= r) u.push(g); } return u; }
+  gebouwenBij(x: number, z: number, r: number): Gebouw[] { const u: Gebouw[] = []; for (let i = Math.floor((x - r) / 48); i <= Math.floor((x + r) / 48); i++) for (let j = Math.floor((z - r) / 48); j <= Math.floor((z + r) / 48); j++) for (const id of this.bCel.get((i + 512) * 1024 + j + 512) ?? []) { const g = this.gebouwen.get(id)!, dx = g.x - x, dz = g.z - z; if (dx * dx + dz * dz <= r * r) u.push(g); } return u; }
   blok(g: Pick<Gebouw, 'x' | 'z' | 'rot' | 'type' | 'model'>): Blok { const m = this.maten(g.type, g.model); return { x: g.x, z: g.z, rot: g.rot, b: m.b, d: m.d }; }
   maten(t: GebouwType, model = '') { const T = info(t); return t === 'kasteel' ? model === 'kasteel1' ? { b: 40, d: 40 } : model === 'kasteel2' ? { b: 66, d: 58 } : { b: 100, d: 90 } : { b: T.b, d: T.d }; }
   /** Staat er iets binnen r meter? Zonder lijst te maken, want het zoeken van wegen vraagt dit duizenden keren. */
