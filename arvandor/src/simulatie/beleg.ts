@@ -5,7 +5,8 @@ import { Rng, hash01 } from '../core/rng';
 import { muurModules } from './muurwerk';
 import type { Leger, Strijd } from './oorlog';
 import type { Provincie, Rijk } from './rijk';
-import { MUURHP } from './slag/terrein';
+import { muurHp } from './slag/terrein';
+import { sterkteVan, wal } from './bouwplan';
 import type { Wereld } from './wereld';
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -21,7 +22,7 @@ import type { Wereld } from './wereld';
 export type Aanpak = 'sloop' | 'honger';
 export type Doelsoort = 'poort' | 'muur' | 'toren' | 'burcht';
 /** Een stuk muur, een toren of een poort. */
-export interface Deel { sleutel: string; soort: 'muur' | 'toren' | 'poort'; x: number; z: number; rot: number; b: number; /** 1 is heel, 0 ligt in puin. */ hp: number }
+export interface Deel { sleutel: string; soort: 'muur' | 'toren' | 'poort'; x: number; z: number; rot: number; b: number; /** Een stuk palissade. */ hout: boolean; /** 1 is heel, 0 ligt in puin. */ hp: number }
 /** Alles rond één belegerde stad. */
 export interface Ring {
   door: number; dagen: number; aanpak: Aanpak; /** Waar het tuig op gericht staat: een muurdeel, of 'burcht'. */ doel: string | null; /** De speler koos dit doel zelf. */ kies?: boolean; /** Hoe goed de wegen dicht zitten, 0 tot 1. */ dicht: number; /** Dagen dat er in de stad niets meer te eten is. */ honger: number; /** Moed van de verdedigers, 0 tot 100. */ moed: number; /** De straten zijn genomen, de burcht houdt nog stand. */ binnen: boolean; /** Wat er op het land rond de stad nog te halen valt. */ land: number; /** Na zoveel dagen wil een vorst iets zien gebeuren. */ geduld: number; /** Bestorm vanzelf zodra er een bres is en de kans goed is. */ storm: boolean; /** Laatste keer dat er om overgave gevraagd is. */ eis?: number; /** Schade van vandaag, voor de schatting. */ tempo: number;
@@ -52,8 +53,8 @@ export class Belegering {
   // ─── Muren en burcht ───
   /** De muur van een stad in delen, met wat er stuk aan is. */
   delen(p: Provincie): Deel[] {
-    const w = this.wereld(p); if (!w) return []; const c = this.muur.get(p.id); if (c && c.w === w && c.v === w.muurVersie) return c.D; const oud: [number, number, number][] = c ? c.D.filter(d => d.hp < 1).map(d => [d.x, d.z, d.hp]) : this.los.get(p.id) ?? []; this.los.delete(p.id);
-    const D: Deel[] = []; for (const m of w.muren) if (m.klaar === undefined) for (const q of muurModules(w, m)) D.push({ sleutel: q.sleutel, soort: q.model === 'stadspoort' ? 'poort' : q.model === 'muur' ? 'muur' : 'toren', x: q.x, z: q.z, rot: q.rot, b: q.b, hp: oud.find(o => Math.hypot(o[0] - q.x, o[1] - q.z) < 3.5)?.[2] ?? 1 }); this.muur.set(p.id, { w, v: w.muurVersie, D }); this.merk(p, w, D); return D;
+    const w = this.wereld(p); if (!w) return []; const c = this.muur.get(p.id); if (c && c.w === w && c.v === w.muurVersie) return c.D; const oud: [number, number, number, boolean?][] = c ? c.D.filter(d => d.hp < 1).map(d => [d.x, d.z, d.hp, d.hout]) : this.los.get(p.id) ?? []; this.los.delete(p.id);
+    const D: Deel[] = []; for (const m of w.muren) if (m.klaar === undefined) for (const q of muurModules(w, m)) D.push({ sleutel: q.sleutel, soort: q.soort, hout: q.hout, x: q.x, z: q.z, rot: q.rot, b: q.b, hp: oud.find(o => Math.hypot(o[0] - q.x, o[1] - q.z) < 3.5 && (o[3] ?? q.hout) === q.hout)?.[2] ?? 1 }); this.muur.set(p.id, { w, v: w.muurVersie, D }); this.merk(p, w, D); return D;
   }
   /** Laat het beeld en het slagveld weten wat er stuk is. */
   private merk(p: Provincie, w: Wereld, D: Deel[]) { w.breuk.clear(); for (const d of D) if (d.hp < 1) w.breuk.set(d.sleutel, d.hp); w.breukV++; const g = this.kasteel(p), b = this.heel(p); if (g && p.id !== this.r.thuis.id) { const s = b <= 0 || (g.staat === 'bouw' && g.schade !== undefined && b < 1); if (s) { if (g.staat !== 'bouw') w.versie++; g.staat = 'bouw'; g.voortgang = .18 + .82 * b; g.schade = 1 - b; } else if (g.schade !== undefined && g.staat === 'bouw') { g.staat = 'klaar'; g.schade = undefined; w.versie++; } else g.schade = b < 1 ? 1 - b : undefined; } else if (g) g.schade = b < 1 ? 1 - b : undefined; this.versie++; }
@@ -63,7 +64,9 @@ export class Belegering {
   toepas(p: Provincie) { if (this.los.has(p.id) || this.muur.has(p.id) || this.burcht.has(p.id)) this.delen(p); }
   kasteel(p: Provincie): Gebouw | null { const w = this.wereld(p); if (!w) return null; for (const g of w.gebouwen.values()) if (g.type === 'kasteel') return g; return null; }
   heel(p: Provincie) { return this.burcht.get(p.id) ?? 1; }
-  ommuurd(p: Provincie) { return this.thuis(p) ? this.r.w.muren.some(m => m.dicht && m.klaar === undefined) : p.fort > 1; }
+  ommuurd(p: Provincie) { return this.thuis(p) ? this.r.w.muren.some(m => m.dicht && m.klaar === undefined) : wal(p) > 0; }
+  /** Staat er alleen een palissade om de stad? */
+  hout(p: Provincie) { return this.thuis(p) ? !this.r.w.muren.some(m => m.dicht && !m.hout && m.klaar === undefined) && this.ommuurd(p) : wal(p) === 1; }
   gaten(p: Provincie) { return this.ommuurd(p) ? this.delen(p).filter(d => d.hp <= 0).length : 0; }
   /** Hoeveel van het voordeel van de muur al weg is. */
   open(p: Provincie) { return this.muur.has(p.id) || this.los.has(p.id) ? OPEN[Math.min(3, this.gaten(p))] : 0; }
@@ -73,12 +76,12 @@ export class Belegering {
   private kamp(p: Provincie): V2 { const l = this.leger(p)[0]; if (l) return this.r.v.halte(l); const g = this.kasteel(p); return g ?? { x: 0, z: 0 }; }
   tuig(B: Leger[]) { const t = { ram: 0, katapult: 0, blijde: 0, bombarde: 0, veldkanon: 0 }; for (const l of B) for (const e of TUIG) t[e] += l.troep[e] ?? 0; return t; }
   /** Hoeveel er per dag van dit doel af gaat. */
-  private perDag(p: Provincie, B: Leger[], soort: Doelsoort, binnen: boolean) { const t = this.tuig(B), voet = B.reduce((s, l) => s + troepTel(deel(l.troep, false)), 0), hout = soort === 'burcht' && this.stand(p) === 0; let n = 0; for (const e of TUIG) { const k = KRACHT[e]; n += t[e] * (soort === 'poort' ? k[0] : soort === 'burcht' ? binnen || !this.ommuurd(p) ? k[2] : k[3] : k[1]); } if (soort === 'poort') n += Math.min(200, voet) * .06; else if (soort === 'burcht' && (binnen || !this.ommuurd(p))) n += Math.min(300, voet) * (hout ? .13 : .035); return n * Math.max(1, ...B.map(l => this.r.a.leger(l).beleg)) / this.stevig(p); }
-  private taai(p: Provincie, d: Deel | 'burcht') { return d === 'burcht' ? BURCHTHP[this.stand(p)] : MUURHP[d.soort]; }
+  private perDag(p: Provincie, B: Leger[], soort: Doelsoort, binnen: boolean) { const t = this.tuig(B), voet = B.reduce((s, l) => s + troepTel(deel(l.troep, false)), 0), hout = soort === 'burcht' && this.stand(p) === 0, pal = soort !== 'burcht' && this.hout(p); let n = 0; for (const e of TUIG) { const k = KRACHT[e]; n += t[e] * (soort === 'poort' ? k[0] : soort === 'burcht' ? binnen || !this.ommuurd(p) ? k[2] : k[3] : k[1]); } if (pal) /* met bijlen en touwen komt elk leger door een rij boomstammen */ n += Math.min(260, voet) * .13; else if (soort === 'poort') n += Math.min(200, voet) * .06; else if (soort === 'burcht' && (binnen || !this.ommuurd(p))) n += Math.min(300, voet) * (hout ? .13 : .035); return n * Math.max(1, ...B.map(l => this.r.a.leger(l).beleg)) / this.stevig(p); }
+  private taai(p: Provincie, d: Deel | 'burcht') { return d === 'burcht' ? BURCHTHP[this.stand(p)] : muurHp(d.soort, d.hout); }
   /** Waar het tuig nu op slaat. Zonder keuze van de speler pakt het de plek die het eerst breekt. */
   doel(p: Provincie, R: Ring, B: Leger[] = this.leger(p)): Deel | 'burcht' | null {
     if (R.binnen || !this.ommuurd(p)) return this.heel(p) > 0 ? 'burcht' : null; const D = this.delen(p); if (R.doel === 'burcht' && this.perDag(p, B, 'burcht', false) > 0 && this.heel(p) > 0) return 'burcht'; const nu = R.doel ? D.find(d => d.sleutel === R.doel && d.hp > 0) : null; if (nu) return nu; R.kies = undefined; if (this.gaten(p) >= 3) { R.doel = null; return this.perDag(p, B, 'burcht', false) > 0 && this.heel(p) > 0 ? 'burcht' : null; }
-    const k = this.kamp(p), gat = D.find(d => d.hp <= 0), bij = (d: Deel) => gat ? Math.hypot(d.x - gat.x, d.z - gat.z) * 1.4 + Math.hypot(d.x - k.x, d.z - k.z) * .25 : Math.hypot(d.x - k.x, d.z - k.z), kies = (s: Deel['soort']) => D.filter(d => d.soort === s && d.hp > 0).sort((a, b) => bij(a) - bij(b))[0], tijd = (d: Deel | undefined) => d ? d.hp * MUURHP[d.soort] / Math.max(1, this.perDag(p, B, d.soort, false)) + bij(d) * .02 : 1e9, P = kies('poort'), M = kies('muur'), d = tijd(P) <= tijd(M) ? P : M; if (!d) return null; R.doel = d.sleutel; return d;
+    const k = this.kamp(p), gat = D.find(d => d.hp <= 0), bij = (d: Deel) => gat ? Math.hypot(d.x - gat.x, d.z - gat.z) * 1.4 + Math.hypot(d.x - k.x, d.z - k.z) * .25 : Math.hypot(d.x - k.x, d.z - k.z), kies = (s: Deel['soort']) => D.filter(d => d.soort === s && d.hp > 0).sort((a, b) => bij(a) - bij(b))[0], tijd = (d: Deel | undefined) => d ? d.hp * muurHp(d.soort, d.hout) / Math.max(1, this.perDag(p, B, d.soort, false)) + bij(d) * .02 : 1e9, P = kies('poort'), M = kies('muur'), d = tijd(P) <= tijd(M) ? P : M; if (!d) return null; R.doel = d.sleutel; return d;
   }
   /** Zet het tuig op een ander doel. */
   richt(p: Provincie, wat: Doelsoort | { x: number; z: number } | { sleutel: string }): string | null {
@@ -89,8 +92,8 @@ export class Belegering {
 
   // ─── De ring ───
   /** Hoeveel man er nodig zijn om alle wegen dicht te houden. */
-  nodig(p: Provincie) { return this.thuis(p) ? clamp(180 + this.r.w.haarden * .045, 200, 900) : 150 + p.fort * 45 + (this.r.b.groot.has(p.id) ? 110 : 0); }
-  begin(l: Leger, p: Provincie, binnen = false): Ring { l.beleg ??= { dagen: 0, storm: 0 }; let R = this.ring.get(p.id); if (!R) { const s = this.r.gewicht(p) / 5000; R = { door: l.huis, dagen: 0, aanpak: 'sloop', doel: null, dicht: 0, honger: 0, moed: 78, binnen: false, land: 14 + s * 22, geduld: 34 + p.fort * 6 + this.rng.next() * 22, storm: false, tempo: 0 }; this.ring.set(p.id, R); } if (binnen) R.binnen = true; this.delen(p); this.versie++; this.r.versie++; return R; }
+  nodig(p: Provincie) { return this.thuis(p) ? clamp(180 + this.r.w.haarden * .045, 200, 900) : 150 + sterkteVan(p) * 45 + (this.r.b.groot.has(p.id) ? 110 : 0); }
+  begin(l: Leger, p: Provincie, binnen = false): Ring { l.beleg ??= { dagen: 0, storm: 0 }; let R = this.ring.get(p.id); if (!R) { const s = this.r.gewicht(p) / 5000; R = { door: l.huis, dagen: 0, aanpak: 'sloop', doel: null, dicht: 0, honger: 0, moed: 78, binnen: false, land: 14 + s * 22, geduld: 34 + sterkteVan(p) * 6 + this.rng.next() * 22, storm: false, tempo: 0 }; this.ring.set(p.id, R); } if (binnen) R.binnen = true; this.delen(p); this.versie++; this.r.versie++; return R; }
   private eind(p: Provincie) { this.ring.delete(p.id); if (p.id === this.r.thuis.id) { this.r.w.omsingeld = 0; this.r.herreken(); } this.versie++; this.r.versie++; }
   /** Komt er nog eten binnen over zee? */
   overZee(p: Provincie, R: Ring) { const P = this.r.prov, z = p.buren.filter(b => P[b].zee); return z.length > 0 && !z.some(b => this.o.legers.some(l => l.vloot && l.prov === b && !l.pad.length && (l.huis === R.door || this.o.isVriend(l.huis, R.door)) && sterkte(deel(l.troep, true)) > 25)); }
@@ -112,7 +115,7 @@ export class Belegering {
     d.hp = Math.max(0, d.hp - n / this.taai(p, d)); const w = this.wereld(p)!; if (d.hp > 0) { this.merk(p, w, this.delen(p)); return; } this.bres(p, R, d, w);
   }
   private bres(p: Provincie, R: Ring, d: Deel, w: Wereld) {
-    this.merk(p, w, this.delen(p)); const r = this.r, n = this.gaten(p); R.moed -= 8; this.dun(p, .97); r.w.gebeurtenissen.push({ soort: 'bres', x: d.x, z: d.z }); const wat = d.soort === 'poort' ? 'De poort ligt open' : d.soort === 'toren' ? 'Een toren is ingestort' : 'Bres in de muur'; if (R.door === 0) r.w.meld('goed', 'beleg', `${wat}: ${p.naam}`, n > 1 ? `Er zijn nu ${n} gaten. Hoe meer gaten, hoe lichter de bestorming.` : 'Het leger kan naar binnen. Bestorm de stad, of breek eerst nog een stuk weg.', d); else if (p.eigenaar === 0) r.w.meld('gevaar', 'beleg', `${wat} van ${p.naam}!`, `${r.huizen[R.door].naam} kan nu naar binnen. ${this.thuis(p) ? 'Luid de stormklok of doe een uitval.' : 'Stuur snel een leger.'}`, d); r.versie++;
+    this.merk(p, w, this.delen(p)); const r = this.r, n = this.gaten(p); R.moed -= 8; this.dun(p, .97); r.w.gebeurtenissen.push({ soort: 'bres', x: d.x, z: d.z }); const wat = d.soort === 'poort' ? 'De poort ligt open' : d.soort === 'toren' ? 'Een toren is ingestort' : d.hout ? 'Gat in de palissade' : 'Bres in de muur'; if (R.door === 0) r.w.meld('goed', 'beleg', `${wat}: ${p.naam}`, n > 1 ? `Er zijn nu ${n} gaten. Hoe meer gaten, hoe lichter de bestorming.` : 'Het leger kan naar binnen. Bestorm de stad, of breek eerst nog een stuk weg.', d); else if (p.eigenaar === 0) r.w.meld('gevaar', 'beleg', `${wat} van ${p.naam}!`, `${r.huizen[R.door].naam} kan nu naar binnen. ${this.thuis(p) ? 'Luid de stormklok of doe een uitval.' : 'Stuur snel een leger.'}`, d); r.versie++;
   }
   private burchtValt(p: Provincie, R: Ring, B: Leger[]) { const r = this.r, g = this.kasteel(p); if (g) r.w.gebeurtenissen.push({ soort: 'bres', x: g.x, z: g.z }); if (R.binnen || !this.ommuurd(p)) { this.dun(p, .5); this.o.neem(B.find(l => l.huis === R.door) ?? B[0], p, 'burcht'); return; } R.moed -= 25; R.doel = null; if (R.door === 0) r.w.meld('goed', 'kasteel', `De burcht van ${p.naam} ligt in puin`, 'De verdedigers hebben geen toevlucht meer. Valt de muur, dan valt de stad.', g ?? undefined); else if (p.eigenaar === 0) r.w.meld('gevaar', 'kasteel', `Onze burcht in ${p.naam} is kapotgeschoten`, 'Als ze door de muur komen is er geen toevlucht meer.', g ?? undefined); }
   /** Maakt de bezetting kleiner. */
@@ -127,12 +130,12 @@ export class Belegering {
   /** Eten dat de belegeraars van het omliggende land halen. */
   oogst(p: Provincie, n: number) { const R = this.van(p); if (!R) return 0; const k = Math.min(n, R.land); R.land -= k; return k; }
   private verlies(p: Provincie, R: Ring, B: Leger[]) {
-    const sterk = this.bezetting(p), sloopt = R.aanpak === 'sloop' || R.binnen, torens = this.ommuurd(p) ? 2 + p.fort : 1, n = (sterk * .0042 + torens * .3) * (R.binnen ? .8 : sloopt ? 1 : .15) * (.4 + R.moed / 130), man = B.reduce((s, l) => s + troepTel(l.troep), 0) || 1; for (const l of B) { const f = 1 - Math.min(.05, n / man); for (const [e, k] of troepLijst(l.troep)) if (!isStuk(e)) l.troep[e] = k * f; else if (sloopt && k >= 1 && this.rng.next() < k * (e === 'blijde' ? .0016 : e === 'ram' ? .007 : .004) * (.4 + sterk / 260)) { l.troep[e] = k - 1; if (l.huis === 0) this.r.w.meld('let', 'vuur', `${eenheid(e).naam} verloren bij ${p.naam}`, 'Brandende pek van de muur zette hem in lichterlaaie.'); } troepNet(l.troep); }
+    const sterk = this.bezetting(p), sloopt = R.aanpak === 'sloop' || R.binnen, torens = this.ommuurd(p) ? 2 + p.fort - +this.hout(p) * .5 : 1, n = (sterk * .0042 + torens * .3) * (R.binnen ? .8 : sloopt ? 1 : .15) * (.4 + R.moed / 130), man = B.reduce((s, l) => s + troepTel(l.troep), 0) || 1; for (const l of B) { const f = 1 - Math.min(.05, n / man); for (const [e, k] of troepLijst(l.troep)) if (!isStuk(e)) l.troep[e] = k * f; else if (sloopt && k >= 1 && this.rng.next() < k * (e === 'blijde' ? .0016 : e === 'ram' ? .007 : .004) * (.4 + sterk / 260)) { l.troep[e] = k - 1; if (l.huis === 0) this.r.w.meld('let', 'vuur', `${eenheid(e).naam} verloren bij ${p.naam}`, 'Brandende pek van de muur zette hem in lichterlaaie.'); } troepNet(l.troep); }
     const T = this.tuig(B), schiet = T.katapult + T.blijde + T.bombarde + T.veldkanon; this.dun(p, 1 - (sloopt ? .0012 + Math.min(4, schiet) * .0008 : 0) - (R.honger > 0 ? .012 + Math.min(.014, R.honger * .0005) : 0)); if (R.honger > 0) for (const l of this.o.binnen(p)) { for (const [e, k] of troepLijst(l.troep)) if (!isStuk(e)) l.troep[e] = k * .99; l.moreel = Math.max(15, l.moreel - .6); troepNet(l.troep); }
   }
   /** Waar de moed van de stad naartoe gaat, met de redenen. */
   moedLijst(p: Provincie, R: Ring, B = this.leger(p)): { tekst: string; n: number }[] {
-    const o = this.o, L: { tekst: string; n: number }[] = [], zet = (tekst: string, n: number) => { if (Math.abs(n) >= 1) L.push({ tekst, n: Math.round(n) }); }, a = B.reduce((s, l) => s + o.kracht(l), 0), v = (sterkte(o.garnizoenVan(p)) + o.binnen(p).reduce((s, l) => s + sterkte(l.troep), 0)) * o.mult(p.eigenaar) * 1.5 || 1; zet('Achter de muren', this.ommuurd(p) && !R.binnen ? 6 + p.fort * 2 : 0); zet(a > v ? 'Ze zijn ver in de minderheid' : 'Ze zijn met veel', clamp(-Math.log2(a / v) * 9, -26, 12)); const g = this.gaten(p); zet(g > 1 ? 'Gaten in de muur' : 'Een bres in de muur', R.binnen ? 0 : -(g ? 8 + 4 * Math.min(3, g) : 0)); zet('De straten zijn verloren', R.binnen ? -24 : 0); zet('De burcht brokkelt af', -(1 - this.heel(p)) * 22); zet('Honger', -Math.min(72, R.honger * 1.8)); zet('Al zo lang ingesloten', -Math.min(12, R.dagen * .06)); if (this.ontzet(p)) zet('Er komt hulp aan', 14); return L;
+    const o = this.o, L: { tekst: string; n: number }[] = [], zet = (tekst: string, n: number) => { if (Math.abs(n) >= 1) L.push({ tekst, n: Math.round(n) }); }, a = B.reduce((s, l) => s + o.kracht(l), 0), v = (sterkte(o.garnizoenVan(p)) + o.binnen(p).reduce((s, l) => s + sterkte(l.troep), 0)) * o.mult(p.eigenaar) * 1.5 || 1; zet('Achter de muren', this.ommuurd(p) && !R.binnen ? this.hout(p) ? 3 + p.fort : 6 + p.fort * 2 : 0); zet(a > v ? 'Ze zijn ver in de minderheid' : 'Ze zijn met veel', clamp(-Math.log2(a / v) * 9, -26, 12)); const g = this.gaten(p); zet(g > 1 ? 'Gaten in de muur' : 'Een bres in de muur', R.binnen ? 0 : -(g ? 8 + 4 * Math.min(3, g) : 0)); zet('De straten zijn verloren', R.binnen ? -24 : 0); zet('De burcht brokkelt af', -(1 - this.heel(p)) * 22); zet('Honger', -Math.min(72, R.honger * 1.8)); zet('Al zo lang ingesloten', -Math.min(12, R.dagen * .06)); if (this.ontzet(p)) zet('Er komt hulp aan', 14); return L;
   }
   /** Is er een leger onderweg om de stad te bevrijden? */
   ontzet(p: Provincie) { return this.o.legers.some(l => !l.vloot && l.pad.length && l.pad[l.pad.length - 1] === p.id && (l.huis === p.eigenaar || this.o.isVriend(l.huis, p.eigenaar))); }

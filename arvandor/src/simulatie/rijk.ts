@@ -99,7 +99,7 @@ export const LEERDOELEN: Doel[] = [
   { id: 'l6', titel: '1.000 inwoners', uitleg: 'Meer woonkavels, werk en genoeg eten.', meet: w => [w.stat.bewoners, 1000], beloning: { goud: 300, aanzien: 3 } },
   { id: 'l7', titel: 'Win steen', uitleg: 'Zoek rotsige heuvels voor een steengroeve.', meet: w => [tel(w, 'steengroeve'), 1], beloning: { goud: 150 } },
   { id: 'l8', titel: 'Tien ambachtshuizen', uitleg: 'Water en een markt dichtbij laten hutten uitgroeien.', meet: w => [w.stat.huizen[1] + w.stat.huizen[2] + w.stat.huizen[3], 10], beloning: { goud: 250 } },
-  { id: 'l9', titel: 'Een muur om je stad', uitleg: 'Kies Verdediging, Stadsmuur en sluit de ring.', meet: w => [w.muren.some(m => m.dicht) ? 1 : 0, 1], beloning: { goud: 300, aanzien: 4 } },
+  { id: 'l9', titel: 'Een muur om je stad', uitleg: 'Kies Verdediging, dan Palissade (goedkoop) of Stadsmuur, en sluit de ring.', meet: w => [w.muren.some(m => m.dicht) ? 1 : 0, 1], beloning: { goud: 300, aanzien: 4 } },
   { id: 'l10', titel: 'Stenen burcht', uitleg: 'Klik je burcht aan en breid haar uit.', meet: w => [Math.min(1, Math.max(0, ...[...w.gebouwen.values()].filter(g => g.type === 'kasteel').map(g => g.stand))), 1], beloning: { goud: 500, aanzien: 8 } },
   { id: 'l12', titel: 'Vijftig man onder de wapenen', uitleg: 'Klik je burcht aan en leid speerdragers op. Het zijn je eigen inwoners: kijk of er genoeg handen overblijven.', meet: (_, r) => [Math.round(r.w.soldaten), 50], beloning: { goud: 300, aanzien: 3 } },
   { id: 'l11', titel: '4.000 inwoners', uitleg: 'Je dorp wordt een stad.', meet: w => [w.stat.bewoners, 4000], beloning: { goud: 700, aanzien: 6 } },

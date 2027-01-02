@@ -5,7 +5,7 @@ import { clamp, dist2, lerp, puntInPolygoon, smoothstep } from '../core/math';
 import { hash01, hash32 } from '../core/rng';
 import { WEGEN } from '../core/wegen';
 import { inKlap, stadsbruggen } from '../simulatie/bruggen';
-import { muurModules } from '../simulatie/muurwerk';
+import { MuurModule, muurModules } from '../simulatie/muurwerk';
 import type { Wereld } from '../simulatie/wereld';
 import { RINGVAK, inSteigers, modelIn, stijlVan, VOLKPAK, volkModel } from '../core/stijl';
 import type { Taferelen } from '../simulatie/tafereel';
@@ -47,7 +47,7 @@ export class Stad {
     if (this.taf) { const pak = this.bieb.nr.has('d-zakken'); if (this.tv !== this.taf.versie || this.tPak !== pak) { this.tv = this.taf.versie; this.tPak = pak; this.spullen(); anders = true; } }
     if (stuk) { this.bv = w.breukV; const s = [...w.breuk].map(([k, h]) => `${k}${this.graad(h)}`).join(); if (s !== this.bs) { this.bs = s; this.mv = -1; } }
     const hv = w.gebouwen.size + w.net.versie * 1e5; if (this.hv !== hv) { this.hv = hv; if (this.hoeken.some(h => this.ruimte(h.x, h.z, h.rot) === h.smal)) this.mv = -1; }
-    const dicht = !!w.kaart.veld || this.beleg || w.poortDicht, ring = w.muren.length ? `${w.eg.ring()}${this.t && w.eg.walBezig ? w.eg.ring(true) : ''}${w.stijl > .3 || this.volk ? this.bieb.versie : ''}` : ''; if (this.mv !== w.muurVersie || this.dicht !== dicht || this.ring !== ring) { this.mv = w.muurVersie; this.ring = ring; this.dicht = dicht; this.muren(); anders = true; } const lamp = lampNaam(this.bieb, w.eg.sfeer); if (this.av !== w.net.versie || this.lamp !== lamp) { this.av = w.net.versie; this.lamp = lamp; this.straat(); anders = true; } if (anders) { this.k.schVuil[0] = this.k.schVuil[1] = true; this.licht(); } return anders;
+    const dicht = !!w.kaart.veld || this.beleg || w.poortDicht, ring = w.muren.length ? `${w.eg.ring()}${this.t && w.eg.walBezig ? w.eg.ring(true) : ''}${w.stijl > .3 || this.volk ? this.bieb.versie : ''}${this.bieb.nr.has('palissade') ? '' : '-'}` : ''; if (this.mv !== w.muurVersie || this.dicht !== dicht || this.ring !== ring) { this.mv = w.muurVersie; this.ring = ring; this.dicht = dicht; this.muren(); anders = true; } const lamp = lampNaam(this.bieb, w.eg.sfeer); if (this.av !== w.net.versie || this.lamp !== lamp) { this.av = w.net.versie; this.lamp = lamp; this.straat(); anders = true; } if (anders) { this.k.schVuil[0] = this.k.schVuil[1] = true; this.licht(); } return anders;
   }
   private wis(id: number) { const p = this.pos.get(id); if (p) this.vast.haal(id, p.x, p.z, p.r); this.rook = this.rook.filter(r => r.id !== id); }
   /** Alleen in onze eigen stad staan er steigers om een huis dat een nieuwe gevel krijgt. */ private verbouwt(g: Gebouw) { return !!this.t && (g.klus ? g.staat === 'klaar' && g.klus.klaar - this.w.maandNr <= 1 : inSteigers(g, this.w.stijl, this.w.stijlDoel)); }
@@ -78,16 +78,25 @@ export class Stad {
   private muren() {
     const w = this.w, K = w.kaart; for (const [x, z, id] of this.muurPos) this.vast.haal(id, x, z); this.muurPos = []; this.hoeken = []; const zet = (id: number, n: string, x: number, z: number, rot: number, y = K.hoogte(x, z), s = 1) => { this.zet(id, n, x, Math.max(y, 1), z, rot, s); this.muurPos.push([x, z, id]); };
     for (const m of w.muren) {
-      const D = muurModules(w, m), W = D.filter(q => q.model === 'muur'); let cx = 0, cz = 0; for (const p of m.punten) { cx += p.x / m.punten.length; cz += p.z / m.punten.length; }
+      const D = muurModules(w, m), W = D.filter(q => q.soort === 'muur'); let cx = 0, cz = 0; for (const p of m.punten) { cx += p.x / m.punten.length; cz += p.z / m.punten.length; }
+      if (m.hout) { this.palissade(D, W, zet.bind(null, -m.id)); continue; }
       for (const q of D) {
         // De vestingbouwers werken de stad rond; het vak dat hierna komt, staat al in de steigers.
         const vak = Math.floor((Math.atan2(q.x - cx, q.z - cz) / Math.PI / 2 + .5) * RINGVAK) % RINGVAK, st = w.eg.vak(vak), klus = !!this.t && w.eg.walBezig && w.eg.vak(vak, true) !== st, N = (n: string) => inStijl(this.bieb, n, st, this.volk);
-        const gr = this.puin.has(q.sleutel) ? 3 : this.graad(w.breuk.get(q.sleutel) ?? 1), po = q.model === 'stadspoort', mu = q.model === 'muur', zaad = q.x * .37 + q.z * .61; if (gr === 3) { zet(-m.id, N(po ? 'poortbres' : mu ? 'muurbres' : 'torenbres'), q.x, q.z, mu || po ? q.rot : zaad); continue; }
+        const gr = this.puin.has(q.sleutel) ? 3 : this.graad(w.breuk.get(q.sleutel) ?? 1), po = q.soort === 'poort', mu = q.soort === 'muur', zaad = q.x * .37 + q.z * .61; if (gr === 3) { zet(-m.id, N(po ? 'poortbres' : mu ? 'muurbres' : 'torenbres'), q.x, q.z, mu || po ? q.rot : zaad); continue; }
         // Een bastion wijst naar buiten: het midden van de richtingen van de muren ernaast.
         let rot = q.rot, model: string = po && !this.dicht ? 'stadspoortopen' : mu && gr === 2 ? 'muurschade' : q.model; if (st > 1 && !mu && !po) { const B = W.map(v => ({ v, a: Math.hypot(v.x - q.x, v.z - q.z) })).sort((a, b) => a.a - b.a).slice(0, 2); rot = Math.atan2(B.reduce((t, { v }) => t + Math.sin(v.rot), 0), B.reduce((t, { v }) => t + Math.cos(v.rot), 0)); const smal = !this.ruimte(q.x, q.z, rot); this.hoeken.push({ x: q.x, z: q.z, rot, smal }); if (smal) model = 'muurtoren3'; }
         const naam = N(model); zet(-m.id, this.bieb.nr.has(naam) ? naam : N(q.model), q.x, q.z, rot); if (gr && (!mu || gr === 1)) { const uit = mu ? 2.4 : po ? 5.6 : 4.4, a = mu || po ? q.rot : zaad * 6, x = q.x + Math.sin(a) * uit, z = q.z + Math.cos(a) * uit; zet(-m.id, 'puinhoop', x, z, zaad * 5, K.hoogte(x, z) - .2, gr === 2 ? .55 : .3); }
         const st2 = klus && mu ? [1, 2, 3].find(s => this.bieb.nr.has(`gevelsteiger:${s}`)) : 0; if (st2) { const x = q.x + Math.sin(q.rot) * 2.5, z = q.z + Math.cos(q.rot) * 2.5; zet(-m.id, `gevelsteiger:${st2}`, x, z, q.rot, K.hoogte(x, z), q.b / 6.4); }
       }
+    }
+  }
+  /** Een wal van boomstammen ziet er in elke eeuw en bij elk volk hetzelfde uit. Een hoektoren staat recht op de stammen ernaast. */
+  private palissade(D: MuurModule[], W: MuurModule[], zet: (n: string, x: number, z: number, rot: number, y?: number, s?: number) => void) {
+    if (!this.bieb.nr.has('palissade')) return; /* het pakket is nog onderweg; zodra het er is wordt de stad opnieuw getekend */
+    for (const q of D) {
+      const gr = this.puin.has(q.sleutel) ? 3 : this.graad(this.w.breuk.get(q.sleutel) ?? 1), po = q.soort === 'poort', mu = q.soort === 'muur'; let rot = q.rot; if (!mu && !po) { let b: MuurModule | null = null, bd = 1e9; for (const v of W) { const d = Math.hypot(v.x - q.x, v.z - q.z); if (d < bd) { bd = d; b = v; } } rot = b?.rot ?? 0; }
+      if (gr === 3) { zet(po ? 'palissadepoortbres' : mu ? 'palissadebres' : 'palissadetorenbres', q.x, q.z, rot); continue; } zet(po && !this.dicht ? 'palissadepoortopen' : q.model === 'palissade' && gr === 2 ? 'palissadeschade' : q.model, q.x, q.z, rot); if (gr) { const uit = mu ? 1.6 : 3.2; zet('palissadepuin', q.x + Math.sin(rot) * uit, q.z + Math.cos(rot) * uit, q.x * .37 + q.z * .61); }
     }
   }
   /** Hoe erg een muurdeel eraan toe is: 0 heel, 1 beschadigd, 2 op instorten, 3 een bres. */

@@ -68,9 +68,9 @@ export class Erfgoed {
   get sfeer() { return typeof this.stad === 'number' ? this.stad : this.w.stijl; }
 
   // ─── De stadsmuur ───
-  walPrijs() { let n = 0; for (const m of this.w.muren) for (let i = 0; i < m.punten.length - (m.dicht ? 0 : 1); i++) { const a = m.punten[i], b = m.punten[(i + 1) % m.punten.length]; n += Math.hypot(a.x - b.x, a.z - b.z); } return Math.round(n * .45 / 10) * 10; }
+  walPrijs() { let n = 0; for (const m of this.w.muren) if (!m.hout) for (let i = 0; i < m.punten.length - (m.dicht ? 0 : 1); i++) { const a = m.punten[i], b = m.punten[(i + 1) % m.punten.length]; n += Math.hypot(a.x - b.x, a.z - b.z); } return Math.round(n * .45 / 10) * 10; }
   zetWal(k: Gevelkeuze): Uitslag {
-    const w = this.w; if (!w.muren.length) return { ok: false, reden: 'Er staat nog geen stadsmuur' }; if (typeof k === 'number' && k > this.hoogste) return { ok: false, reden: 'Zo wordt er nog niet gebouwd' }; const nu = this.ring(), G = Math.round([...nu].reduce((t, q) => t + +q, 0) / nu.length);
+    const w = this.w; if (!w.muren.some(m => !m.hout)) return { ok: false, reden: w.muren.length ? 'Een palissade blijft van hout. Bouw er eerst een stenen muur van' : 'Er staat nog geen stadsmuur' }; if (typeof k === 'number' && k > this.hoogste) return { ok: false, reden: 'Zo wordt er nog niet gebouwd' }; const nu = this.ring(), G = Math.round([...nu].reduce((t, q) => t + +q, 0) / nu.length);
     if (k === 'bewaar') { this.wal = k; this.walVast = G; this.walKlus = null; } else if (k === 'mee') { this.wal = k; const straks = Array.from({ length: RINGVAK }, (_, i) => muurStijl(w.stijl, i / RINGVAK)).join(''); this.walVast = null; this.walKlus = straks === nu ? null : { van: nu, naar: null, begin: w.maandNr }; }
     else { if (nu !== String(k).repeat(RINGVAK)) { const p = this.walPrijs(), f = w.heeft(p, {}); if (f) return { ok: false, reden: f }; w.betaal('Oude gevels', p); this.walKlus = { van: nu, naar: k, begin: w.maandNr }; } else this.walKlus = null; this.wal = k; this.walVast = k; } w.versie++; return { ok: true };
   }

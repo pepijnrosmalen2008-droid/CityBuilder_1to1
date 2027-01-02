@@ -8,7 +8,7 @@ import { Lappen } from '../core/lappen';
 import type { Knoop } from '../core/wegen';
 import { Brug, rijksbruggen, stadsbruggen } from './bruggen';
 import { Buurland } from './buurland';
-import { volgorde } from './bouwplan';
+import { volgorde, wal } from './bouwplan';
 import { Oer, Stadje, boerenkant, leegLand, oergrond } from './nederzetting';
 import type { Leger, Strijd } from './oorlog';
 import type { Provincie, Rijk } from './rijk';
@@ -135,7 +135,7 @@ export class Veldtocht {
   /** Waar een leger of vloot staat als het in deze provincie is. nr: de hoeveelste in dezelfde plaats. */
   plaats(p: Provincie, l: { huis: number; vloot: boolean }, vijand: boolean, nr: number): Plek {
     const zij = nr ? (nr % 2 ? 1 : -1) * Math.ceil(nr / 2) : 0; if (l.vloot || p.zee) { const r = this.rede(p.zee ? p.id : this.r.o.thuiszee(l.huis), l.huis), eigen = this.r.landen(l.huis).some(q => q.buren.includes(p.id)), H = eigen ? 0 : (l.huis % 2 ? 1 : -1) * Math.ceil(l.huis / 2) /* vaste ligplaats per huis: niemand schuift op als er een vloot bij komt */; for (const f of [1, .6, .3, 0]) { const q = om(r, 150 * H * f, 170 * zij * f); if (this.C.kust(q.x, q.z) < -70) return q; } return r; }
-    if (p.id === this.C.thuis) { const v = this.thuisveld(); return vijand ? om(v.aan, 120 * zij, 0) : om(v.eigen, 120 * zij, 0); } const q = this.zt.get(p.id); if (!q) return { x: 0, z: 0, rot: 0 }; if (!vijand) return this.droog(q, -boerenkant(this.C.kaart.seed, p.id) * (112 + 95 * nr), q.r + 92, 0); return this.droog(q, 125 * zij, p.fort > 1 ? q.r + BELEG : q.r + VELD, Math.PI);
+    if (p.id === this.C.thuis) { const v = this.thuisveld(); return vijand ? om(v.aan, 120 * zij, 0) : om(v.eigen, 120 * zij, 0); } const q = this.zt.get(p.id); if (!q) return { x: 0, z: 0, rot: 0 }; if (!vijand) return this.droog(q, -boerenkant(this.C.kaart.seed, p.id) * (112 + 95 * nr), q.r + 92, 0); return this.droog(q, 125 * zij, wal(p) ? q.r + BELEG : q.r + VELD, Math.PI);
   }
   private droogP = new Map<string, Plek>();
   /** Een plek bij een stadje, x opzij en z vooruit vanaf de poort. Ligt die in de rivier, op een klif of op de andere oever, dan schuift hij om het stadje heen tot hij goed ligt. */

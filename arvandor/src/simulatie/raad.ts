@@ -5,6 +5,7 @@ import { Rng } from '../core/rng';
 import type { Gebeurtenis, Keuze } from './gebeurtenissen';
 import type { Huis, Provincie, Rijk } from './rijk';
 import type { Reden } from './staatkunde';
+import { sterkteVan } from './bouwplan';
 import { MAAND } from './wereld';
 
 // ════════════════════════════════════════════════════════════════════════════════════
@@ -74,7 +75,7 @@ export class Raad {
     if ((h.eeuw ?? 0) > 0 && this.w.maandNr > 96 + this.stand.respijt[this.r.leer ? 0 : 1] * 3 && (h.goud ?? 0) > 700 && L.length > 2 && !r.vorsten().some(q => q.wonder) && this.tegenstand) K.push({ s: 'wonder', waarom: 'Wil een wonder bouwen dat iedereen overleeft', n: 13 + (h.aard === 'vroom' ? 9 : h.aard === 'handelsgeest' ? 5 : 0) + r.b.eeuw(h.id) * 3 });
     for (const p of r.prov) {
       const e = p.eigenaar; if (p.zee || e < 0 || !this.magTegen(h.id, e) || !this.bereik(h.id, p)) continue; const recht = r.h.h[p.id].heer === h.id, heilig = r.k.relieken.includes(p.id), schat = p.id === r.thuis.id && !e; if (!macht.has(e)) macht.set(e, this.kamp(e)); const v = mij / macht.get(e)!, wankel = r.d.wankel(e), wonder = r.huizen[e].wonder ?? (e ? 0 : r.k.wonder);
-      let n = -5 + p.welvaart * 9 - p.fort * 2.4 + clamp((v - 1) * 15, -28, 20) - (e ? o.onder[h.id][e] : h.relatie) * .2 - moe * .9 + (this.vrees[e] ?? 0) * .22 - (1 - r.st.lust(h.id, e)) * 16 + { krijgshaftig: 9, handelsgeest: -10, vroom: -3, sluw: o.vijanden(e).length ? 11 : 1, eigen: 0 }[h.aard]; let waarom = v > 1.5 ? 'Ziet een zwakke buur' : 'Wil meer land'; if (!heeft.has(p.goed)) { n += 5; waarom = `Heeft zelf geen ${p.goed}`; } if (heilig) { n += h.aard === 'vroom' ? 15 : 7; waarom = 'Wil de relikwie bezitten'; } if (recht) { n += 17; waarom = `Noemt ${p.naam} oud bezit`; }
+      let n = -5 + p.welvaart * 9 - sterkteVan(p) * 2.4 + clamp((v - 1) * 15, -28, 20) - (e ? o.onder[h.id][e] : h.relatie) * .2 - moe * .9 + (this.vrees[e] ?? 0) * .22 - (1 - r.st.lust(h.id, e)) * 16 + { krijgshaftig: 9, handelsgeest: -10, vroom: -3, sluw: o.vijanden(e).length ? 11 : 1, eigen: 0 }[h.aard]; let waarom = v > 1.5 ? 'Ziet een zwakke buur' : 'Wil meer land'; if (!heeft.has(p.goed)) { n += 5; waarom = `Heeft zelf geen ${p.goed}`; } if (heilig) { n += h.aard === 'vroom' ? 15 : 7; waarom = 'Wil de relikwie bezitten'; } if (recht) { n += 17; waarom = `Noemt ${p.naam} oud bezit`; }
       if (wonder > 6 && p.id === r.huizen[e].hoofd) { n += 22; waarom = 'Wil het wonder niet laten slagen'; } if (this.bond?.tegen === e && this.bond.leden.includes(h.id)) { n += 20; waarom = `Hoort bij de bond tegen ${this.naam(e)}`; } if (wankel > .12) { n += wankel * 15; if (wankel > .4) waarom = r.d.regent(e) !== undefined ? `Bij ${this.naam(e)} zit er geen echte vorst op de troon` : `Test de nieuwe vorst van ${this.naam(e)}`; } if (r.d.aanspraak(h.id, e)) { n += 3 + wankel * 14 + (!e && (r.d.eis[h.id] ?? 0) > w.maandNr ? 12 : 0); if (wankel > .2) waarom = `Heeft familie met recht op de troon van ${this.naam(e)}`; } if (!e) n += this.standVan(h.id).lust; if (schat) { n += 2; waarom = v > 1.5 ? 'Ziet een rijke stad met te weinig soldaten' : 'Wil schatting van onze stad'; } K.push({ s: schat ? 'schat' : 'land', p: p.id, h: e, waarom, n });
     }
     return K;

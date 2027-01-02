@@ -17,6 +17,7 @@ import './vervoer';
 import './volken';
 import './landstreek';
 import './tafereel';
+import './palissade';
 import type { Bibliotheek, ModelInfo } from '../src/render/lagen';
 
 const f16 = (v: number) => { const s = v < 0 ? 0x8000 : 0; v = Math.abs(v); if (v < 6.1e-5) return s | Math.round(v / 5.96e-8); if (v > 65504) return s | 0x7bff; const e = Math.floor(Math.log2(v)); const m = Math.round((v / 2 ** e - 1) * 1024); return m === 1024 ? s | ((e + 16) << 10) : s | ((e + 15) << 10) | m; };
@@ -28,8 +29,8 @@ const f16 = (v: number) => { const s = v < 0 ? 0x8000 : 0; v = Math.abs(v); if (
 function bewaard(map: string, wat: unknown[], reken: () => Float32Array): Float32Array { const f = `${map}/${createHash('sha1').update(JSON.stringify(wat)).digest('hex')}.ao`; if (existsSync(f)) { const b = readFileSync(f); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); } const a = reken(); writeFileSync(f, new Uint8Array(a.buffer)); return a; }
 /** Wat alleen op het slagveld nodig is, staat in een eigen pakket dat pas bij de eerste slag wordt geladen. */
 const strijd = (n: string) => /^[stv]-|^(pijl|kei|puin)$/.test(n);
-/** Spullen voor taferelen op straat, `d-…`, komen na het begin binnen. */
-const tafereel = (n: string) => n.startsWith('d-');
+/** Spullen voor taferelen op straat, `d-…`, komen na het begin binnen. De palissade komt met hetzelfde pakket mee. */
+const tafereel = (n: string) => n.startsWith('d-') || n.startsWith('palissade');
 /** Gebouwen in de stijl van een latere eeuw heten `naam:stijl` en krijgen een pakket per stijl. */
 const later = (n: string) => n.includes(':') || n.includes('@'), /** Bouwkunst van een ander volk heet `naam@volk`, met een pakket per volk. */ VOLKNR = (process.env.VOLK ?? '1,2,3,4,5').split(',').map(Number).filter(Boolean), STIJLNR = (process.env.STIJL ?? (process.env.VOLK ? '' : '1,2,3')).split(',').map(Number).filter(Boolean); /** Alleen de stijlen opnieuw bakken: STIJL=1,2 node bak/modellen.mjs <werkmap>. */ const LOS = !!process.env.STIJL || !!process.env.VOLK; /** Snel een vorm bekijken, zonder schaduw en zonder fijne modellen: RUW=1. */ const RUW = !!process.env.RUW;
 /** Rekent alvast de occlusie van een deel van de modellen uit, zodat meerdere processen het werk verdelen. */

@@ -30,10 +30,11 @@ export const SEIZOENEN = ['Winter', 'Lente', 'Zomer', 'Herfst'] as const;
 /** Oogst per maand (gemiddeld 1). */
 /** Een boer zonder land heeft hier niets te zoeken. */ export const GEENLAND = 'Geen ruimte voor akkers eromheen';
 /** Zoveel vierkante meter akker heeft een gewone boer; met meer land komt er meer van het land, met minder minder. */ const AKKERMAAT: Partial<Record<GebouwType, number>> = { boerderij: 4300, schaapskooi: 2250 };
+/** Goud en hout per meter palissade. */ export const PALISSADE = [.22, .22];
 const OOGST = [.55, .5, .5, .6, .8, 1, 1.5, 1.9, 1.8, 1.3, .85, .7];
 export type Toon = 'goed' | 'info' | 'let' | 'gevaar';
 export interface Melding { id: number; toon: Toon; kop: string; tekst: string; tel: number; plek?: V2; icoon: string }
-export interface Muur { id: number; punten: V2[]; dicht: boolean; /** Tijdens de bouw van een stadsmuur elders: welk deel er al staat. */ klaar?: number }
+export interface Muur { id: number; punten: V2[]; dicht: boolean; /** Tijdens de bouw van een stadsmuur elders: welk deel er al staat. */ klaar?: number; /** Een palissade: boomstammen in plaats van steen. Snel en goedkoop, maar zwak. */ hout?: boolean }
 /** Wat er om een stad heen ligt en de grond bezet houdt. */
 export interface Omgeving { raakt(q: Blok, straat?: boolean): string | null; /** Grond die een stadje vrijhoudt voor later. */ vrij?(q: Blok): boolean; weg(p: V2, r: number): (V2 & { d: number; ri?: V2 }) | null; /** Kavels langs rijkswegen en veroverde straten klaarleggen, en weer opruimen. */ openKavels?(x: number, z: number, r: number): number; sluitKavels?(): void }
 export interface MuurDelen { stukken: { a: V2; b: V2 }[]; torens: V2[]; poorten: { x: number; z: number; rot: number }[] }
@@ -229,9 +230,9 @@ export class Wereld {
   bouwOm(ids: number[], type: WegType): Uitslag { const k = this.omPrijs(ids, type); if (!k.lengte) return { ok: false, reden: `Dit is al een ${WEGEN[type].naam.toLowerCase()}` }; const f = this.heeft(k.goud, { steen: k.steen }); if (f) return { ok: false, reden: f }; this.betaal('Wegen', k.goud, { steen: k.steen }); for (const i of ids) this.net.zetType(i, type); this.naWegen(); return { ok: true }; }
   sloopWeg(id: number) { this.net.verwijder(id); this.naWegen(); }
   naWegen() { this.kavels.werkBij(k => { if (k.gebouw) this.sloop(k.gebouw, false); this.kavels.weg(k.id); }); this.afst.clear(); for (const g of this.gebouwen.values()) this.koppel(g); this.muurVersie++; this.versie++; }
-  legMuur(punten: V2[], dicht: boolean, gratis = false): Uitslag {
-    let L = 0; const alle = dicht ? [...punten, punten[0]] : punten; for (let i = 0; i + 1 < alle.length; i++) { L += dist2(alle[i], alle[i + 1]); const a = alle[i], b = alle[i + 1], q: Blok = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, rot: Math.atan2(-(b.z - a.z), b.x - a.x), b: dist2(a, b), d: 3 }; const gr = this.kaart.buiten(b.x, b.z, 6); if (gr) return { ok: false, reden: gr }; const g = this.botst(q), br = this.buurland?.raakt(q); if (g || br) return { ok: false, reden: br ?? `${info(g!.type).naam} staat in de weg` }; } if (L < 12) return { ok: false, reden: 'Te kort' }; const mf = this.muurKeur(alle); if (mf) return { ok: false, reden: mf }; const k = this.muurKosten(L), f = gratis ? null : this.heeft(k.goud, { steen: k.steen }); if (f) return { ok: false, reden: f }; if (!gratis) this.betaal('Muren', k.goud, { steen: k.steen });
-    this.muren.push({ id: this.volg++, punten: punten.map(p => ({ ...p })), dicht }); this.muurVersie++; for (const k2 of [...this.kavels.alle.values()]) if (!k2.gebouw && this.muurRaakt(k2, 3.2)) this.kavels.weg(k2.id); this.poortplein(); for (let i = 0; i + 1 < alle.length; i++) { const n = Math.ceil(dist2(alle[i], alle[i + 1]) / 10); for (let j = 0; j <= n; j++) this.kaart.zetBos(lerp(alle[i].x, alle[i + 1].x, j / n), lerp(alle[i].z, alle[i + 1].z, j / n), 9, () => 0); } return { ok: true };
+  legMuur(punten: V2[], dicht: boolean, gratis = false, hout = false): Uitslag {
+    let L = 0; const alle = dicht ? [...punten, punten[0]] : punten; for (let i = 0; i + 1 < alle.length; i++) { L += dist2(alle[i], alle[i + 1]); const a = alle[i], b = alle[i + 1], q: Blok = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, rot: Math.atan2(-(b.z - a.z), b.x - a.x), b: dist2(a, b), d: 3 }; const gr = this.kaart.buiten(b.x, b.z, 6); if (gr) return { ok: false, reden: gr }; const g = this.botst(q), br = this.buurland?.raakt(q); if (g || br) return { ok: false, reden: br ?? `${info(g!.type).naam} staat in de weg` }; } if (L < 12) return { ok: false, reden: 'Te kort' }; const mf = this.muurKeur(alle); if (mf) return { ok: false, reden: mf }; const k = this.muurKosten(L, hout), f = gratis ? null : this.heeft(k.goud, k.mat); if (f) return { ok: false, reden: f }; if (!gratis) this.betaal('Muren', k.goud, k.mat);
+    this.muren.push({ id: this.volg++, punten: punten.map(p => ({ ...p })), dicht, ...(hout ? { hout } : {}) }); this.muurVersie++; for (const k2 of [...this.kavels.alle.values()]) if (!k2.gebouw && this.muurRaakt(k2, 3.2)) this.kavels.weg(k2.id); this.poortplein(); for (let i = 0; i + 1 < alle.length; i++) { const n = Math.ceil(dist2(alle[i], alle[i + 1]) / 10); for (let j = 0; j <= n; j++) this.kaart.zetBos(lerp(alle[i].x, alle[i + 1].x, j / n), lerp(alle[i].z, alle[i + 1].z, j / n), 9, () => 0); } return { ok: true };
   }
   /** Een poort past alleen in een recht stuk muur, haaks genoeg op de weg en niet pal naast een andere. */
   private kruis(a: V2, b: V2, p: V2, q: V2): { p: V2; fout: string | null } | null {
@@ -258,7 +259,12 @@ export class Wereld {
   /** Bedrijven die stilstaan, met de reden. */
   stilstand(): { g: Gebouw; reden: string }[] { const uit: { g: Gebouw; reden: string }[] = []; if (this.alarm) return uit; for (const g of this.lijst) { const T = info(g.type); if (g.staat !== 'klaar' || !T.werk || g.type === 'huis' || T.groep === 'burcht') continue; const reden = !g.knoop && !g.langs ? 'Geen weg' : g.werkers < this.plekken(g) * .15 ? 'Geen werkers' : this.omsingeld > .4 && !this.binnenMuur(g) ? 'De vijand staat op het land' : T.vraagt && g.aanvoer < .2 ? `Geen ${GOEDEREN[Object.keys(T.vraagt)[0] as Goed].naam.toLowerCase()}` : ''; if (reden) uit.push({ g, reden }); } return uit; }
   get poortDicht() { return this.alarm || this.uur < 5.5 || this.uur >= 22; }
-  muurKosten(L: number) { return { goud: Math.round(L * .9), steen: Math.round(L * .45) }; }
+  /** Een palissade kost een kwart van het goud en geen steen, wel hout. */
+  muurKosten(L: number, hout = false): { goud: number; mat: { hout?: number; steen?: number } } { return hout ? { goud: Math.round(L * PALISSADE[0]), mat: { hout: Math.round(L * PALISSADE[1]) } } : { goud: Math.round(L * .9), mat: { steen: Math.round(L * .45) } }; }
+  muurLengte(m: Muur) { let L = 0; for (let i = 0; i < m.punten.length - (m.dicht ? 0 : 1); i++) L += dist2(m.punten[i], m.punten[(i + 1) % m.punten.length]); return L; }
+  /** Wat het kost om een palissade door een stenen muur te vervangen. */ steenPrijs(m: Muur) { return this.muurKosten(this.muurLengte(m)); }
+  /** Metselt een stenen muur op de plek van een palissade. Wat stuk was, is daarna weer heel. */
+  versteen(id: number): Uitslag { const m = this.muren.find(q => q.id === id); if (!m?.hout) return { ok: false, reden: 'Dit is al een stenen muur' }; const k = this.steenPrijs(m), f = this.heeft(k.goud, k.mat); if (f) return { ok: false, reden: f }; this.betaal('Muren', k.goud, k.mat); this.muren = this.muren.map(q => q === m ? { id: this.volg++, punten: q.punten, dicht: q.dicht } : q); this.muurVersie++; this.versie++; return { ok: true }; }
   sloopMuur(id: number) { this.muren = this.muren.filter(m => m.id !== id); this.muurVersie++; }
   /** Rechte stukken, torens op hoeken en elke ~48 m, en poorten waar een weg kruist. */
   muurDelen(m: Muur): MuurDelen {

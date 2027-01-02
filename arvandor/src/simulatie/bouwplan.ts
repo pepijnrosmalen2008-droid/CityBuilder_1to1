@@ -5,7 +5,8 @@ import type { Rng } from '../core/rng';
 import { WEGEN } from '../core/wegen';
 import { GOED, STAPGEBOUW, huizenIn } from './nederzetting';
 import type { Huis, Provincie } from './rijk';
-import { OPHOUT } from './wereld';
+import { ontginning } from './uitleg';
+import { OPHOUT, PALISSADE } from './wereld';
 
 // ════════════════════════════════════════════════════════════════════════════════════
 // BOUWPLAN: wat een vorst wil bouwen, en wat dat kost
@@ -47,7 +48,8 @@ export const OPBOUW: { naam: string; uitleg: string; /** Huizen en grote gebouwe
 
 export const tel = (rij: string, c: string) => { let n = 0; for (const q of rij) if (q === c) n++; return n; };
 export interface Kost { goud: number; hout: number; steen: number; ijzer: number; /** Bouwtijd in maanden. */ duur: number }
-const VAK: GebouwType[] = ['smidse', 'bakkerij', 'weverij', 'brouwerij', 'timmerwerf'], /** Omtrek van een stadsmuur, in meters. */ OMTREK = 740;
+const VAK: GebouwType[] = ['smidse', 'bakkerij', 'weverij', 'brouwerij', 'timmerwerf'];
+/** Omtrek van een stadsmuur, in meters. */ export const OMTREK = 740;
 const kost = (goud: number, m: Bundel | undefined, dagen: number): Kost => ({ goud, hout: m?.hout ?? 0, steen: m?.steen ?? 0, ijzer: m?.ijzer ?? 0, duur: dagen / 30 });
 /** Wat een stap kost, gegeven wat er al staat: de prijzen van de speler. */
 export function stapKost(s: string, rij: string, goed: Goed, groot: boolean): Kost {
@@ -55,12 +57,17 @@ export function stapKost(s: string, rij: string, goed: Goed, groot: boolean): Ko
   if (s === 'u') { const n = huizenIn(rij, groot), i = Math.max(0, n.findIndex((k, j) => k > 0 && j < (groot ? 3 : 2))); return kost(0, OPHOUT[i + 1], info('huis').bouwtijd * (1.4 + i * .4) * .85); }
   if (s === 's') { const W = WEGEN.weg; return kost(Math.round(9 * W.kosten), { steen: Math.round(9 * W.steen) }, 6); }
   if (s === 'a') { const T = info(VAK[tel(rij, 'a') % VAK.length]); return kost(T.goud, T.mat, T.bouwtijd); }
-  if (s === 'd') { const T = info(GOED[goed] ?? 'pakhuis'); return kost(T.goud, T.mat, T.bouwtijd); }
+  if (s === 'd') { const T = info(ontginning(GOED[goed] ?? 'pakhuis', tel(rij, 'd'))); return kost(T.goud, T.mat, T.bouwtijd); }
+  if (s === 'q') return kost(Math.round(OMTREK * PALISSADE[0]), { hout: Math.round(OMTREK * PALISSADE[1]) }, 22);
   if (s === 'f') { const n = Math.min(2, tel(rij, 'f')), T = info('wachttoren'); return n === 0 ? kost(T.goud * 2, { hout: T.mat!.hout! * 2, steen: T.mat!.steen! * 2 }, T.bouwtijd * 1.5) : n === 1 ? kost(Math.round(OMTREK * .9), { steen: Math.round(OMTREK * .45) }, 75) : kost(1500, { steen: 420, hout: 180, ijzer: 40 }, 110); }
   const T = info(STAPGEBOUW[s] ?? 'put'); return kost(T.goud, T.mat, T.bouwtijd);
 }
 /** Soldij en onderhoud van wat er voor het leger staat; de rest betaalt een stad zelf. */
 export function onderhoudVan(rij: string) { let n = 0; for (const c of 'zyrw') if (rij.includes(c)) n += info(STAPGEBOUW[c]).onderhoud; return n + tel(rij, 't') * info('wachttoren').onderhoud * .5; }
+/** Wat er om een stad heen staat: niets, een palissade of een stenen muur. */
+export const wal = (p: { fort: number; bouw?: string }): 0 | 1 | 2 => p.fort > 1 ? 2 : p.bouw?.includes('q') ? 1 : 0;
+/** De vesting als getal: wachttorens 1, stadsmuur 2, burcht 3, en een palissade er tussenin. */
+export const sterkteVan = (p: { fort: number; bouw?: string }) => p.fort + (wal(p) === 1 ? .6 : 0);
 /** Alles wat er staat en in aanbouw is, op volgorde van beginnen, en waar elk lopend werk in dat rijtje zit. */
 export function volgorde(p: { bouw?: string; werken?: Werk[] }): { rij: string; op: number[] } {
   const b = p.bouw ?? '', W = p.werken; if (!W?.length) return { rij: b, op: [] }; const S = W.map((k, j) => ({ k, j })).sort((x, y) => x.k.na - y.k.na || x.j - y.j), op: number[] = []; let rij = '', i = 0; for (const { k, j } of S) { rij += b.slice(i, k.na) + k.s; i = k.na; op[j] = rij.length - 1; } return { rij: rij + b.slice(i), op };
@@ -74,14 +81,14 @@ export const boerNodig = (s: number, graan: boolean) => clamp(s * (graan ? 3.7 :
 export const boerDeel = (s: number, graan: boolean, boeren: number) => Math.min(1.2, boeren / boerNodig(s, graan));
 
 // ─── Wat er nodig is ───
-export interface Toestand { /** Alles wat er staat of gebouwd wordt. */ rij: string; tijd: number; oorlog: boolean; /** 0 rustig, 1 vijanden voor de deur. */ dreiging: number; hoofd: boolean; aanpak: Aanpak; rol: Rol; aard: Huis['aard']; /** Hoogste vesting die nu mag. */ vest: number; /** Letter van het eigen gebouw, als dat hier hoort. */ eigen?: string; /** Straten in het plan van de stad. */ straten: number; /** Zoveel huizen passen er in deze plattegrond. */ ruimte: number; /** Deel van de huizen dat bewoond is. */ vol: number; /** Deel van het eten dat er is. */ eten: number; /** Zoveel boerderijen horen bij dit aantal monden. */ boeren: number }
+export interface Toestand { /** Alles wat er staat of gebouwd wordt. */ rij: string; tijd: number; oorlog: boolean; /** 0 rustig, 1 vijanden voor de deur. */ dreiging: number; hoofd: boolean; aanpak: Aanpak; rol: Rol; aard: Huis['aard']; /** Hoogste vesting die nu mag. */ vest: number; /** Letter van het eigen gebouw, als dat hier hoort. */ eigen?: string; /** Bij zoveel huizen is er weer een straat nodig. */ straat: number; /** Zoveel huizen passen er in deze plattegrond. */ ruimte: number; /** Deel van de huizen dat bewoond is. */ vol: number; /** Deel van het eten dat er is. */ eten: number; /** Zoveel boerderijen horen bij dit aantal monden. */ boeren: number }
 export interface Wens { s: string; n: number }
 /** Alles wat deze stad nu zou willen, het dringendste eerst. */
 export function wensen(T: Toestand, rng: Rng, ruis: number): Wens[] {
   const { rij } = T, n = (c: string) => tel(rij, c), alle = n('h'), h = alle - (T.hoofd ? 16 : 10), A = AANPAK[T.aanpak].w, R = ROLLEN[T.rol].w, K: Wens[] = [], strijd = (T.oorlog ? .5 : 0) + T.dreiging * .7 + (T.aard === 'krijgshaftig' ? .25 : T.aard === 'handelsgeest' ? -.15 : 0);
   /* wat een stad echt niet past, komt er ook niet als er verder niets te doen is */ const op = (c: string, v: number, krijg = false) => { if (v <= 0) return; const k = v * (A[c] ?? 1) * (R[c] ?? 1) * (krijg ? 1 + strijd : 1); if (k < .62) return; K.push({ s: c, n: k * (1 + (rng.next() - .3) * ruis) }); };
-  const ruim = T.ruimte - alle, eerst = 'hsMbp'; op('h', ruim <= 0 ? 0 : h < 7 ? 4 : 2.7 * clamp((T.vol - .76) / .16, 0, 1)); if (alle > 12 + n('s') * 7 && n('s') < T.straten) op('s', 3.4); if (n('b') + 1 < T.boeren) op('b', T.eten < .85 ? 3.2 : 1.9); if (!n('M') && alle > 9) op('M', 2.6); if (n('p') < Math.min(3, h / 14)) op('p', 1.3); if (n('a') < Math.min(T.rol === 'ambacht' ? 6 : 4, h / 9)) op('a', 1.25); if (n('d') < (T.rol === 'mijn' ? 3 : h > 24 ? 2 : 1) && h > 7) op('d', 1.4);
-  if (n('t') < Math.min(3, h / 13)) op('t', 1, true); if (h > 9) { if (!n('z')) op('z', 1.6, true); else { if (!n('y')) op('y', 1.25, true); if (!n('r')) op('r', 1.2, true); if (!n('w') && T.tijd > 0) op('w', 1, true); } } const f = n('f'); if (f < T.vest && h > [6, 12, 22][f]) op('f', 1.35 + f * .1, true); if (n('M') && n('u') < alle * (.4 + T.tijd * .5)) op('u', 1.15 + T.tijd * .3);
+  const ruim = T.ruimte - alle, eerst = 'hsMbp'; op('h', ruim <= 0 ? 0 : h < 7 ? 4 : 2.7 * clamp((T.vol - .76) / .16, 0, 1)); if (alle > T.straat) op('s', 3.4); if (n('b') + 1 < T.boeren) op('b', T.eten < .85 ? 3.2 : 1.9); if (!n('M') && alle > 9) op('M', 2.6); if (n('p') < Math.min(3, h / 14)) op('p', 1.3); if (n('a') < Math.min(T.rol === 'ambacht' ? 6 : 4, h / 9)) op('a', 1.25); if (n('d') < (T.rol === 'mijn' ? 3 : 1) + +(h > 24) + +(h > 52) && h > 7) op('d', 1.4);
+  if (n('t') < Math.min(3, h / 13)) op('t', 1, true); if (h > 9) { if (!n('z')) op('z', 1.6, true); else { if (!n('y')) op('y', 1.25, true); if (!n('r')) op('r', 1.2, true); if (!n('w') && T.tijd > 0) op('w', 1, true); } } const f = n('f'); /* een rij boomstammen staat er snel, en houdt een bende plunderaars al tegen; wie bijna aan steen toe is slaat hem over */ if (f < 2 && !n('q') && h > 2 && (T.vest < 2 || h < 11)) op('q', 1.6, true); if (f < T.vest && h > [6, 12, 22][f]) op('f', 1.35 + f * .1, true); if (n('M') && n('u') < alle * (.4 + T.tijd * .5)) op('u', 1.15 + T.tijd * .3);
   if (!n('k') && h > (T.hoofd ? 16 : 22)) op('k', 1.25); if (n('K') < 1 && h > 16) op('K', .8); if (n('b') > 1 && !n('G')) op('G', .95); if (n('b') > 2 && !n('O')) op('O', 1); if (h > 18 && !n('I')) op('I', .9); if (h > 14 && !n('P')) op('P', .85); if (h > 20 && !n('S')) op('S', .8 + T.tijd * .1); if (h > 24 && !n('H')) op('H', .8 + T.tijd * .06);
   if (T.tijd > 0 && T.hoofd && !n('R')) op('R', 1.05); if (T.tijd > 1 && T.hoofd && n('S') && !n('U')) op('U', .8); if (T.tijd > 1 && n('S') && !n('D')) op('D', .75); if (T.tijd > 4 && (T.rol === 'ambacht' || T.rol === 'markt' || T.hoofd) && !n('C')) op('C', 1.2); if (T.tijd > 4 && (T.rol === 'mijn' || T.hoofd) && !n('V')) op('V', 1.2);
   if (T.eigen && h > 20 && !rij.includes(T.eigen)) op(T.eigen, 1.9); K.sort((a, b) => b.n - a.n); /* zonder huizen, water en een markt begint niemand aan iets groots */ if (h < 6) K.sort((a, b) => +eerst.includes(b.s) - +eerst.includes(a.s)); return K;
