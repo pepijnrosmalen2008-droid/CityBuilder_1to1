@@ -21,18 +21,26 @@ import { DOET } from './strijd';
 // ════════════════════════════════════════════════════════════════════════════════════
 
 /** Deeltjes in het vat, branden met vlammen, rookkolommen van ver, mannen met een fakkel per groep, pijlen per toren. */
-const VEEL = { laag: { vat: 300, vuur: 4, rook: 6, man: 6, pijl: 1, ver: 1100 }, midden: { vat: 720, vuur: 8, rook: 10, man: 9, pijl: 1, ver: 1900 }, hoog: { vat: 1500, vuur: 15, rook: 18, man: 14, pijl: 2, ver: 2800 }, ultra: { vat: 2200, vuur: 20, rook: 24, man: 18, pijl: 2, ver: 3200 } };
+const VEEL = { laag: { vat: 360, vuur: 4, rook: 6, man: 6, pijl: 1, ver: 1100 }, midden: { vat: 900, vuur: 8, rook: 10, man: 9, pijl: 1, ver: 1900 }, hoog: { vat: 2000, vuur: 15, rook: 18, man: 14, pijl: 2, ver: 2800 }, ultra: { vat: 3000, vuur: 20, rook: 24, man: 18, pijl: 2, ver: 3200 } };
 /** Zo laat staan de mannen er nog bij nadat het huis vlam vatte. */ const NATIJD = 5;
 
-interface Haard { g: Gebouw; w: Wereld; af: number; /** Maat van de grond en hoogte van het model. */ b: number; d: number; h: number; t: [number, number, number]; dicht: boolean }
+interface Haard { g: Gebouw; w: Wereld; af: number; /** Maat van de grond en hoogte van het model. */ b: number; d: number; h: number; nr: number; t: [number, number, number]; dicht: boolean; /** Waar het vuur zit: plekken op het dak, van de eerste vonk af naar buiten, en plekken bij ramen en deuren. */ zit?: { dak: Plek[]; raam: Plek[] } }
+type Plek = [x: number, y: number, z: number];
 interface Klus { g: Gebouw; w: Wereld; tot: number; plek: { x: number; z: number; rot: number }[] }
 
 export class BrandBeeld {
   private haarden: Haard[] = []; private oud = new Map<number, Haard>(); private staat = new WeakMap<Gebouw, string>(); private deel: Deeltjes | null = null; private stil = 0; private t = 0; private kijkT = 1; private klus = new Map<number, Klus>(); private bezet = new WeakSet<Fig>(); private schotT = new Map<number, number>();
   constructor(private B: Beeld, private v: Veldtocht, private groepen: Map<number, Groep>, private y: (x: number, z: number) => number, private beleg: BelegBeeld) {}
   private get veel() { return VEEL[this.B.q.stand]; }
-  private get D() { if (!this.deel) this.deel = new Deeltjes(this.B, this.veel.vat); this.stil = 0; return this.deel; }
-  private maat(g: Gebouw, w: Wereld) { const nr = this.B.bieb.nr.get(modelNaam(this.B.bieb, g, w.stijl)), m = w.maten(g.type, g.model); return { b: Math.min(m.b, 30), d: Math.min(m.d, 26), h: nr === undefined ? 6 : this.B.bieb.info[nr].h }; }
+  private get D() { if (!this.deel) this.deel = new Deeltjes(this.B, this.veel.vat, Math.round(this.veel.vat * .55)); this.stil = 0; return this.deel; }
+  private maat(g: Gebouw, w: Wereld) { const nr = this.B.bieb.nr.get(modelNaam(this.B.bieb, g, w.stijl)), m = w.maten(g.type, g.model); return { b: Math.min(m.b, 30), d: Math.min(m.d, 26), h: nr === undefined ? 6 : this.B.bieb.info[nr].h, nr: nr ?? -1 }; }
+  /** Zoekt op het model zelf waar vlammen uit kunnen slaan, zodat ze op de pannen staan en niet erboven zweven. Vanaf de plek waar het begon kruipt het vuur over het dak. */
+  private zoekPlek(h: Haard) {
+    const z = h.zit = { dak: [] as Plek[], raam: [] as Plek[] }, id = h.g.id; if (h.nr < 0) { z.dak.push([0, h.h * .6, 0]); return z; } const K = this.B.bieb.hoogteKaart(h.nr), op = (x: number, zz: number) => { const i = Math.round((x + K.R) / K.c), j = Math.round((zz + K.R) / K.c); return i < 0 || j < 0 || i >= K.n || j >= K.n ? -99 : K.echt[j * K.n + i]; };
+    /* het middelste van negen vakjes: een schoorsteen of windvaan telt zo niet mee */ const dak = (x: number, zz: number) => { const L: number[] = []; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) L.push(op(x + a * K.c, zz + b * K.c)); return L.sort((a, b) => a - b)[4]; }, B = Math.min(h.b / 2, K.R), D = Math.min(h.d / 2, K.R);
+    const hoog = Math.max(1, ...Array.from({ length: 30 }, (_, i) => dak((hash01(id, i, 84) - .5) * 2 * B, (hash01(id, i, 85) - .5) * 2 * D))); for (let i = 0; i < 70 && z.dak.length < 16; i++) { const x = (hash01(id, i, 84) - .5) * 2 * B, q = (hash01(id, i, 85) - .5) * 2 * D, y = dak(x, q); if (y > hoog * .42 && (i > 40 || !z.dak.some(p => Math.hypot(p[0] - x, p[2] - q) < 1.3))) z.dak.push([x, y, q]); } if (!z.dak.length) z.dak.push([0, hoog > 1 ? hoog * .8 : h.h * .6, 0]); const [o] = z.dak; z.dak.sort((a, b) => Math.hypot(a[0] - o[0], a[2] - o[2]) - Math.hypot(b[0] - o[0], b[2] - o[2]));
+    for (let i = 0; i < 24 && z.raam.length < 7; i++) { const lang = hash01(id, i, 86) < .6, kant = hash01(id, i, 87) < .5 ? 1 : -1, u = (hash01(id, i, 88) - .5) * 1.5 * (lang ? B : D); for (let r = lang ? D : B; r > .8; r -= K.c * .5) { const [x, q] = lang ? [u, kant * r] : [kant * r, u], y = op(x, q); if (y < 2.4) continue; const r2 = r + K.c * .55; z.raam.push([lang ? u : kant * r2, Math.min(y * .8, 1.5 + Math.floor(hash01(id, i, 89) * Math.max(1, Math.floor(y / 2.9))) * 2.6), lang ? kant * r2 : u]); break; } } return z;
+  }
 
   // ─── Waar het brandt ───
   private zoek(oog: THREE.Vector3) {
@@ -51,13 +59,13 @@ export class BrandBeeld {
   private stook(h: Haard, dt: number) {
     const { g, t } = h, D = this.D, r = Math.random, puin = g.staat === 'puin', v = g.vuur, maat = clamp(Math.sqrt(h.b * h.d) / 8, .7, 2.1), top = this.top(h), co = Math.cos(g.rot), si = Math.sin(g.rot), P = (lx: number, lz: number) => [g.x + co * lx + si * lz, g.z - si * lx + co * lz] as const, zuinig = this.B.q.rook < 1 ? .6 : 1;
     if (h.dicht) {
-      const ver = h.af > 420 ? 1.5 : 1; t[0] += dt * (puin ? 3 * v : 7 + 19 * v) * maat * zuinig / (ver * ver); for (; t[0] > 1; t[0]--) {
-        const gevel = !puin && r() < .34, kant = r() < .5 ? 1 : -1; let lx = (r() - .5) * h.b * .84, lz = (r() - .5) * h.d * .8, y = g.y + Math.max(.3, top * (puin ? .55 : .5 + .42 * (1 - Math.abs(lz) / (h.d * .5)))); /* uit de ramen en deuren */ if (gevel) { if (r() < .7) { lz = kant * (h.d / 2 + .15); lx = (Math.floor(r() * 4) - 1.5) * h.b * .22; } else { lx = kant * (h.b / 2 + .15); lz = (r() - .5) * h.d * .6; } y = g.y + Math.min(top * .6, 1.3 + Math.floor(r() * 2) * 2.5); }
-        const [x, z] = P(lx, lz), s = (gevel ? .6 : .8 + .75 * v) * maat * ver * (puin ? .55 : 1) * (.45 + r() * r() * 1.1); D.zet(x, y, z, .35 + (r() - .5) * .5, 1.1 + r() * 1.3, (r() - .5) * .5, .55 + r() * .45, 1, .5, .12, .9, s * .8, s * 1.12, 4);
+      const ver = h.af > 420 ? 1.5 : 1, Z = h.zit ?? this.zoekPlek(h), nD = Math.max(1, Math.min(Z.dak.length, Math.round(Z.dak.length * (puin ? .8 : .18 + .95 * v)))), kies = () => { const i = Math.floor(r() * nD), p = Z.dak[i]; return [p[0] + (r() - .5) * .9, Math.min(p[1], top * (puin ? .5 : 1)), p[2] + (r() - .5) * .9, 1.2 - .55 * i / nD] as const; }; t[0] += dt * (puin ? 3 * v : 8 + 30 * v * v) * maat * zuinig / (ver * ver); for (; t[0] > 1; t[0]--) {
+        /* uit de ramen en deuren */ const nR = Math.ceil(Z.raam.length * v), gevel = !puin && nR > 0 && r() < .3, q = gevel ? Z.raam[Math.floor(r() * nR)] : null; if (q && q[1] > top) continue; const [lx, y, lz, mt] = q ? [q[0], q[1], q[2], .62] as const : kies();
+        const [x, z] = P(lx, lz), s = (q ? 1 : .8 + .75 * v) * mt * maat * ver * (puin ? .55 : 1) * (.5 + r() * r() * .95); D.zet(x, g.y + Math.max(.2, y - .25 * s), z, .25 + (r() - .5) * .3, .25 + r() * .55, (r() - .5) * .3, .5 + r() * .5, 1, .5, .12, .9, s * .8, s * 1.12, 4);
       }
-      t[1] += dt * (puin ? 1 * v + .3 : 1 + 2.9 * v) * zuinig; for (; t[1] > 1; t[1]--) { const [x, z] = P((r() - .5) * h.b * .7, (r() - .5) * h.d * .6), licht = puin ? .22 : .045 + r() * .05; D.zet(x, g.y + top * .9 + .5, z, .7 + r() * .5, puin ? 1.7 : 4.2 + r() * 2.4, .4, puin ? 6 + r() * 3 : 6 + r() * 5, licht, licht * .95, licht * .9, puin ? .32 : .66, .9 * maat, (puin ? 4.5 : 7 + r() * 4) * maat, 0); }
-      if (!puin && h.af < 380) { t[2] += dt * 3.2 * v * zuinig; for (; t[2] > 1; t[2]--) { const [x, z] = P((r() - .5) * h.b * .8, (r() - .5) * h.d * .8); D.zet(x, g.y + top, z, .8 + r() * 2, 3.5 + r() * 4, (r() - .5) * 2, 1.2 + r() * 1.3, 1, .5, .12, 1, .1, .03, 1); } }
-      /* de gloed die 's nachts om het vuur hangt */ if (!puin && r() < dt * 3) { const [x, z] = P(0, 0); D.zet(x, g.y + top * .8, z, 0, .4, 0, 1, 1, .34, .06, (.045 + .13 * this.B.k.nacht) * v, 5 * maat, (7.5 + 5 * this.B.k.nacht) * maat, 1); }
+      t[1] += dt * (puin ? 1 * v + .3 : 1 + 2.9 * v) * zuinig; for (; t[1] > 1; t[1]--) { const [lx, y, lz] = kies(), [x, z] = P(lx, lz), licht = puin ? .22 : .045 + r() * .05; D.zet(x, g.y + y + (puin ? .5 : 2.2 * maat), z, .7 + r() * .5, puin ? 1.7 : 4.2 + r() * 2.4, .4, puin ? 6 + r() * 3 : 6 + r() * 5, licht, licht * .95, licht * .9, puin ? .32 : .66, .9 * maat, (puin ? 4.5 : 7 + r() * 4) * maat, 0); }
+      if (!puin && h.af < 380) { t[2] += dt * 3.2 * v * zuinig; for (; t[2] > 1; t[2]--) { const [lx, y, lz] = kies(), [x, z] = P(lx, lz); D.zet(x, g.y + y + .6, z, .8 + r() * 2, 3.5 + r() * 4, (r() - .5) * 2, 1.2 + r() * 1.3, 1, .5, .12, 1, .1, .03, 1); } }
+      /* de gloed die 's nachts om het vuur hangt */ if (!puin && r() < dt * 3) { const [x, z] = P(0, 0); D.zet(x, g.y + top * .8, z, 0, .4, 0, 1, 1, .34, .06, (.045 + .11 * this.B.k.nacht) * v, 5 * maat, (7.5 + 5 * this.B.k.nacht) * maat, 1); }
     } else if (!puin) { /* van ver alleen een kolom rook met wat gloed eronder */ t[1] += dt * (.35 + .5 * v) * zuinig; for (; t[1] > 1; t[1]--) { D.zet(g.x, g.y + top + 2, g.z, .6, 5 + r() * 2, .4, 9 + r() * 4, .07, .065, .06, .6, 3 * maat, 15 * maat, 0); D.zet(g.x + (r() - .5) * h.b * .5, g.y + top * .7, g.z, .2, 1.5, 0, 1.4, 1, .5, .12, .85, 2.2 * maat, 2.6 * maat, 4); } }
   }
   /** Het dak komt naar beneden: stof, brokken en een wolk vonken. */
