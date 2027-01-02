@@ -29,7 +29,7 @@ export interface Mars { l: Lijn; d: number }
 /** Een plek waar een leger omheen trekt: x, z, straal, en hoeveel duurder het daarbinnen is. */
 export type Boog = [number, number, number, number];
 /** Meters per seconde bij gewone snelheid. Ruiters zijn anderhalf keer zo snel als voetvolk en tuig sjokt erachteraan; niemand schiet meer over de kaart terwijl de rest wandelt. */
-export const TEMPO = { voet: 10, tuig: 8, ruiter: 15, zee: 14 };
+export const /* ijlmars */ IJL = 1.35, /* over de wegen van eigen of bevriend land */ GIDS = 1.25, TEMPO = { voet: 10, tuig: 8, ruiter: 15, zee: 14 };
 /** Afstand van een vijandelijk leger tot de rand van de stad: buiten schootsafstand, of in het open veld. */
 const BELEG = 205, VELD = 306;
 const om = (p: Plek, x: number, z: number, rot = p.rot): Plek => ({ x: p.x + Math.cos(p.rot) * x + Math.sin(p.rot) * z, z: p.z - Math.sin(p.rot) * x + Math.cos(p.rot) * z, rot });
@@ -204,7 +204,9 @@ export class Veldtocht {
   /** Alle stukken van een route over land, van waar het leger nu staat tot het eind. */
   benen(l: Leger, pad: number[], mijd?: Boog[]): Lijn[] { let van = this.punt(this.plek(l)); const uit: Lijn[] = []; for (let i = 0; i < pad.length; i++) { const q = this.tussen({ x: van[0], z: van[1] }, this.halverwege(l, pad.slice(i)), false, mijd); uit.push(q); van = this.punt(q.pts[q.pts.length - 1]); } return uit; }
   private punt(p: V2): [number, number] { return [Math.round(p.x), Math.round(p.z)]; }
-  tempo(l: Leger) { const T = troepLijst(l.troep); return (l.vloot ? TEMPO.zee : T.some(([e]) => eenheid(e).klasse === 'tuig') ? TEMPO.tuig : T.every(([e]) => eenheid(e).klasse === 'ruiter') ? TEMPO.ruiter : TEMPO.voet) * this.r.a.leger(l).tempo * (1 - (l.moe ?? 0) * .0016); }
+  tempo(l: Leger) { const T = troepLijst(l.troep); return (l.vloot ? TEMPO.zee : T.some(([e]) => eenheid(e).klasse === 'tuig') ? TEMPO.tuig : T.every(([e]) => eenheid(e).klasse === 'ruiter') ? TEMPO.ruiter : TEMPO.voet) * this.r.a.leger(l).tempo * (1 - (l.moe ?? 0) * .0016) * (this.ijlt(l) ? IJL : 1) * (l.gids ? GIDS : 1); }
+  /** Loopt dit leger nu op ijlmars? Wie doodop is, houdt het niet vol, en tuig laat zich niet opjagen. */
+  ijlt(l: Leger) { return !!l.ijl && !l.vloot && (l.moe ?? 0) < 82 && !troepLijst(l.troep).some(([e]) => eenheid(e).klasse === 'tuig'); }
   /** De weg die een leger nu aflegt en hoeveel meter het al gelopen heeft; null als het stilstaat. */
   mars(l: Leger): Mars | null { if (l.slag) { const m = l.slag.mars; if (!m) return null; const p = this.tussen({ x: m.a[0], z: m.a[1] }, { x: m.b[0], z: m.b[1] }, l.vloot), sn = Math.hypot(l.slag.vx, l.slag.vz); return { l: p, d: Math.min(p.L, Math.max(0, m.d - sn * (1 - clamp((this.r.w.tel - l.slag.t) / 10, 0, 1)))) }; } const t = this.tocht(l); if (t) return { l: t, d: clamp(l.t, 0, 1) * t.L }; if (l.keer && l.keer.t < 1) { const p = this.tussen({ x: l.keer.x, z: l.keer.z }, this.halte(l), l.vloot, l.mijd); return { l: p, d: l.keer.t * p.L }; } return null; }
   /** Lengte van de terugtocht. */

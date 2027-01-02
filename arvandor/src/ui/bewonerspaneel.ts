@@ -4,6 +4,8 @@ import { achternaam, voornaam } from '../core/namen';
 import { GEDULD, GEVAAR, GRENS, GROEPNAAM, Groep, HULP, KLASSEN, KWALEN, PENNING, Reden } from '../simulatie/huishouden';
 import type { Rijk } from '../simulatie/rijk';
 import { Wereld } from '../simulatie/wereld';
+import { DRUKNAAM, KRAP, VOL } from '../simulatie/stadslot';
+import { redenLijst } from './leefpanelen';
 import { ambtenTab } from './leerpaneel';
 import { balk, getal, grafiek, ic, pct, plus, toonKl, veilig } from './basis';
 
@@ -11,8 +13,8 @@ import { balk, getal, grafiek, ic, pct, plus, toonKl, veilig } from './basis';
 // BEWONERS: het paneel Bevolking met vijf bladen, en de kaartjes van een gezin, een persoon en een werkplek
 // Alles leest dezelfde sommen als de simulatie (huishouden.ts). Zwaardere overzichten worden kort bewaard.
 // ════════════════════════════════════════════════════════════════════════════════════
-export type BevolkingTab = 'overzicht' | 'werk' | 'ambten' | 'wonen' | 'ziekte' | 'humeur';
-export const BTABS: [BevolkingTab, string][] = [['overzicht', 'Overzicht'], ['werk', 'Werk'], ['ambten', 'Ambten'], ['wonen', 'Wonen'], ['ziekte', 'Ziekte'], ['humeur', 'Humeur']];
+export type BevolkingTab = 'overzicht' | 'stad' | 'werk' | 'ambten' | 'wonen' | 'ziekte' | 'humeur';
+export const BTABS: [BevolkingTab, string][] = [['overzicht', 'Overzicht'], ['stad', 'Stad'], ['werk', 'Werk'], ['ambten', 'Ambten'], ['wonen', 'Wonen'], ['ziekte', 'Ziekte'], ['humeur', 'Humeur']];
 const rij = (n: string, l: string, w: string, extra = '') => `<div class="rij">${n ? ic(n) : ''}<span>${l}</span><b>${w}</b>${extra}</div>`;
 const knop = (d: string, t: string, k = '') => `<button class="kn ${k}" data-do="${d}">${t}</button>`;
 /** Penningen; vanaf duizend in goud, zodat een rijke kist leesbaar blijft. */
@@ -31,7 +33,7 @@ export const gezinNaam = (w: Wereld, id: number) => { const G = w.burgers.gezinn
 const gezinRij = (w: Wereld, g: Gebouw, regel: string, rechts: string) => `<button class="regel" data-do="zoek:${g.id}"><i class="stip" style="background:${KLKLEUR[g.beurs?.klas ?? 2]}"></i><span>${gezinNaam(w, g.id)}<small>${regel}</small></span><b>${rechts}</b></button>`;
 
 export function bevolkingPaneel(w: Wereld, tab: BevolkingTab, r: Rijk) {
-  return `<div class="segment tabs">${BTABS.map(([k, t]) => `<button data-do="btab:${k}" class="${tab === k ? 'aan' : ''}">${t}</button>`).join('')}</div>${tab === 'werk' ? werk(w) : tab === 'ambten' ? ambtenTab(w, r) : tab === 'wonen' ? wonen(w) : tab === 'ziekte' ? ziekte(w) : tab === 'humeur' ? stemming(w) : overzicht(w)}`;
+  return `<div class="segment tabs">${BTABS.map(([k, t]) => `<button data-do="btab:${k}" class="${tab === k ? 'aan' : ''}">${t}</button>`).join('')}</div>${tab === 'stad' ? stadTab(w, r) : tab === 'werk' ? werk(w) : tab === 'ambten' ? ambtenTab(w, r) : tab === 'wonen' ? wonen(w) : tab === 'ziekte' ? ziekte(w) : tab === 'humeur' ? stemming(w) : overzicht(w)}`;
 }
 /** Klassen van nu: het gemiddelde van de laatste volle maand, of een telling zolang die er niet is. */
 const klasNu = (w: Wereld) => bewaar(w, 'klas', () => { const k = [0, 0, 0, 0]; for (const g of w.lijstGebouwen) if (g.beurs && g.bewoners) k[g.beurs.klas]++; return k; });
@@ -48,6 +50,22 @@ function overzicht(w: Wereld) {
   <h4>Wat bereikt de bewoners?</h4>${DEK_LIJST.map(q => `<button class="regel dun" data-do="laag:${q}">${ic(q)}<span>${DEKKINGEN[q].naam}</span>${balk(d[q] ?? 0)}<b>${pct(d[q] ?? 0)}</b></button>`).join('')}
   <h4>Woningen <small>${getal(s.bewoners)} van ${getal(s.plaatsen)} plaatsen bezet</small></h4><div class="standen">${STANDEN.map((S, i) => `<div style="flex:${Math.max(.6, s.huizen[i] / tot * 10)}" class="st${i}"><b>${getal(s.huizen[i])}</b><span>${S.naam}</span></div>`).join('')}</div>
   <h4>Vraag</h4><div class="meters twee-m"><div><span>Woningen</span>${balk(s.vraagWonen, 'groen')}</div><div><span>Ambacht</span>${balk(s.vraagAmbacht, 'oranje')}</div></div>${w.pest > 0 ? `<div class="alarm">${ic('pest')}<div><b>De pest waart rond</b><span>Hospitalen en schoon water redden levens.</span></div></div>` : ''}`;
+}
+
+// ─── De stad en haar lot ───
+const kopje = (i: string, t: string, rechts: string, k = '') => `<h4 class="metic">${ic(i)}${t}<small class="${k}">${rechts}</small></h4>`;
+/** Een som in mensen: wat erbij komt en wat eraf gaat, met een balk. */
+function som(R: { tekst: string; n: number }[]) { const max = Math.max(1, ...R.map(q => Math.abs(q.n))); return `<div class="somlijst">${R.map(q => `<div class="${q.n < 0 ? 'af' : ''}"><span>${q.tekst}</span><i><u style="width:${(Math.abs(q.n) / max * 100).toFixed(0)}%"></u></i><b>${q.n < 0 ? '−' : '+'}${getal(Math.abs(q.n))}</b></div>`).join('')}</div>`; }
+function stadTab(w: Wereld, r: Rijk) {
+  const S = r.sl, t = r.tf, d = S.drukte, haven = w.lijstGebouwen.some(g => g.type === 'haven' && g.staat === 'klaar'), m = S.magBaggeren(), M = S.magBaggeren(true), rem = S.rem(), R = t.redenen(), G = t.gevolgen(), dienst = t.magHerdenken(), kn = (doe: string, tekst: string, f: string | null, k = '') => `<button class="kn ${k}" data-do="${doe}"${f ? ` disabled title="${f}"` : ''}>${tekst}</button>`, slibT = S.slib < .15 ? 'diep' : S.slib < .42 ? 'wordt ondieper' : S.slib < .76 ? 'slibt dicht' : 'bijna onbevaarbaar', oorlog = t.vijanden().length;
+  return `<div class="groot-getal">${ic('kasteel', 'groot')}<b>${DRUKNAAM(d)}</b><span>${getal(w.stat.bewoners)} mensen, plaats voor ${getal(Math.round(S.draag / 100) * 100)}</span></div><div class="balk ${d < KRAP ? 'groen' : d < VOL ? 'oranje' : 'slecht'}"><i style="width:${Math.min(100, d * 100).toFixed(0)}%"></i></div>
+  <p class="uitleg klein">${rem ?? 'Zolang de stad ruimte heeft, komen er vanzelf mensen bij. Daarboven worden ze sneller ziek en mopperiger.'}</p>
+  <h4>Waar de stad van leeft</h4>${som(S.gronden())}
+  ${haven ? `${kopje('haven', 'De haven', S.geul ? `${slibT}, met diepe geul` : slibT, S.slib > .42 ? 'slecht' : '')}<div class="balk ${S.slib < .3 ? 'groen' : S.slib < .6 ? 'oranje' : 'slecht'}"><i style="width:${Math.max(3, (1 - S.slib) * 100).toFixed(0)}%"></i></div><p class="uitleg klein">De rivier brengt elk jaar modder mee. ${S.slib > .05 ? `Nu levert de haven ${pct(S.slib * .5)} minder op.` : 'De grootste schepen leggen aan.'}</p><div class="knoppen">${kn('bagger', `Baggeren <small>${getal(S.baggerKost())} goud</small>`, m, 'goud')}${S.geul ? '' : kn('bagger:groot', `Nieuwe vaargeul <small>${getal(S.baggerKost(true))} goud, 160 hout, 120 steen</small>`, M)}</div>${m && M && S.slib > .12 ? `<p class="uitleg klein">${m}.</p>` : ''}` : ''}
+  ${kopje('duif', 'Oorlog en volk', t.naam().toLowerCase(), t.moe >= 46 ? 'slecht' : '')}${t.moe < 1 && !R.length ? `<p class="uitleg klein">${oorlog ? 'De oorlog is nog ver weg.' : 'Het is vrede. Wie oorlog voert, merkt het hier: elke gevallen soldaat komt uit een huis in deze stad.'}</p>` : `<div class="balk ${t.moe < 28 ? 'groen' : t.moe < 46 ? 'oranje' : 'slecht'}"><i style="width:${Math.max(2, t.moe).toFixed(0)}%"></i></div>${redenLijst(R, false)}${G.length ? `<ul class="puntjes">${G.map(q => `<li>${q}</li>`).join('')}</ul>` : ''}${t.belofte ? `<div class="kern let"><b>Vrede beloofd.</b> Nog ${t.belofte - w.maandNr} maanden.</div>` : ''}<div class="knoppen">${kn('herdenk', `Herdenk de gevallenen <small>${getal(t.dienstKost())} goud</small>`, dienst, 'goud')}${oorlog ? kn('paneel:diplomatie', 'Vrede zoeken', null) : ''}</div>${dienst ? `<p class="uitleg klein">${dienst}.</p>` : ''}`}
+  ${t.kamp ? rij('mensen', 'Kamp voor de poort', `${getal(t.kamp.n)} mensen, nog ${Math.max(0, t.kamp.tot - w.maandNr)} mnd`) : ''}
+  ${kopje('vuur', 'Brandgevaar', S.keur >= 1 ? 'klein, alles in steen' : S.keur ? 'minder, brede straten' : S.brandkans() > .003 ? 'groot' : 'gewoon')}<p class="uitleg klein">${S.keur >= 1 ? 'Sinds de brandkeur mag niemand meer met riet of hout dekken.' : 'In een volle stad springt het vuur van dak naar dak, vooral in de zomer. Putten en een wacht helpen.'}</p>
+  ${w.slap ? `${kopje('markt', 'Slechte tijden', `${pct(w.slap)} minder werk`, 'slecht')}<p class="uitleg klein">${r.cj.crisis?.tekst ?? 'Kooplui blijven weg'}. Werkplaatsen hebben minder handen nodig.${S.werk ? ` De werkverschaffing loopt nog ${S.werk.tot - w.maandNr} maanden.` : ''}</p>` : ''}`;
 }
 
 // ─── Werk en loon ───

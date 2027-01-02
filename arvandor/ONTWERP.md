@@ -463,16 +463,51 @@ De kaartlaag "Vroeger" toont de grenzen, steden en vorsten van elk jaar, met een
 ### Gemeten: 200 jaar zonder speler
 | | zaad 7 | zaad 42 | zaad 103 | zaad 21 |
 |---|---|---|---|---|
-| Streek kreeg een andere heer | 70 keer | 71 | 73 | 39 |
-| Ergens oorlog tussen vorsten | 49% van de maanden | 66% | 37% | 39% |
-| Inwoners 1254 en 1454 | 17.000 en 99.000 | 17.000 en 102.000 | 18.000 en 91.000 | 17.000 en 101.000 |
-| Kleinste en grootste stad in huizen | 24 en 114 | 23 en 161 | 17 en 142 | 27 en 170 |
-| Streken per huis in 1454 | 1/10/2/2/8 | 6/1/5/10/1 | 9/1/2/2/8 | 2/8/1/9/2 |
-| Zonder werk, gemiddeld per twintig jaar | 1,1 tot 5,0% | 2,2 tot 5,0% | 0,6 tot 4,6% | 1,1 tot 4,6% |
+| Streek kreeg een andere heer | 31 keer | 36 | 71 | 27 |
+| Ergens oorlog tussen vorsten | 54% van de maanden | 43% | 24% | 36% |
+| Inwoners 1254 en 1454 | 17.000 en 101.000 | 17.000 en 103.000 | 18.000 en 108.000 | 17.000 en 108.000 |
+| Kleinste en grootste stad in huizen | 25 en 139 | 22 en 177 | 31 en 142 | 22 en 170 |
+| Streken per huis in 1454 | 8/10/2/2/1 | 1/1/5/9/7 | 10/4/1/1/6 | 1/3/8/10/1 |
+| Zonder werk, gemiddeld per twintig jaar | 1,4 tot 4,6% | 1,5 tot 5,0% | 0,3 tot 4,7% | 1,4 tot 4,8% |
 
 Geen enkel huis slokt het land op, en het is niet steeds hetzelfde rijk dat bovenaan staat (Lysoord, twee keer Oostmark en Valmeren). In de slechtste jaren heeft ruim een kwart van de steden meer dan 8% werklozen. Op een gewone computer duurt zo'n wereld van 200 jaar zonder beeld ongeveer twee minuten.
 
 `scripts/test/eeuwen.ts` bewaakt dit: vier werelden van 62 jaar, de regels apart, en bewaren en laden. `scripts/test/kroniek.mjs` test de kaart, de tijdbalk en de panelen in een echte browser.
+
+## De hoofdstad leeft naar dezelfde regels
+Andere steden groeien, krimpen en vergeten. Onze eigen stad deed dat niet: ze groeide elk jaar door tot het maximum, een oorlog was thuis niet te merken en een volle schatkist lokte niemand. Deze regels trekken dat gelijk. Ze voegen weinig nieuws toe, ze verbinden vooral wat er al was.
+
+### Hoeveel mensen de stad kan dragen (`stadslot.ts`)
+- Een som in mensen, regel voor regel te lezen bij Bevolking, blad **Stad**: de eeuw, eigen akkers en vis, provincies (rustige provincies sturen meer), haven en handel, schoon water en hospitalen, een dichte muur. Slib, een blokkade, een crisis en een belegering gaan eraf.
+- Vanaf 84% trekt de stad minder mensen, vanaf 106% niemand meer. Een overvolle stad wordt sneller ziek en mopperiger. De raadsheer zegt wat helpt.
+- **De haven slibt dicht**, sneller bij veel verkeer. Helemaal dicht levert ze de helft minder op. Baggeren helpt een jaar of acht, een nieuwe vaargeul met kade een generatie.
+- **Een wijkbrand** pakt met de wind mee tot veertig gebouwen. De kans hangt af van de drukte, de zomer, putten, de wacht en waar de huizen van gemaakt zijn. Twee maanden later kies je hoe het wordt opgebouwd: steen en pannen, brede straten, of zoals het was.
+- **Slechte tijden komen binnen.** In een handelscrisis verdwijnt tot een derde van het werk in ambacht en handel. Werkverschaffing, lagere lasten voor de gilden, of wachten.
+- **Een misoogst** van het land is ook onze misoogst: graan kopen, een vaste broodprijs, of teren op de schuren.
+
+### Wat een oorlog thuis doet (`thuisfront.ts`)
+- **Oorlogsmoeheid** kruipt naar een som van redenen: hoe lang het al duurt, gesneuvelden op de duizend inwoners, verloren land, een dichte haven, lege schuren. Een zege, een aanval op ons, de kerk en feesten halen er weer iets af.
+- Een moe volk is minder tevreden, leidt trager op, maakt ons zwakker aan de onderhandelingstafel en laat op den duur ook de soldaten in vreemd land de moed verliezen. Vanaf 46 vraagt het volk om vrede. Een belofte helpt meteen, maar een gebroken woord blijft drie jaar hangen.
+- **Een blokkade** legt haven, visserij en compagnie grotendeels stil, en zet dus ook mensen zonder werk.
+- **Vluchtelingen** uit gevallen steden staan met karren voor de poort: binnenlaten, een kamp buiten de muur (te zien in de wereld), of de poort dicht houden.
+
+### Wie rijk en zwak is krijgt bezoek
+Een schatkist die ver boven de gewone uitgaven ligt weegt mee in wat andere vorsten willen (`Raad.kist`), en een rijke buur wekt jaloezie in de relatie. Wie spaart moet zich dus ook verdedigen. Gemeten met een speler die zeven tot acht jaar niets doet met een rijke stad:
+
+| Tegenstand | Ultimatum en oorlog | Provincies kwijt |
+|---|---|---|
+| Vreedzaam (zaad 21) | geen | 0 |
+| Gewoon (zaad 7, 42, 103) | elk één ultimatum en één oorlog | 2 |
+| Meedogenloos (zaad 42) | twee ultimatums en twee oorlogen | 2, met een uitgeput volk en een overvolle stad |
+
+Een speler die bouwt groeit in acht jaar van 78.000 naar 112.000 tot 116.000 inwoners en ziet de groei daarna afvlakken; met weinig provincies eerder dan met veel.
+
+### Veroveren in een beter tempo
+- **Wegen van eigen of bevriend land**: een kwart sneller, en half zo vermoeiend. Een leger komt niet meer uitgeput aan bij de buren.
+- **IJlmars** (knop op de legerkaart): een derde sneller, maar bijna twee keer zo vermoeiend, en niet met belegeringstuig. Andere vorsten gebruiken hem om een belegerde stad te ontzetten.
+- **Het lot van een veroverde stad**: oude rechten bevestigen (minder onrust, lichte belasting), een bezetting achterlaten (tachtig man op de muur), of laten plunderen (goud en moed, en iedereen onthoudt het).
+
+`scripts/test/thuisfront.ts` test oorlog, stad, brand, mars en bewaren en laden.
 
 ## Opleiden, ambten en legers met een eigen wil
 Het voorbeeld is Age of Empires, maar dan met een bevolking die echt bestaat. Een rekruut is geen los poppetje uit een gebouw: hij heeft een naam, een huis en werk dat blijft liggen.
