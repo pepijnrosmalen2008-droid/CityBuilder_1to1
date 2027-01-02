@@ -9,7 +9,7 @@ Twee manieren om te beginnen:
 
 Beide kunnen in elk tijdperk beginnen: 1254 (alleen het dorp), 1360, 1450, 1540, 1660 of 1760. Je kiest ook waar je volk vandaan komt (zie *Zes volken*).
 
-## Zesentwintig systemen, één wereld
+## Zevenentwintig systemen, één wereld
 Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). Geen systeem houdt een eigen kopie bij.
 
 | Systeem | Wat het doet | Waar |
@@ -34,7 +34,8 @@ Alle systemen lezen en schrijven dezelfde `Wereld` (`src/simulatie/wereld.ts`). 
 | Speurders | Wat andere vorsten van ons weten: verkenners, onthouden forten, omwegen | `simulatie/speurders` |
 | De raad | Plannen van vorsten, gezanten met eisen, onderhandelen, leenmannen, een bond, huurlingen, tegenstand | `simulatie/raad`, `simulatie/huurlingen` |
 | Levend rijk | Voorraden, karavanen, koopvaarders, belasting, onrust, opstand, proviand | `simulatie/handel`, `simulatie/staatkunde`, `simulatie/proviand` |
-| Beleg | Muurdelen die breken, de burcht slopen, uithongeren, moed, overgave | `simulatie/beleg` |
+| Treffens | Gevechten die meteen in de wereld spelen, te land en op zee | `simulatie/treffen`, `render/gevecht` |
+| Beleg | Muurdelen die breken, palissades, de burcht slopen, uithongeren, moed, overgave | `simulatie/beleg` |
 | Zicht | Mist over land waar niemand van ons kijkt, geruchten die ouder worden, verkenners, hinderlagen, seinvuren | `simulatie/zicht`, `render/mist` |
 | Forten | Sterke plekken in het veld die de weg versperren | `simulatie/forten` |
 | Grond | Aders die opraken, dieper graven, ertszoekers, zilver | `simulatie/grond` |
@@ -216,7 +217,7 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 `core`, `simulatie`, `spel` en `opslag` mogen niets weten van three.js, het scherm of de interface. `scripts/check-kern.mjs` bewaakt dat bij elke build.
 
 ## Oorlog
-**Eén wereld, twee rekenlagen.** `simulatie/oorlog.ts` beslist wie waarheen trekt en wie wie tegenkomt; `simulatie/veldtocht.ts` geeft elk leger en elke vloot een echte plek in het landschap. Ontmoeten twee vijanden elkaar, dan kies je: zelf het bevel voeren, de maarschalk laten beslissen, een vesting insluiten of wijken. Zelf vechten gebeurt op de plek zelf (`simulatie/slag`), met de stad, de velden en de zee eromheen; daarna loopt het spel daar gewoon door.
+**Eén wereld, twee rekenlagen.** `simulatie/oorlog.ts` beslist wie waarheen trekt en wie wie tegenkomt; `simulatie/veldtocht.ts` geeft elk leger en elke vloot een echte plek in het landschap. Ontmoeten twee vijanden elkaar te velde of op zee, dan vechten ze meteen, daar, terwijl jij doorspeelt; zie *Vechten in de wereld*. Bij een bestorming van een stad of een landing kies je eerst: zelf het bevel voeren, de maarschalk laten beslissen, de vesting insluiten of wijken. Zelf vechten gebeurt op de plek zelf (`simulatie/slag`), met de stad, de velden en de zee eromheen; daarna loopt het spel daar gewoon door.
 
 **Eenheden** staan in `core/eenheden.ts`. Elke soort heeft een gebouw, prijs, tegenstander die hij verslaat en een die hem verslaat:
 - Burcht: speerdragers en garde. Kapel en kerk: veldmonniken. Kazerne: zwaardvechters, piekeniers. Schietbaan: boog, kruisboog, haakbus, musket.
@@ -235,6 +236,18 @@ bak/            maakt textuurreeksen en modellen klaar (draait alleen als er iet
 - Staan blijven, naar huis, splitsen en samenvoegen staan als knoppen op het kaartje van het leger. Treffen twee vijanden elkaar buiten een stad, dan is het een slag in het open veld.
 - `scripts/test/bevel.ts` bewaakt de regels, `scripts/test/leger.mjs` speelt het met echte muis- en vingerbewegingen na (`npm test -- --scherm`).
 
+**Vechten in de wereld** (`simulatie/treffen.ts`, `render/gevecht.ts`), zoals in Age of Empires: geen venster, geen laadscherm, geen aparte kaart.
+- **Regels.** Een gevecht gaat in rondes van een tel of tien. Wie dichtbij genoeg is vecht mee, schutters eerder dan voetvolk; er vallen doden naar kracht, soort tegenstander, terrein, ervaring en moed. Wie in de flank wordt gepakt verliest sneller moed. Een slag duurt meestal een halve minuut, en de uitslag past bij de kans die vooraf bij de muis stond.
+- **Bevelen werken door.** Wijs midden in het gevecht een ander doel aan, stuur er een tweede leger bij, trek je terug of laat de ruiterij om de vijand heen lopen. Een uitval komt echt uit de poort en gaat daar weer naar binnen.
+- **Zelf leiden.** Neem je het bevel over, dan begint het slagveld met precies de troepen die er op dat moment nog staan.
+- **Beeld.** Elke figuur zoekt zijn eigen tegenstander, ruiters komen het eerst aan, schutters blijven achter de linie, tuig en schepen schieten echt. Gevallenen blijven een halve minuut liggen en schepen zinken. Groene en rode balkjes laten zien hoe het met iedereen gaat, het bord erboven hoe het gevecht ervoor staat.
+- **Tempo.** Begint er een groot eigen gevecht terwijl de tijd versneld loopt, dan zet het spel zichzelf terug op gewone snelheid.
+- `scripts/test/treffen.ts <kans|spel|zee|lang> <zaad>` vergelijkt de uitslag met de kans, speelt hulp, flank, losmaken, uitval, vrede en bewaren na en laat het hele rijk vier jaar oorlog voeren. `scripts/test/rijksslag.mjs` neemt op het scherm het bevel over.
+
+**De legerkaart** heeft vaste vakken op vaste plekken: bovenaan de soorten (klik er een om alleen die te kiezen), dan aanval, pantser, bereik, moreel, ervaring en proviand, en daaronder twaalf bevelen: houding, halt, opstelling, patrouille, kader, volgen en naar huis.
+
+**Plunderaars** rijden naar de streek van de vijand, halen daar drie tot vijf maanden buit en gaan dan pas terug. Ze laten een leger dat stil in zijn kamp staat links liggen en vluchten voor wie echt op hen afkomt.
+
 **Andere huizen** voeren ook onderling oorlog, sluiten vrede en varen met eigen vloten. `scripts/test/oorlog.ts <zaad> <maanden>` speelt dat zonder beeld na.
 
 ## Beleg: muren breken of uithongeren
@@ -250,6 +263,8 @@ Alles staat in `simulatie/beleg.ts` en geldt voor iedereen: voor ons, voor onze 
 **Moed** is de som van redenen, en die staan allemaal op de kaart: muren, aantallen, bressen, honger, verloren straten, hulp onderweg. Verdedigers steken 's nachts soms tuig in brand. De belegeraars eten het land kaal en moeten daarna van proviand leven.
 
 **Schade blijft.** `wereld.breuk` onthoudt wat stuk is. Het stadsbeeld, het slagveld en een zelf geleide slag lezen en schrijven dezelfde schade. Na het beleg metselen bouwlieden de muur in de maanden erna weer dicht.
+
+**Palissade: de goedkope muur.** Boomstammen met een punt, in een wal van aarde (modellen in `bak/palissade.ts`). Hij kost nog geen derde van het goud van een stenen muur en geen steen, alleen hout, en staat er veel sneller. Rond de eigen stad teken je hem net als een muur, in een andere provincie laat je hem met één knop om het stadje zetten. Hij houdt minder tegen: een leger hakt er met bijlen in een paar dagen doorheen, ook zonder stormram. Later ombouwen naar steen kan op dezelfde plek. Andere vorsten kiezen er ook voor als ze krap zitten of snel iets nodig hebben. `scripts/test/palissade.ts` bewaakt dit.
 
 **Beeld** (`render/beleg.ts`, modellen in `bak/belegen.ts`): tuig dat laadt en schiet, stenen en pijlen in de lucht, schutters op de weergang, wachtposten met tenten rond een uitgehongerde stad, gevecht in de bres, rook, puin en een burcht die in rafels eindigt. Alles gaat in de tekenopdrachten van legers en muren; per stand is er een vast maximum aan mannen en stof.
 
@@ -350,6 +365,13 @@ Het hele land van de landkaart bestaat ook in 3D. Je zoomt van je eigen straat u
 3. **Wat er nu mist**: volle huizen, te weinig eten, een vijand over de grens.
 
 **Zeven plattegronden** (`simulatie/stadsvormen.ts`): een ronde vestingstad, rechte straten, stralen, een stad langs de doorgaande weg, een oude stad met kronkelstraten, een marktstad rond een plein en een stad met de burcht aan de rand. Elk met eigen maten en bochten. Buren hebben nooit dezelfde. Het land telt mee: in de bergen eerder kronkelstraten. Passen er geen huizen meer bij, dan groeit de stad alleen nog omhoog.
+
+**Straten die ze zelf uitzetten** (`simulatie/uitleg.ts`). Is de eerste plattegrond vol, dan loopt een landmeter het stadje na zoals het er dan bij ligt. Hij zoekt waar nog een straat past waar mensen aan kunnen wonen, sluit die aan op wat er al ligt en laat er kavels langs uitzetten. De volgorde is logisch:
+1. **Wonen binnen de muur**, zolang daar plek is.
+2. **Daarna voor de poort**, langs de weg het land in.
+3. **Grondstoffen buiten de muur**: houthakkers bij het bos, groeven en mijnen waar steen en ijzer in de grond zitten, schaapskooien op het gras, elk met een eigen karrenspoor naar de stad.
+
+Hetzelfde stadje geeft altijd dezelfde straten, dus ook hiervan hoeft alleen het rijtje stappen bewaard te worden. `scripts/test/vormen.ts` laat elke plattegrond volledig doorgroeien en keurt of de huizen eerst binnen de muur staan, de grondstoffen erbuiten, en of elke nieuwe straat op de stad aansluit.
 
 **Kunde** kies je bij een nieuw spel en onder Instellingen, voor alle rijken samen of per rijk. Ze staat los van hoe graag ze vechten.
 | Kunde | Wat er verschilt | Bouwstappen in acht jaar (gemiddeld over drie landschappen) |

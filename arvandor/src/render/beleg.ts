@@ -95,9 +95,15 @@ export class BelegBeeld {
   private schiet(T: Toneel, f: Fig, st: { duur: number; los: number }, q: V2) {
     const d = T.doel!; if (f.v > .4 || Math.hypot(f.x - q.x, f.z - q.z) > 2 || T.S || T.R.tempo <= 0 || (f.e === 'ram' && d.burcht && !T.R.binnen && this.bl.ommuurd(T.p))) return; const w = (this.t + f.zaad * st.duur) % st.duur, na = w, vuur = this.over(f, w / st.duur, st.los / st.duur), dx = d.x - f.x, dz = d.z - f.z, D = Math.hypot(dx, dz) || 1, y = this.y(f.x, f.z);
     if (f.e === 'ram') { f.arm = na < .9 ? 1.15 * Math.sin(Math.min(1, na / .16) * 1.57) * (1 - Math.max(0, na - .16) / .74) : na > st.duur - .7 ? -(1 - (st.duur - na) / .7) * .8 : 0; if (vuur) this.klap(d.x + d.ux * 1.3, d.y - 1.8, d.z + d.uz * 1.3, .5, T.muur?.soort === 'poort' && !d.burcht); return; }
-    if (kanon(f.e)) { f.terug = na < 1.6 ? .55 * Math.min(1, na / .08) * (1 - na / 1.6) : 0; if (vuur) this.knal(f.x + dx / D * 2.4, y + 1.3, f.z + dz / D * 2.4); } else { const top = f.e === 'blijde' ? 2.3 : 1.45, op = st.los; f.arm = na < op ? top * (na / op) ** 2 : na < op + .8 ? top + Math.sin((na - op) * 9) * .12 * (op + .8 - na) : top * (1 - Math.min(1, (na - op - .8) / (st.duur * .7 - op - .8))); }
+    this.haal(f, st, na, vuur, dx / D, dz / D);
     if (vuur) { const r = Math.random, h = f.e === 'blijde' ? 6.6 : f.e === 'katapult' ? 3.2 : 1.4, breed = d.burcht ? 9 : 2.4; this.vlieg('kei', f.x, y + h, f.z, d.x + d.uz * (r() - .5) * breed, d.y + (r() - .35) * 3, d.z - d.ux * (r() - .5) * breed, kanon(f.e) ? .55 + D / 260 : 1.5 + D / 74, kanon(f.e) ? 1.5 : f.e === 'blijde' ? 24 + D * .1 : 11 + D * .05, 'steen'); this.klank('slinger', this.dicht(f.x, f.z)); }
   }
+  /** De arm van het tuig, of de terugslag van een kanon. */
+  private haal(f: Fig, st: { duur: number; los: number }, na: number, vuur: boolean, ux: number, uz: number) {
+    if (kanon(f.e)) { f.terug = na < 1.6 ? .55 * Math.min(1, na / .08) * (1 - na / 1.6) : 0; if (vuur) this.knal(f.x + ux * 2.4, this.y(f.x, f.z) + 1.3, f.z + uz * 2.4); } else { const top = f.e === 'blijde' ? 2.3 : 1.45, op = st.los; f.arm = na < op ? top * (na / op) ** 2 : na < op + .8 ? top + Math.sin((na - op) * 9) * .12 * (op + .8 - na) : top * (1 - Math.min(1, (na - op - .8) / (st.duur * .7 - op - .8))); }
+  }
+  /** Tuig in het open veld: laden en schieten op wie daar staat. */
+  veldschot(f: Fig, x: number, y: number, z: number) { const st = STAAT[f.e]; if (!st || f.e === 'ram') return; const w = (this.t + f.zaad * st.duur) % st.duur, vuur = this.over(f, w / st.duur, st.los / st.duur), dx = x - f.x, dz = z - f.z, D = Math.hypot(dx, dz) || 1, r = Math.random, K = kanon(f.e); this.haal(f, st, w, vuur, dx / D, dz / D); if (vuur) { this.vlieg('kei', f.x, this.y(f.x, f.z) + (f.e === 'blijde' ? 6.6 : f.e === 'katapult' ? 3.2 : 1.4), f.z, x + (r() - .5) * 6, y + .3, z + (r() - .5) * 6, K ? .3 + D / 260 : 1 + D / 60, K ? 1.5 : 11 + D * .05, 'steen'); this.klank('slinger', this.dicht(f.x, f.z)); } }
   /** Bij een bestorming: hoe ver de voorste rij is, van buiten de bres tot voor de burcht. */
   private front(T: Toneel, S: Strijd) { const G = S.gaande!, m = T.muur, k = T.burcht, bres = m ?? { x: G.x, z: G.z }, naar = k ?? { x: G.x, z: G.z - 40 }, dx = naar.x - bres.x, dz = naar.z - bres.z, L0 = Math.hypot(dx, dz) || 1, L = Math.max(14, L0 - (k?.r ?? 0) - 7), t = clamp((G.t + (this.v.rijk.w.tel % 10) / 10) / G.duur, 0, 1), s = G.wint ? -7 + (L + 7) * Math.max(0, t - .12) / .88 : -7 + (L * .42 + 7) * Math.sin(Math.min(1, t * 1.1) * Math.PI); return { x: bres.x + dx / L0 * s, z: bres.z + dz / L0 * s, vx: dx / L0, vz: dz / L0, s, t }; }
   /** Plaats in het gedrang bij de bres of in de straat; kant 1 verdedigt. */
@@ -107,10 +113,11 @@ export class BelegBeeld {
   }
 
   // ─── Schoten, stof en vuur ───
-  private dicht(x: number, z: number) { return Math.exp(-Math.hypot(x - this.B.kijk.x, z - this.B.kijk.z) / 130) * Math.min(1, 100 / Math.max(35, this.B.afstand)); }
-  private vlieg(n: Vlucht['n'], x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, T: number, h: number, raak: Vlucht['raak']) { if (this.vl.length < (this.B.q.stand === 'laag' ? 24 : 70)) this.vl.push({ n, x0, y0, z0, x1, y1, z1, t: 0, T, h, raak }); }
-  private pijl(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) { const D = Math.hypot(x1 - x0, z1 - z0); this.vlieg('pijl', x0, y0, z0, x1, y1, z1, .35 + D / 44, 2 + D * .07, 'niets'); }
-  private get D() { if (!this.deel) this.deel = new Deeltjes(this.B, this.veel.stof); this.stil = 0; return this.deel; }
+  dicht(x: number, z: number) { return Math.exp(-Math.hypot(x - this.B.kijk.x, z - this.B.kijk.z) / 130) * Math.min(1, 100 / Math.max(35, this.B.afstand)); }
+  /** Hoeveel er tegelijk door de lucht mag vliegen. */ ruim_ = 70;
+  private vlieg(n: Vlucht['n'], x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, T: number, h: number, raak: Vlucht['raak']) { if (this.vl.length < Math.max(this.ruim_, this.B.q.stand === 'laag' ? 24 : 70)) this.vl.push({ n, x0, y0, z0, x1, y1, z1, t: 0, T, h, raak }); }
+  pijl(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) { const D = Math.hypot(x1 - x0, z1 - z0); this.vlieg('pijl', x0, y0, z0, x1, y1, z1, .35 + D / 44, 2 + D * .07, 'niets'); }
+  get D() { if (!this.deel) this.deel = new Deeltjes(this.B, this.veel.stof); this.stil = 0; return this.deel; }
   private knal(x: number, y: number, z: number) { const D = this.D, r = Math.random; D.zet(x, y, z, 0, 0, 0, .13, 1, .6, .2, 1, .7, 1.5, 1); for (let i = 0; i < 5; i++) D.zet(x + r() - .5, y, z + r() - .5, (r() - .5) * 4, .8 + r(), (r() - .5) * 4, 2.6 + r() * 2.5, .74, .73, .7, .6, .7, 2.8, 0); this.klank('knal', this.dicht(x, z)); }
   /** Een steen of ram raakt de muur: brokken eraf en een wolk stof. */
   private klap(x: number, y: number, z: number, k: number, hout = false) { const D = this.D, r = Math.random, n = Math.max(2, Math.round((4 + k * 7) * Math.min(1, this.B.q.rook + .3))); for (let i = 0; i < n; i++) D.zet(x + (r() - .5), y + (r() - .5), z + (r() - .5), (r() - .5) * 7, 1.5 + r() * 5, (r() - .5) * 7, 1.1 + r() * .7, hout ? .3 : .34, hout ? .2 : .31, hout ? .11 : .26, 1, (.12 + k * .16) * (.5 + r()), .08, 2, 1); for (let i = 0; i < n * .6; i++) D.zet(x + (r() - .5) * 1.6, y + (r() - .5) * 1.6, z + (r() - .5) * 1.6, (r() - .5) * 2.6, .4 + r() * 1.4, (r() - .5) * 2.6, 1.8 + r() * 2, .5, .46, .4, .5, .5 + k * .5, 1.8 + k * 2.6, 0); this.klank(hout ? 'ram' : 'steen', this.dicht(x, z) * (.4 + k * .6)); }

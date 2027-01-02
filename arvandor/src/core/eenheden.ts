@@ -68,6 +68,8 @@ export const EENHEID_LIJST = Object.keys(EENHEDEN) as Eenheid[];
 export const LAND = EENHEID_LIJST.filter(e => !eenheid(e).zee), VLOOT = EENHEID_LIJST.filter(e => eenheid(e).zee);
 /** Soldaten vormen vendels van meer man; tuig en schepen staan per stuk op het veld. */
 export const isStuk = (e: Eenheid) => eenheid(e).man > 1;
+/** Hoeveel er nog meetellen: een schip of een katapult met schade is nog steeds een heel stuk, tot er een derde van over is. */
+export const nogOver = (e: Eenheid, n: number) => isStuk(e) ? Math.max(0, Math.ceil(n - .35)) : Math.round(n);
 export const OPLEIDING: Record<Opleiding, { naam: string; icoon: string; /** Gebouwen waar dit geleerd wordt. */ in: GebouwType[] }> = { burcht: { naam: 'Burcht', icoon: 'kasteel', in: ['kasteel'] }, kazerne: { naam: 'Kazerne', icoon: 'kazerne', in: ['kazerne'] }, schietbaan: { naam: 'Schietbaan', icoon: 'schietbaan', in: ['schietbaan'] }, stal: { naam: 'Koninklijke stallen', icoon: 'stal', in: ['stal'] }, werkplaats: { naam: 'Belegeringswerkplaats', icoon: 'werkplaats', in: ['werkplaats'] }, scheepswerf: { naam: 'Scheepswerf', icoon: 'scheepswerf', in: ['scheepswerf'] }, kerk: { naam: 'Kapel of kerk', icoon: 'geloof', in: ['kapel', 'kerk', 'kathedraal', 'ordehuis'] } };
 export const OPLEIDINGEN = Object.keys(OPLEIDING) as Opleiding[];
 /** Welke opleiding in dit gebouw thuishoort, of null. */
@@ -94,7 +96,7 @@ export const ruimVan = (t: Troepen) => { let n = 0; for (const [e, k] of troepLi
 /** Schade per klap van a op b, na bonus en pantser (zonder toeval). */
 export function klap(a: EenheidInfo, b: EenheidInfo, schot = !!a.schot, mult = 1): number { const p = (schot ? b.schild : b.pantser) * (1 - (a.door ?? 0)); return Math.max(a.val * .14, a.val * mult * (a.bonus?.[b.klasse] ?? 1) - p); }
 /** Hoeveel een man van soort a per seconde van soort b uitschakelt, voor de snelle berekening. */
-function dodelijk(a: EenheidInfo, b: EenheidInfo) { const s = a.schot; let d = klap(a, b) / a.herlaad * (s ? .72 * (s.salvo ?? 1) : 1); if (s?.straal && a.klasse === 'tuig') d *= b.klasse === 'gebouw' ? 1 : b.klasse === 'schip' ? 1.1 : 5; if (a.stoot && a.klasse === 'ruiter') d *= b.klasse === 'speer' ? 1 : 1 + a.stoot * .14; if (a.klasse === 'schip' && a.stoot) d += a.stoot * .1; if (a.klasse === 'schut' && s?.soort === 'kogel') d *= 1.2; if (a.zee && a.val >= 300) d = 58; else if (a.zee && s?.breed) d *= 1.75; if (a.klasse === 'tuig' && !s) d *= .3; if (b.zee && !a.zee) d *= .5; return d * (b.zee ? .58 : .74) / b.hp; }
+export function dodelijk(a: EenheidInfo, b: EenheidInfo) { const s = a.schot; let d = klap(a, b) / a.herlaad * (s ? .72 * (s.salvo ?? 1) : 1); if (s?.straal && a.klasse === 'tuig') d *= b.klasse === 'gebouw' ? 1 : b.klasse === 'schip' ? 1.1 : 5; if (a.stoot && a.klasse === 'ruiter') d *= b.klasse === 'speer' ? 1 : 1 + a.stoot * .14; if (a.klasse === 'schip' && a.stoot) d += a.stoot * .1; if (a.klasse === 'schut' && s?.soort === 'kogel') d *= 1.2; if (a.zee && a.val >= 300) d = 58; else if (a.zee && s?.breed) d *= 1.75; if (a.klasse === 'tuig' && !s) d *= .3; if (b.zee && !a.zee) d *= .5; return d * (b.zee ? .58 : .74) / b.hp; }
 /** Verbeteringen uit de smederij: kracht per klasse en hoeveel schade het pantser opvangt. */
 export interface Smeedwerk { val: Partial<Record<Klasse, number>>; dek: number; /** Hoe goed eigen soldaten van een volk geoefend zijn. */ volk?: number }
 export const smeedVal = (s: Smeedwerk | undefined, i: EenheidInfo) => !s ? 1 : (s.val[i.klasse] ?? 1) * (i.volk ? s.volk ?? 1 : 1);

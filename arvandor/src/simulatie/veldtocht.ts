@@ -196,7 +196,7 @@ export class Veldtocht {
   private punt(p: V2): [number, number] { return [Math.round(p.x), Math.round(p.z)]; }
   tempo(l: Leger) { const T = troepLijst(l.troep); return (l.vloot ? TEMPO.zee : T.some(([e]) => eenheid(e).klasse === 'tuig') ? TEMPO.tuig : T.every(([e]) => eenheid(e).klasse === 'ruiter') ? TEMPO.ruiter : TEMPO.voet) * this.r.a.leger(l).tempo; }
   /** De weg die een leger nu aflegt en hoeveel meter het al gelopen heeft; null als het stilstaat. */
-  mars(l: Leger): Mars | null { const t = this.tocht(l); if (t) return { l: t, d: clamp(l.t, 0, 1) * t.L }; if (l.keer && l.keer.t < 1) { const p = this.tussen({ x: l.keer.x, z: l.keer.z }, this.halte(l), l.vloot, l.mijd); return { l: p, d: l.keer.t * p.L }; } return null; }
+  mars(l: Leger): Mars | null { if (l.slag) { const m = l.slag.mars; if (!m) return null; const p = this.tussen({ x: m.a[0], z: m.a[1] }, { x: m.b[0], z: m.b[1] }, l.vloot), sn = Math.hypot(l.slag.vx, l.slag.vz); return { l: p, d: Math.min(p.L, Math.max(0, m.d - sn * (1 - clamp((this.r.w.tel - l.slag.t) / 10, 0, 1)))) }; } const t = this.tocht(l); if (t) return { l: t, d: clamp(l.t, 0, 1) * t.L }; if (l.keer && l.keer.t < 1) { const p = this.tussen({ x: l.keer.x, z: l.keer.z }, this.halte(l), l.vloot, l.mijd); return { l: p, d: l.keer.t * p.L }; } return null; }
   /** Lengte van de terugtocht. */
   keerweg(l: Leger) { return l.keer ? this.tussen({ x: l.keer.x, z: l.keer.z }, this.halte(l), l.vloot, l.mijd).L : 0; }
   /** Einde van de mars van dit moment: daar begint de volgende. */
@@ -204,7 +204,7 @@ export class Veldtocht {
   /** Tellen tot de volgende provincie. */
   duur(l: Leger) { const t = this.tocht(l); return t ? Math.max(40, t.L / this.tempo(l) * 10) : 1; }
   /** Plek op dit moment, met de richting waarin het leger kijkt. */
-  plek(l: Leger): Plek & { loopt: boolean } { const t = this.tocht(l); if (t) return { ...opLijn(t, clamp(l.t, 0, 1) * t.L), loopt: true }; const h = this.halte(l); if (l.keer && l.keer.t < 1) { const p = this.tussen({ x: l.keer.x, z: l.keer.z }, h, l.vloot, l.mijd); return { ...opLijn(p, l.keer.t * p.L), loopt: true }; } return { ...h, loopt: false }; }
+  plek(l: Leger): Plek & { loopt: boolean } { const q = l.slag; if (q) { const d = clamp((this.r.w.tel - q.t) / 10, 0, 1); return { x: q.x + q.vx * d, z: q.z + q.vz * d, rot: q.rot, loopt: !!(q.vx || q.vz) }; } const t = this.tocht(l); if (t) return { ...opLijn(t, clamp(l.t, 0, 1) * t.L), loopt: true }; const h = this.halte(l); if (l.keer && l.keer.t < 1) { const p = this.tussen({ x: l.keer.x, z: l.keer.z }, h, l.vloot, l.mijd); return { ...opLijn(p, l.keer.t * p.L), loopt: true }; } return { ...h, loopt: false }; }
 
   // ─── Slagvelden in de wereld ───
   /** Droog en vlak genoeg om op te staan. */
