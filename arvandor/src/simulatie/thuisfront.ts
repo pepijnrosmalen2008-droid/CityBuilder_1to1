@@ -65,7 +65,7 @@ export class Thuisfront {
 
   // ─── Het volk vraagt om vrede ───
   private roep(): Gebeurtenis {
-    const { r, w } = this, V = this.vijanden().map(h => r.huizen[h].naam).join(' en '), steun = Math.round(clamp(w.inkomen * .5, 120, 9000) / 10) * 10, top = this.redenen().filter(q => q.n > 0).slice(0, 2).map(q => q.tekst.toLowerCase()).join(' en ');
+    const { r, w } = this, V = this.vijanden().map(h => r.huizen[h].naam).join(' en '), steun = Math.round(clamp(w.beurs * .5, 120, 9000) / 10) * 10, top = this.redenen().filter(q => q.n > 0).slice(0, 2).map(q => q.tekst.toLowerCase()).join(' en ');
     return { id: 'vredesroep', icoon: 'duif', titel: 'Waar doen we dit voor?', tekst: `Een weduwe legt de helm van haar man op de trap van de burcht. De volgende dag liggen er elf. Iedereen praat over ${V || 'de oorlog'}: ${top}.`, als: () => true, keuzes: [
       { tekst: 'Beloof vrede binnen een jaar', gevolg: 'De moeheid zakt meteen. Houd je woord, anders wordt het erger', doe: () => { this.belofte = w.maandNr + WOORD; this.moe = Math.max(0, this.moe - 12); w.meld('info', 'duif', 'Vrede beloofd', 'Het volk telt de maanden. Onderhandelen kan bij Diplomatie.'); } },
       { tekst: 'Geef de gezinnen van de gevallenen een toelage', gevolg: `−${steun} goud, minder moe`, kan: q => q.heeft(steun), doe: () => { w.betaal('Weduwen en wezen', steun); this.moe = Math.max(0, this.moe - 9); this.bloed *= .6; r.sd.feit('boeren', 'De kroon zorgde voor de weduwen', 8, 36); } },

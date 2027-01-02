@@ -92,6 +92,8 @@ export class Wereld {
   /** Inwoners in haardsteden: de maat waarin lasten en verbruik zijn opgegeven. */ get haarden() { return this.stat.bewoners / DICHT; }
   diensten() { const n = this.haarden; return Math.max(0, n - 200) * .068 * clamp(.3 + n / 15000, 0, 1); }
   /** Hoe rijker de kroon, hoe grootser het hof: van wat er gemiddeld boven `hofvrij` per maand binnenkomt gaat een deel op aan gevolg, gasten en geschenken. */
+  /** Maat voor prijzen van grote werken: het maandinkomen, maar nooit minder dan bij een stad van deze grootte past. In de eerste maand is het inkomen nog nul. */
+  get beurs() { return Math.max(this.inkomen, this.haarden * .18); }
   hofstaat() { const over = Math.max(0, this.inkomen - this.hofvrij()); return over * this.hofdeel() + this.hoflek(over); }
   /** Een kist die overloopt trekt vrienden aan: van alles boven ruim vier keer wat de stad per maand zelf nodig heeft gaat elke maand een twaalfde op aan feesten en leningen. Een klein hof heeft daar geen last van. */
   hoflek(over = Math.max(0, this.inkomen - this.hofvrij())) { return Math.max(0, this.goud - this.hofvrij() * 4.2) * .08 * clamp(over / 1500, 0, 1); }
